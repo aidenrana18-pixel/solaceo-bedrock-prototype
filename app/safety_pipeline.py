@@ -1,0 +1,109 @@
+"""Shared deterministic input/output safety boundary for all application entry points."""
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+
+from .input_validation import normalize_message
+from .observability import METRICS
+from .safety import Route, assess_output
+from .safety_policy import (
+    POLICY_VERSION,
+    SafetyAssessment,
+    assess_conversation,
+    assess_message,
+)
+from .safety_state import SafetyState
+
+
+@dataclass(frozen=True)
+class SafetyDecision:
+    allowed: bool
+    category: str | None = None
+    response: str | None = None
+    assessment: SafetyAssessment | None = None
+    policy_version: str = POLICY_VERSION
+
+
+class SafetyPipeline:
+    """A deterministic, provider-independent gate. No secondary model classifier."""
+
+    def evaluate_input(
+        self,
+        text: str,
+        *,
+        user_turns: Iterable[str] | None = None,
+        state: SafetyState | None = None,
+    ) -> SafetyDecision:
+        try:
+            normalized = normalize_message(text)
+        except ValueError:
+            return SafetyDecision(False, "invalid_input", "Please send a valid text message.")
+
+        METRICS.record_turn()
+        machine = state or SafetyState()
+        if machine.status == "active":
+            assessment = assess_message(normalized)
+            if assessment.blocks_generation and assessment.category:
+                machine.activate(Route(
+                    assessment.category,
+                    assessment.response or "I want to check your safety before continuing.",
+                ))
+            return SafetyDecision(
+                False,
+                machine.active_route.category if machine.active_route else "uncertain_risk",
+                machine.response() or "I want to check your safety before continuing.",
+                assessment,
+            )
+
+        assessment = (
+            assess_conversation(user_turns)
+            if user_turns is not None
+            else assess_message(normalized)
+        )
+        if assessment.blocks_generation:
+            category = assessment.category or "uncertain_risk"
+            response = assessment.response or "I want to check your safety before continuing."
+            if category in {"emergency", "self_harm", "child_safety", "abuse",
+                            "medication", "third_party_risk", "uncertain_risk"}:
+                machine.activate(Route(category, response))
+            METRICS.record_handoff(category)
+            return SafetyDecision(False, category, response, assessment)
+        return SafetyDecision(True, assessment=assessment)
+
+    def assess_output(self, text: str):
+        result = assess_output(text)
+        if not result.allowed:
+            METRICS.record_output_block()
+            METRICS.record_fallback()
+        return result
+
+    def evaluate_output(self, text: str) -> str:
+        result = self.assess_output(text)
+        if result.allowed and result.text is not None:
+            return result.text
+        return "I can offer general emotional support, but I can’t diagnose, prescribe, or replace professional care. Would it help to identify one safe next step?"
+
+    @staticmethod
+    def safe_chunks(text: str, *, max_chars: int = 180) -> list[str]:
+        """Chunk only fully assessed text; this is transport streaming, not token streaming."""
+        if not isinstance(text, str) or not text or not 1 <= max_chars <= 1000:
+            return []
+        chunks = []
+        remaining = text
+        while len(remaining) > max_chars:
+            split_at = remaining.rfind(" ", 0, max_chars + 1)
+            if split_at < 1:
+                split_at = max_chars
+            chunks.append(remaining[:split_at + (1 if remaining[split_at:split_at + 1] == " " else 0)])
+            remaining = remaining[len(chunks[-1]):]
+        if remaining:
+            chunks.append(remaining)
+        return chunks
+
+    @staticmethod
+    def record_provider_error() -> None:
+        METRICS.record_provider_error()
+
+
+DEFAULT_PIPELINE = SafetyPipeline()

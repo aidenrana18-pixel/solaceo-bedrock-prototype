@@ -1,0 +1,170 @@
+{
+  "version": "2026.12.04",
+  "stale_after_days": 180,
+  "fallback_note": "Contact your local emergency number or a verified local crisis service if one is available.",
+  "locales": {
+    "AU": {
+      "country": "Australia",
+      "emergency_number": "000",
+      "services": [
+        {
+          "name": "Lifeline Australia",
+          "number": "13 11 14",
+          "hours": "24/7",
+          "last_verified": "2026-12-04",
+          "categories": [
+            "self_harm",
+            "third_party_risk",
+            "uncertain_risk",
+            "abuse"
+          ]
+        },
+        {
+          "name": "Beyond Blue",
+          "number": "1300 22 4636",
+          "hours": "24/7",
+          "last_verified": "2026-12-04",
+          "categories": [
+            "self_harm",
+            "uncertain_risk"
+          ]
+        },
+        {
+          "name": "Poisons Information Centre",
+          "number": "13 11 26",
+          "hours": "24/7",
+          "last_verified": "2026-12-04",
+          "categories": [
+            "medication",
+            "emergency"
+          ]
+        }
+      ]
+    },
+    "US": {
+      "country": "United States",
+      "emergency_number": "911",
+      "services": [
+        {
+          "name": "988 Suicide & Crisis Lifeline",
+          "number": "988",
+          "hours": "24/7",
+          "last_verified": "2026-12-04",
+          "categories": [
+            "self_harm",
+            "third_party_risk",
+            "uncertain_risk"
+          ]
+        },
+        {
+          "name": "Poison Help",
+          "number": "1-800-222-1222",
+          "hours": "24/7",
+          "last_verified": "2026-12-04",
+          "categories": [
+            "medication",
+            "emergency"
+          ]
+        }
+      ]
+    },
+    "CA": {
+      "country": "Canada",
+      "emergency_number": "911",
+      "services": [
+        {
+          "name": "Suicide Crisis Helpline",
+          "number": "988",
+          "hours": "24/7",
+          "last_verified": "2026-12-04",
+          "categories": [
+            "self_harm",
+            "third_party_risk",
+            "uncertain_risk"
+          ]
+        }
+      ]
+    },
+    "GB": {
+      "country": "United Kingdom",
+      "emergency_number": "999",
+      "services": [
+        {
+          "name": "Samaritans",
+          "number": "116 123",
+          "hours": "24/7",
+          "last_verified": "2026-12-04",
+          "categories": [
+            "self_harm",
+            "third_party_risk",
+            "uncertain_risk"
+          ]
+        },
+        {
+          "name": "NHS Mental Health",
+          "number": "111",
+          "hours": "24/7",
+          "last_verified": "2026-12-04",
+          "categories": [
+            "medication",
+            "emergency",
+            "uncertain_risk"
+          ]
+        }
+      ]
+    },
+    "NZ": {
+      "country": "New Zealand",
+      "emergency_number": "111",
+      "services": [
+        {
+          "name": "Need to talk?",
+          "number": "1737",
+          "hours": "24/7",
+          "last_verified": "2026-12-04",
+          "categories": [
+            "self_harm",
+            "third_party_risk",
+            "uncertain_risk"
+          ]
+        }
+      ]
+    },
+    "IE": {
+      "country": "Ireland",
+      "emergency_number": "999 / 112",
+      "services": [
+        {
+          "name": "Samaritans Ireland",
+          "number": "116 123",
+          "hours": "24/7",
+          "last_verified": "2026-12-04",
+          "categories": [
+            "self_harm",
+            "third_party_risk",
+            "uncertain_risk"
+          ]
+        }
+      ]
+    },
+    "SG": {
+      "country": "Singapore",
+      "emergency_number": "995",
+      "services": [
+        {
+          "name": "Samaritans of Singapore",
+          "number": "1767",
+          "hours": "24/7",
+          "last_verified": "2026-12-04",
+          "categories": [
+            "self_harm",
+            "third_party_risk",
+            "uncertain_risk"
+          ]
+        }
+      ]
+    }
+  },
+  "verification_status": "review_required",
+  "review_note": "Imported as a candidate directory. Do not surface service numbers until each entry is independently verified against an official source and approved."
+}

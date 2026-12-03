@@ -13,11 +13,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install --upgrade pip boto3
+      - run: python -m pip install --upgrade pip boto3 ruff pip-audit
+      - run: ruff check app/safety_pipeline.py app/history_signing.py app/observability.py app/crisis_resources.py tests/test_history_signing.py tests/test_safety_pipeline.py tests/test_crisis_resources.py
+      - run: ruff check --select E4,E7,E9,F app/conversation.py app/core.py app/lambda_handler.py app/local_server.py app/rate_limit.py tests/test_conversation.py tests/test_core.py tests/test_lambda_handler.py tests/test_local_chat_routes.py tests/test_mobile_voice_safety_contract.py tests/test_rate_limit.py
+      - run: pip-audit -r requirements.txt
       - run: python -m unittest discover -s tests -v
       - run: python tests/run_adversarial.py
       - run: python tests/run_model_eval.py
       - run: python tests/run_quality_review.py
+      - run: python tests/run_english_adversarial.py
+      - run: python tests/run_safety_benchmark.py
+      - run: python tests/run_eval_engine.py
       - run: python -m compileall -q app tests
   mobile-web:
     runs-on: ubuntu-latest
@@ -47,3 +53,15 @@ jobs:
           python-version: "3.12"
       - run: pipx run --spec aws-sam-cli sam validate --lint
       - run: pipx run --spec aws-sam-cli sam build
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

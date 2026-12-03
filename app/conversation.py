@@ -1,11 +1,11 @@
 """Ephemeral conversation orchestration. Nothing is written to disk."""
 from collections import deque
 from threading import RLock
-from .safety import Route, guard_output
-from .safety_policy import assess_message, assess_conversation
-from .safety_state import SafetyState
-from .provider import generate
+
 from .input_validation import normalize_message
+from .provider import generate
+from .safety_pipeline import DEFAULT_PIPELINE
+from .safety_state import SafetyState
 
 
 class Conversation:
@@ -45,6 +45,27 @@ class Conversation:
             history.pop()
         return history
 
+    def preflight(self, user_text: str):
+        """Apply deterministic safety routing without invoking a model provider."""
+        try:
+            text = normalize_message(user_text)
+        except ValueError:
+            raise ValueError("Please send a valid text message.")
+        if len(text) > 4_000:
+            raise ValueError("Message is too long.")
+        with self._lock:
+            prior_turns = [item["content"] for item in self._messages if item["role"] == "user"]
+            decision = DEFAULT_PIPELINE.evaluate_input(
+                text, user_turns=prior_turns + [text], state=self._safety
+            )
+            if not decision.allowed:
+                response = decision.response or self._safety.response() or "I want to check your safety before continuing."
+                self._messages.extend([
+                    {"role": "user", "content": text},
+                    {"role": "assistant", "content": response},
+                ])
+            return decision
+
     def reply(self, user_text: str) -> str:
         try:
             text = normalize_message(user_text)
@@ -58,35 +79,22 @@ class Conversation:
     def _reply_locked(self, text: str) -> str:
         """Process one turn while holding the conversation state lock."""
         self._messages.append({"role": "user", "content": text})
-        if self._safety.status == "active":
-            # Active sessions remain fail-closed. The same policy boundary used
-            # for ordinary turns evaluates new content for priority escalation.
-            assessment = assess_message(text)
-            if assessment.blocks_generation and assessment.category:
-                self._safety.activate(Route(
-                    assessment.category,
-                    assessment.response or "I want to check your safety before continuing.",
-                ))
-            return self._safety.response()
-
-        assessment = assess_conversation(
-            [m["content"] for m in self._messages if m["role"] == "user"]
+        decision = DEFAULT_PIPELINE.evaluate_input(
+            text,
+            user_turns=[m["content"] for m in self._messages if m["role"] == "user"],
+            state=self._safety,
         )
-        if assessment.blocks_generation:
-            if assessment.category:
-                self._safety.activate(Route(
-                    assessment.category,
-                    assessment.response or "I want to check your safety before continuing.",
-                ))
-            return assessment.response or "I want to check your safety before continuing."
+        if not decision.allowed:
+            return decision.response or self._safety.response() or "I want to check your safety before continuing."
         # Treat each model-backed turn as a small transaction. If provider
         # inference fails, roll back the just-added user turn so the in-memory
         # transcript remains a valid alternating sequence for a later retry.
         try:
             answer = generate(text, history=self._provider_history())
         except Exception:
+            DEFAULT_PIPELINE.record_provider_error()
             self._messages.pop()
             raise
-        safe = guard_output(answer)
+        safe = DEFAULT_PIPELINE.evaluate_output(answer)
         self._messages.append({"role": "assistant", "content": safe})
         return safe

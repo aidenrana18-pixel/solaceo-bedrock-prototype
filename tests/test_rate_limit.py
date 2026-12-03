@@ -69,5 +69,38 @@ class RateLimitTests(unittest.TestCase):
             rate_limit.consume_quota("arn:aws:iam::123456789012:user/alice", table=None)
 
 
+    @patch.object(rate_limit, "TABLE_NAME", "quota-table")
+    @patch.object(rate_limit.boto3, "resource")
+    def test_session_version_is_owner_bound_hashed_and_conditionally_advanced(self, resource):
+        table = self.make_table()
+        resource.return_value.Table.return_value = table
+        result = rate_limit.consume_session_version(
+            "verified-principal", "session-secret", expected_version=3, now=1_800_000_000
+        )
+        self.assertTrue(result)
+        table.meta.client.update_item.assert_called_once()
+        args = table.meta.client.update_item.call_args.kwargs
+        key = args["Key"]["quota_key"]["S"]
+        self.assertNotIn("verified-principal", key)
+        self.assertNotIn("session-secret", key)
+        self.assertIn("session_version = :expected", args["ConditionExpression"])
+        self.assertIn("expires_at > :now", args["ConditionExpression"])
+        self.assertEqual(args["ExpressionAttributeValues"][":expected"], {"N": "3"})
+        self.assertEqual(args["ExpressionAttributeValues"][":now"], {"N": "1800000000"})
+        self.assertIn("if_not_exists(expires_at", args["UpdateExpression"])
+
+    @patch.object(rate_limit, "TABLE_NAME", "quota-table")
+    @patch.object(rate_limit.boto3, "resource")
+    def test_replayed_session_version_is_rejected(self, resource):
+        table = self.make_table()
+        table.meta.client.update_item.side_effect = ClientError({
+            "Error": {"Code": "ConditionalCheckFailedException", "Message": "stale"}
+        }, "UpdateItem")
+        resource.return_value.Table.return_value = table
+        self.assertFalse(rate_limit.consume_session_version(
+            "verified-principal", "session-secret", expected_version=2, now=1_800_000_000
+        ))
+
+
 if __name__ == "__main__":
     unittest.main()

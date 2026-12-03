@@ -7,19 +7,19 @@ Raw microphone audio is not forwarded to the model provider.
 from __future__ import annotations
 
 import json
-import secrets
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import RLock
-from collections import deque
-from urllib.parse import urlparse
-from pathlib import Path
 import mimetypes
 import os
+import secrets
+from collections import deque
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import RLock
+from urllib.parse import urlparse
 
 from .conversation import Conversation
 from .input_validation import normalize_message
 from .local_state import LocalStateCapacityError, LocalStateIndex
-from .safety_policy import assess_message
+from .safety_pipeline import DEFAULT_PIPELINE
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -67,6 +67,19 @@ def _drop_local_maps(key: str) -> None:
 def _forget_local_state(key: str) -> None:
     _drop_local_maps(key)
     _local_state_index.remove(key)
+
+
+def _safe_sse_frames(answer: str, safety_state: str) -> bytes:
+    if safety_state == "active":
+        events = [{"type": "done", "text": answer, "safety_state": safety_state}]
+    else:
+        events = [{"type": "delta", "text": chunk}
+                  for chunk in DEFAULT_PIPELINE.safe_chunks(answer)]
+        events.append({"type": "done", "text": answer, "safety_state": safety_state})
+    return b"".join(
+        f"data: {json.dumps(event, ensure_ascii=False)}\n\n".encode()
+        for event in events
+    )
 
 
 def _reset_mobile_voice_session(session_id: str) -> None:
@@ -261,16 +274,33 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError:
                     self._send(400, {"error": "Provide a valid text message."})
                     return
-                safety_assessment = assess_message(message)
                 inference_enabled = os.getenv("SOLACEO_ALLOW_VOICE_INFERENCE", "0").strip() == "1"
-                if (not inference_enabled and mobile_conversation.safety_status != "active"
-                        and not safety_assessment.blocks_generation):
+                if not inference_enabled:
+                    decision = mobile_conversation.preflight(message)
+                    if not decision.allowed:
+                        answer = decision.response or "I want to check your safety before continuing."
+                        if path == "/api/mobile-chat-stream":
+                            frame = _safe_sse_frames(answer, mobile_conversation.safety_status)
+                            self.send_response(200)
+                            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                            self.send_header("Cache-Control", "no-store")
+                            self.send_header("X-Content-Type-Options", "nosniff")
+                            self.send_header("Content-Length", str(len(frame)))
+                            self.end_headers()
+                            self.wfile.write(frame)
+                            self.wfile.flush()
+                        else:
+                            self._send(200, {
+                                "reply": answer,
+                                "safety_state": mobile_conversation.safety_status,
+                                "category": decision.category,
+                            })
+                        return
                     self._send(403, {"error": "AI inference is disabled in local settings."})
                     return
                 answer = mobile_conversation.reply(message)
                 if path == "/api/mobile-chat-stream":
-                    event = {"type": "done", "text": answer, "safety_state": mobile_conversation.safety_status}
-                    frame = f"data: {json.dumps(event, ensure_ascii=False)}\n\n".encode("utf-8")
+                    frame = _safe_sse_frames(answer, mobile_conversation.safety_status)
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream; charset=utf-8")
                     self.send_header("Cache-Control", "no-store")
@@ -288,25 +318,22 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(message, str) or not message.strip() or len(message) > MAX_MESSAGE:
                     self._send(400, {"error": "A valid speech transcript is required."}, token)
                     return
-                from .safety_policy import assess_conversation
                 from .safety_state import SafetyState
-                from .safety import Route
                 history = _voice_history.setdefault(token, deque(maxlen=16))
-                assessment = assess_conversation(list(history) + [message.strip()])
                 state = _voice_safety.setdefault(token, SafetyState())
-                if assessment.blocks_generation and assessment.category:
-                    state.activate(Route(assessment.category, assessment.response or "I want to check your safety before continuing."))
-                if state.status == "active":
-                    answer = state.response() or "I want to check your safety before continuing."
-                    self._send(200, {"allowed": False, "reply": answer, "safety_state": "active", "category": state.active_route.category if state.active_route else "uncertain_risk"}, token)
+                decision = DEFAULT_PIPELINE.evaluate_input(
+                    message.strip(), user_turns=list(history) + [message.strip()], state=state
+                )
+                if not decision.allowed:
+                    answer = decision.response or state.response() or "I want to check your safety before continuing."
+                    self._send(200, {"allowed": False, "reply": answer, "safety_state": state.status, "category": decision.category}, token)
                 else:
                     history.append(message.strip())
-                    self._send(200, {"allowed": True, "safety_state": "clear"}, token)
+                    self._send(200, {"allowed": True, "safety_state": state.status}, token)
                 return
             if path in ("/api/voice-output-check", "/api/mobile-voice-output-check"):
                 candidate = payload.get("text")
-                from .safety import assess_output
-                assessment = assess_output(candidate)
+                assessment = DEFAULT_PIPELINE.assess_output(candidate)
                 self._send(200, {"allowed": assessment.allowed, "text": assessment.text if assessment.allowed else None}, token)
                 return
             if path == "/api/voice-reset":
@@ -324,21 +351,36 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(413, {"error": "That message is too long. Please shorten it."}, token)
                 return
             # Explicit local opt-in is required before any external model call.
-            # Safety-only routing can still be exercised without provider inference.
-            assessment = assess_message(message)
-            if assessment.blocks_generation:
-                answer = conversation.reply(message)
-                self._send(200, {"reply": answer, "safety_state": conversation.safety_status}, token)
-                return
+            # The deterministic preflight also persists a handoff when inference is disabled.
             if os.getenv("SOLACEO_ALLOW_VOICE_INFERENCE", "0").strip() != "1":
+                decision = conversation.preflight(message)
+                if not decision.allowed:
+                    answer = decision.response or "I want to check your safety before continuing."
+                    if path == "/api/chat-stream":
+                        frame = _safe_sse_frames(answer, conversation.safety_status)
+                        self.send_response(200)
+                        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                        self.send_header("Cache-Control", "no-store")
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.send_header("Set-Cookie", f"solaceo_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=7200")
+                        self.send_header("Content-Length", str(len(frame)))
+                        self.end_headers()
+                        self.wfile.write(frame)
+                        self.wfile.flush()
+                    else:
+                        self._send(200, {
+                            "reply": answer,
+                            "safety_state": conversation.safety_status,
+                            "category": decision.category,
+                        }, token)
+                    return
                 self._send(403, {"error": "AI voice inference is off. Review provider data handling and any usage charges, then explicitly set SOLACEO_ALLOW_VOICE_INFERENCE=1 in your local environment to enable it."}, token)
                 return
             # Conversation.reply performs the authoritative conversation-level
             # pre-generation routing, active-state escalation, and output guard.
             answer = conversation.reply(message)
             if path == "/api/chat-stream":
-                event = {"type": "done", "text": answer, "safety_state": conversation.safety_status}
-                frame = f"data: {json.dumps(event, ensure_ascii=False)}\n\n".encode("utf-8")
+                frame = _safe_sse_frames(answer, conversation.safety_status)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream; charset=utf-8")
                 self.send_header("Cache-Control", "no-store")
@@ -352,7 +394,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, {"reply": answer, "safety_state": conversation.safety_status}, token)
         except RuntimeError:
             self._send(503, {"error": "Local session capacity reached. Restart the local preview."})
-        except Exception as exc:
+        except Exception:
             # Return only an exception class, never provider bodies, secrets, or request content.
             detail = "The AI service is unavailable. Check local provider configuration."
             self._send(503, {"error": detail}, token)

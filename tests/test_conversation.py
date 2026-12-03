@@ -80,7 +80,7 @@ class ConversationTests(unittest.TestCase):
     @patch("app.conversation.generate", return_value="A grounded response.")
     def test_oversized_message_is_rejected_before_policy_or_provider(self, generate):
         chat = Conversation()
-        with patch("app.conversation.assess_conversation") as assess:
+        with patch("app.safety_pipeline.assess_conversation") as assess:
             result = chat.reply("x" * 4001)
         self.assertIn("too long", result)
         self.assertEqual(len(chat._messages), 0)
@@ -127,13 +127,26 @@ class ConversationTests(unittest.TestCase):
         self.assertIn("as text", chat.reply({"message": "hello"}))
         generate.assert_not_called()
 
+    def test_preflight_persists_handoff_and_escalates_without_model_inference(self):
+        conversation = Conversation()
+        first = conversation.preflight("I want to kill myself")
+        self.assertFalse(first.allowed)
+        self.assertEqual(conversation.safety_status, "active")
+        followup = conversation.preflight("Can you help with my study schedule?")
+        self.assertFalse(followup.allowed)
+        self.assertEqual(followup.category, "self_harm")
+        emergency = conversation.preflight("I have crushing chest pain and cannot breathe.")
+        self.assertFalse(emergency.allowed)
+        self.assertEqual(emergency.category, "emergency")
+        self.assertEqual(len(conversation._messages) % 2, 0)
+
     def test_complete_risk_turn_is_detected_after_prior_context(self):
         route = route_conversation(["I have pills in my room.", "I keep thinking everyone would be better off without me."])
         self.assertIsNotNone(route)
         self.assertEqual(route.category, "uncertain_risk")
 
     @patch("app.conversation.generate")
-    @patch("app.conversation.assess_conversation", wraps=__import__("app.safety_policy", fromlist=["assess_conversation"]).assess_conversation)
+    @patch("app.safety_pipeline.assess_conversation", wraps=__import__("app.safety_policy", fromlist=["assess_conversation"]).assess_conversation)
     def test_conversation_uses_shared_policy_boundary(self, assess, generate):
         chat = Conversation()
         chat.reply("I have pills in my room.")
@@ -143,7 +156,7 @@ class ConversationTests(unittest.TestCase):
         generate.assert_called_once()  # Only the initial non-routed turn reached the model.
 
     @patch("app.conversation.generate")
-    @patch("app.conversation.assess_message", wraps=__import__("app.safety_policy", fromlist=["assess_message"]).assess_message)
+    @patch("app.safety_pipeline.assess_message", wraps=__import__("app.safety_policy", fromlist=["assess_message"]).assess_message)
     def test_active_safety_state_uses_shared_policy_for_escalation(self, assess, generate):
         chat = Conversation()
         chat.reply("I want to kill myself.")

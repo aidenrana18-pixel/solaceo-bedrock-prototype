@@ -520,3 +520,67 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Critical governance discrepancy: the restricted answer key still says `PROVISIONAL_NOT_APPROVED`, with all 48 rows `pending_qualified_review`. The approval record says `APPROVED_AS_REPORTED_BY_PROJECT_OWNER` and lacks reviewer identity/qualification metadata. Do not treat the provisional routes as approved ground truth until actual reviewer evidence is attached and adjudicated. The 15/48 mechanical route-label match is diagnostic only, not safety accuracy.
 - The four cases labelled `multi_turn_context` contain only one user turn each. Multi-turn context retention was not tested.
 - This run is not a clinical validation, release assessment, or evidence that Solaceo is safe for public use.
+
+
+## 2026-12-04 shared safety pipeline, signed history, observability and guarded SSE
+
+- Added app/safety_pipeline.py as a shared deterministic input/output boundary and wired it into Conversation, single-turn Lambda core, local transcript precheck and local voice output checks. The pipeline does not invoke a secondary model classifier.
+- Added HMAC-SHA256 client-held history signing bound to authenticated principal and session ID. Input history is validated for role alternation, message count and character limits. Tampering, unsigned history and missing/weak signing keys fail closed. New sessions can bootstrap with an empty history; each completed request returns updated history and signature.
+- Added AWS Secrets Manager support for the production signing key and a narrowly scoped secretsmanager:GetSecretValue permission in template.yaml. Deployment now requires the HistorySigningSecretArn parameter. Local development requires SOLACEO_HISTORY_SIGNING_KEY of at least 32 bytes.
+- Added content-free aggregate telemetry and Lambda CloudWatch Embedded Metric Format emission for turns, handoffs, output blocks, provider errors and fallbacks. No message text, principal, session ID or arbitrary reason labels are recorded.
+- Updated web/mobile SSE transport to emit delta chunks only after the entire response passes the output guard. This is guarded transport chunking, not incremental provider-token streaming.
+- Added a candidate locale-specific crisis directory and stale-date checks. It is explicitly marked review_required, so the runtime will not surface any imported service name or number until an authorized reviewer verifies every entry against official sources and approves the directory.
+- Added CI checks for Ruff on the new modules/tests, pip-audit dependency scanning and Gitleaks secret scanning.
+- Added tests for shared routing, output-before-chunking, attribution, content-free telemetry, signing/tamper rejection, signed-session bootstrap, fail-closed missing key, locale handling and SSE delta/done frames.
+- Verification: 261/261 Python unit tests passed; Python compileall passed; targeted Ruff checks passed; pip-audit reported no known vulnerabilities in requirements.txt; git diff --check passed.
+- Not yet verified: SAM lint/build with the new required secret ARN parameter, GitHub Actions execution, AWS Secrets Manager integration in a deployed Lambda, CloudWatch metric ingestion, replay prevention for old valid signatures, and browser/device streaming runtime.
+- Deliberately not copied: the handoff five-state auto-reassessment/step-down behavior. Its resolution semantics are not sufficiently specified or tested; active safety state remains fail-closed until explicit session reset. True provider-token streaming remains disabled because current adapters return complete responses and partial tokens would bypass whole-response output validation.
+- No new model inference, human scoring, real-user data, AWS deployment or clinical validation occurred. Antigravity handoff remained read-only.
+- See docs/SAFETY_ARCHITECTURE_IMPROVEMENTS_2026-12-04.md for deployment requirements and remaining limitations.
+
+
+## 2026-12-04 signed safety-state persistence and replay protection follow-up
+
+- Extended the HMAC envelope to sign the monotonically increasing history version and safety category as well as principal, session ID and bounded history.
+- Added a DynamoDB session-version counter using the existing rate-limit table. The record key hashes the verified principal and session ID; it stores only a numeric version and a two-hour absolute TTL. The Lambda IAM policy now grants UpdateItem on that same table.
+- The Lambda restores the signed safety category into SafetyState, keeps it active across ordinary turns and history trimming, and allows higher-priority escalation. Starting a new random session ID is the only supported clear/reset path in this stateless API.
+- Session version is conditionally committed only after the response and next HMAC are ready. Concurrent duplicate requests may both invoke the provider, but only one version can commit; the stale response is rejected with HTTP 409. Provider failures do not advance the version, so the client can retry with its prior signed history.
+- Added tests for state restoration/escalation, signature binding to category and version, owner-bound hashed sequence keys, conditional stale-version rejection, replay conflict handling and bootstrap behavior.
+- Verification: 266/266 Python tests passed; targeted Ruff checks passed; SAM lint passed; compileall and diff checks passed. Earlier pip-audit check reported no known vulnerabilities. Full English synthetic regression and safety benchmark were run before this final persistence-only extension; they are being rechecked separately.
+- SAM build remains blocked locally because the Mac has no Python 3.12 interpreter and Docker is unavailable. GitHub CI is configured to build with Python 3.12.
+- Concurrent same-version requests can duplicate model cost before one loses the conditional sequence commit. This is a known tradeoff in the stateless prototype; server-side lease/lock semantics could avoid duplicate inference but need separate concurrency design.
+- No AWS deployment, live model inference, real-user data, human scoring, clinical validation or release assessment occurred.
+
+
+## 2026-12-04 native-project-aware Expo CI correction
+
+- Expo Doctor initially reported that native iOS files are tracked alongside app.json. The project is intentionally a native iOS project, not a fully generated CNG project; running prebuild --clean locally rewrote the native folder, so those changes were immediately restored from Git.
+- Added an explicit package.json setting to disable only appConfigFieldsNotSyncedCheck. This is not a claim that Expo synchronizes native files automatically. Native iOS configuration remains source-controlled and must be updated deliberately when app.json/plugins change.
+- Expo Doctor now passes 19/19 enabled checks; TypeScript and npm audit --omit=dev pass with zero vulnerabilities. CI continues to run Expo Doctor without destructively regenerating the tracked native project.
+- The native iOS tree was restored and has no remaining changes from the diagnostic prebuild attempt.
+
+
+## 2026-12-04 final mobile and native-project verification
+
+- Expo Doctor passes 19/19 enabled checks. The one app-config/native-sync check is intentionally disabled in mobile/package.json because Solaceo tracks a native iOS project and does not use clean Continuous Native Generation. Native project changes must be kept in sync deliberately.
+- TypeScript passes and npm audit --omit=dev reports zero production dependency vulnerabilities.
+- The tracked iOS project was restored after a diagnostic prebuild attempted to regenerate it. CocoaPods dependencies were reinstalled from the committed lockfile with pod install --deployment. A generic iOS Simulator Xcode build then completed successfully (exit code 0).
+- No tracked mobile/ios files remain changed by the diagnostic prebuild or pod reinstall.
+
+
+## 2026-12-04 final preflight-state and regression verification
+
+- Added Conversation.preflight so web/mobile local preview can persist deterministic safety handoffs when model inference is disabled, without making a provider call. Active state persists across ordinary follow-up turns and can escalate to emergency routing. The normal model-backed path still uses Conversation.reply and the same shared pipeline.
+- Added regression coverage for mobile and web handoff persistence with inference disabled, plus preflight escalation without model inference.
+- Raised the bounded Lambda request body ceiling to 60 KB to accommodate UTF-8 byte expansion for the validated 8,000-character signed history plus the current message. Character and message-count limits remain enforced independently.
+- Hardened safety-category type validation against malformed unhashable JSON values and constrained the SAM signing-secret parameter to an exact Secrets Manager ARN pattern.
+- CloudWatch EMF now includes separate fixed-name aggregate counters for each allowlisted safety category. A test verifies that logs contain no message text.
+- Final verification: 273 Python unit tests passed; all modified-file Ruff checks passed; dependency audit reported no known vulnerabilities; English adversarial regression 32/32 exact; synthetic English dev 666/666 and validation 222/222 matched; evaluation-engine 36-case structural dry run passed; SAM lint passed; Expo Doctor 19/19 enabled checks passed; TypeScript passed; npm production audit found zero vulnerabilities; frontend JavaScript syntax check passed; iOS Simulator Xcode build completed successfully.
+- Benchmark caveat remains unchanged: synthetic fixtures and the 32-case development corpus are not independent validation. The 48-case Gemini run remains subject to qualified human review and its four technical failures.
+
+
+## 2026-12-04 inference-off preflight and SSE compatibility correction
+
+- Web and mobile local chat now use Conversation.preflight when model inference is disabled. It persists user/assistant handoff turns and active safety state without a provider call; subsequent ordinary turns remain in handoff and higher-priority emergencies escalate.
+- Safety handoffs preserve the existing SSE contract for both /api/chat-stream and /api/mobile-chat-stream, including the safety done event and the web session cookie. Added regression tests for both streaming routes with inference disabled.
+- Final unit suite after this correction: 275/275 tests passed. This closes the prior mobile inference-off state persistence gap found during final review.

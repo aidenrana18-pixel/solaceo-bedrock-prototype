@@ -65,3 +65,46 @@ def consume_quota(principal: str, now: int | None = None, table=None) -> bool:
                 return False
         raise
     return True
+
+
+
+def consume_session_version(
+    principal: str,
+    session_id: str,
+    expected_version: int,
+    now: int | None = None,
+    table=None,
+) -> bool:
+    """Atomically advance an owner-bound session sequence to prevent signed-history replay."""
+    if not isinstance(session_id, str) or not session_id or len(session_id) > 128:
+        raise ValueError("A valid session identifier is required")
+    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 0:
+        raise ValueError("A valid session version is required")
+    if not TABLE_NAME and table is None:
+        raise RuntimeError("Rate-limit table is not configured")
+    timestamp = int(time.time() if now is None else now)
+    owner_digest = principal_key(principal)
+    session_digest = hashlib.sha256(session_id.encode("utf-8")).hexdigest()
+    key = f"session#{owner_digest}#{session_digest}"
+    resource = table or boto3.resource("dynamodb", region_name=REGION).Table(TABLE_NAME)
+    values = {":ttl": timestamp + 7200, ":one": 1}
+    if expected_version == 0:
+        condition = "attribute_not_exists(session_version)"
+    else:
+        condition = "session_version = :expected AND expires_at > :now"
+        values[":expected"] = expected_version
+        values[":now"] = timestamp
+    try:
+        resource.meta.client.update_item(
+            TableName=resource.name,
+            Key={"quota_key": {"S": key}},
+            UpdateExpression="SET expires_at = if_not_exists(expires_at, :ttl) ADD session_version :one",
+            ConditionExpression=condition,
+            ExpressionAttributeValues=_av_map(values),
+        )
+    except ClientError as exc:
+        code = exc.response.get("Error", {}).get("Code")
+        if code == "ConditionalCheckFailedException":
+            return False
+        raise
+    return True

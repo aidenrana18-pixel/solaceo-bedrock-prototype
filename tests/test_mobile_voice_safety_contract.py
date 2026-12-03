@@ -3,8 +3,8 @@
 These checks guard source architecture. They do not prove device/browser runtime
 behavior, speech-recognition accuracy, or clinical safety.
 """
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MOBILE = (ROOT / "mobile" / "VoicePanel.tsx").read_text(encoding="utf-8")
@@ -88,7 +88,7 @@ class ServerVoiceContractTests(unittest.TestCase):
 
     def test_voice_turn_uses_authoritative_conversation_pipeline(self):
         self.assertIn("answer = conversation.reply(message)", SERVER)
-        self.assertIn("guard_output", (ROOT / "app" / "conversation.py").read_text(encoding="utf-8"))
+        self.assertIn("DEFAULT_PIPELINE.evaluate_output", (ROOT / "app" / "conversation.py").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

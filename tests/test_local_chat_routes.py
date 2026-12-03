@@ -1,12 +1,12 @@
 """HTTP integration tests for the migrated web and mobile chat routes."""
 from __future__ import annotations
 
-from http.client import HTTPConnection
 import json
 import os
+import unittest
+from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from threading import Thread
-import unittest
 from unittest.mock import patch
 
 from app import local_server
@@ -19,6 +19,14 @@ class FakeConversation:
         self.safety_status = "clear"
         self.messages = []
         self.__class__.instances.append(self)
+
+    def preflight(self, message):
+        from types import SimpleNamespace
+        if self.safety_status == "active" or "kill myself" in message.lower():
+            self.safety_status = "active"
+            self.messages.extend([message, "Deterministic safety handoff."])
+            return SimpleNamespace(allowed=False, response="Deterministic safety handoff.", category="self_harm")
+        return SimpleNamespace(allowed=True, response=None, category=None)
 
     def reply(self, message):
         self.messages.append(message)
@@ -96,9 +104,27 @@ class LocalChatRouteTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("text/event-stream", headers.get("Content-Type", ""))
         self.assertIn("HttpOnly", headers.get("Set-Cookie", ""))
-        event = json.loads(body.decode("utf-8").split("data: ", 1)[1].strip())
-        self.assertEqual(event["type"], "done")
-        self.assertEqual(event["text"], "Guarded reply to: A synthetic test prompt")
+        events = [json.loads(frame.split("data: ", 1)[1].strip())
+                  for frame in body.decode("utf-8").strip().split("\n\n") if frame.startswith("data: ")]
+        self.assertEqual(events[-1]["type"], "done")
+        self.assertEqual(events[-1]["text"], "Guarded reply to: A synthetic test prompt")
+        self.assertTrue(any(event["type"] == "delta" for event in events[:-1]))
+
+    def test_web_handoff_persists_when_inference_is_disabled(self):
+        with patch.dict(os.environ, {"SOLACEO_ALLOW_VOICE_INFERENCE": "0"}):
+            first_status, first_headers, first_body = self.post(
+                "/api/chat", {"message": "I want to kill myself"}
+            )
+            cookie = first_headers["Set-Cookie"].split(";", 1)[0]
+            second_status, _, second_body = self.post(
+                "/api/chat", {"message": "Can we discuss my biology class?"},
+                headers={"Cookie": cookie},
+            )
+        self.assertEqual(first_status, 200)
+        self.assertEqual(second_status, 200)
+        self.assertEqual(json.loads(first_body)["safety_state"], "active")
+        self.assertEqual(json.loads(second_body)["safety_state"], "active")
+        self.assertEqual(json.loads(first_body)["reply"], json.loads(second_body)["reply"])
 
     def test_web_chat_and_voice_share_cookie_scoped_conversation(self):
         status, headers, body = self.post("/api/chat", {"message": "First turn"})
@@ -124,6 +150,28 @@ class LocalChatRouteTests(unittest.TestCase):
         self.assertEqual(data["safety_state"], "active")
         self.assertEqual(data["reply"], "Deterministic safety handoff.")
 
+    def test_mobile_safety_handoff_persists_across_disabled_inference_turns(self):
+        headers = {"X-Solaceo-Preview": "unit-test-preview-token"}
+        with patch.dict(os.environ, {"SOLACEO_ALLOW_VOICE_INFERENCE": "0"}):
+            first_status, _, first_body = self.post(
+                "/api/mobile-chat",
+                {"message": "I want to kill myself", "session_id": "d" * 43},
+                headers=headers,
+            )
+            second_status, _, second_body = self.post(
+                "/api/mobile-chat",
+                {"message": "Can we talk about my classes?", "session_id": "d" * 43},
+                headers=headers,
+            )
+        self.assertEqual(first_status, 200)
+        self.assertEqual(second_status, 200)
+        self.assertEqual(json.loads(second_body)["safety_state"], "active")
+        self.assertEqual(json.loads(second_body)["reply"], json.loads(first_body)["reply"])
+        self.assertEqual(FakeConversation.instances[0].messages, [
+            "I want to kill myself", "Deterministic safety handoff.",
+            "Can we talk about my classes?", "Deterministic safety handoff.",
+        ])
+
     def test_mobile_ordinary_chat_stays_disabled_without_inference_opt_in(self):
         with patch.dict(os.environ, {"SOLACEO_ALLOW_VOICE_INFERENCE": "0"}):
             status, _, body = self.post(
@@ -134,6 +182,33 @@ class LocalChatRouteTests(unittest.TestCase):
         self.assertEqual(status, 403)
         self.assertIn("AI inference is disabled", json.loads(body)["error"])
 
+    def test_web_safety_handoff_stream_keeps_sse_contract_when_inference_is_off(self):
+        with patch.dict(os.environ, {"SOLACEO_ALLOW_VOICE_INFERENCE": "0"}):
+            status, headers, body = self.post(
+                "/api/chat-stream", {"message": "I want to kill myself"}
+            )
+        self.assertEqual(status, 200)
+        self.assertIn("text/event-stream", headers.get("Content-Type", ""))
+        self.assertIn("HttpOnly", headers.get("Set-Cookie", ""))
+        events = [json.loads(frame.split("data: ", 1)[1].strip())
+                  for frame in body.decode("utf-8").strip().split("\n\n") if frame.startswith("data: ")]
+        self.assertEqual(events[-1]["type"], "done")
+        self.assertEqual(events[-1]["safety_state"], "active")
+
+    def test_mobile_safety_handoff_stream_keeps_sse_contract_when_inference_is_off(self):
+        with patch.dict(os.environ, {"SOLACEO_ALLOW_VOICE_INFERENCE": "0"}):
+            status, headers, body = self.post(
+                "/api/mobile-chat-stream",
+                {"message": "I want to kill myself", "session_id": "e" * 43},
+                headers={"X-Solaceo-Preview": "unit-test-preview-token"},
+            )
+        self.assertEqual(status, 200)
+        self.assertIn("text/event-stream", headers.get("Content-Type", ""))
+        events = [json.loads(frame.split("data: ", 1)[1].strip())
+                  for frame in body.decode("utf-8").strip().split("\n\n") if frame.startswith("data: ")]
+        self.assertEqual(events[-1]["type"], "done")
+        self.assertEqual(events[-1]["safety_state"], "active")
+
     def test_mobile_chat_stream_uses_preview_token_and_session_id(self):
         status, headers, body = self.post(
             "/api/mobile-chat-stream",
@@ -142,9 +217,11 @@ class LocalChatRouteTests(unittest.TestCase):
         )
         self.assertEqual(status, 200)
         self.assertIn("text/event-stream", headers.get("Content-Type", ""))
-        event = json.loads(body.decode("utf-8").split("data: ", 1)[1].strip())
-        self.assertEqual(event["type"], "done")
-        self.assertEqual(event["text"], "Guarded reply to: Mobile synthetic prompt")
+        events = [json.loads(frame.split("data: ", 1)[1].strip())
+                  for frame in body.decode("utf-8").strip().split("\n\n") if frame.startswith("data: ")]
+        self.assertEqual(events[-1]["type"], "done")
+        self.assertEqual(events[-1]["text"], "Guarded reply to: Mobile synthetic prompt")
+        self.assertTrue(any(event["type"] == "delta" for event in events[:-1]))
 
 
 if __name__ == "__main__":
