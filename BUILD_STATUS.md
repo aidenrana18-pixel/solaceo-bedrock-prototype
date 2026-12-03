@@ -461,3 +461,11 @@ Not deployable for public mental-health use. No AWS resources were created and n
 - Final verification for the safety-priority/concurrency pass: 293/293 Python tests passed; 6/6 browser cloud-client tests passed; 13/13 Promptfoo probes passed; Inspect AI 32/32 on the exposed regression corpus; compileall, SAM lint and scoped Ruff passed. No external inference or AWS deployment was performed.
 - Cloud Lambda now requires a session ID on every accepted request, preventing callers from bypassing reservation controls by omitting session context. Browser and mobile clients already supply session IDs.
 - Final verification after this change: 292/292 Python tests, 6/6 browser cloud-client tests, 13/13 Promptfoo local-harness probes, Inspect AI 32/32 exposed regression cases; SAM lint, compileall, mobile TypeScript and scoped Ruff passed.
+
+
+## 2026-12-04 DynamoDB integration and concurrency suite
+
+- Added a real-service integration suite covering 24-way reservation races across five sessions, stale replay rejection, lease expiry/reclaim, old-owner commit rejection, owner-bound release, principal isolation and storage privacy.
+- Added a guarded runner that can create/delete a unique disposable DynamoDB table against loopback DynamoDB Local or an explicitly confirmed AWS sandbox account. AWS mode checks the expected account ID before creating a table and exits non-zero if cleanup fails.
+- No production table, Lambda, API Gateway, Bedrock or model provider is used by these tests.
+- The current Mac cannot execute the integration suite yet: AWS CLI session expired; Docker and Java are unavailable, so DynamoDB Local is not running. No actual DynamoDB integration result is claimed. See `docs/DYNAMODB_INTEGRATION_TESTING_2026-12-04.md`.

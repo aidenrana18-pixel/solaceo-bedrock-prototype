@@ -649,3 +649,10 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Explicit caveats: API Gateway edge throttle can still reject requests; AWS/auth/signing failures remain; crash after provider completion but before commit can permit a duplicate after lease expiry. Not exactly-once execution.
 - Verification: 293 Python tests, 6 browser client tests, 13 Promptfoo probes, 32 exposed Inspect AI regression cases, compileall, SAM lint and scoped Ruff passed. No AWS deployment or independent human validation.
 - Cloud Lambda now requires session IDs on every accepted request, so every accepted turn is covered by signed-session reservations. Final checks: 292 Python tests, 6 browser client tests, 13 Promptfoo probes, 32 exposed Inspect AI regression cases, SAM lint, compileall, mobile TypeScript and scoped Ruff all passed.
+
+
+## 2026-12-04 DynamoDB integration and concurrency suite
+
+- Added real DynamoDB service integration tests for 24 concurrent same-version reservations over five rounds, replay prevention, expired lease recovery, stale-owner rejection, owner-bound release, principal isolation and storage minimization.
+- Added a safe disposable-table runner for loopback DynamoDB Local or an explicitly confirmed AWS sandbox account with expected-account verification and automatic deletion.
+- Execution remains blocked in this environment because AWS CLI authentication has expired and neither Docker nor Java is installed. The harness is ready, but integration correctness is not yet verified against a real DynamoDB service.

@@ -68,3 +68,40 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  dynamodb-integration:
+    runs-on: ubuntu-latest
+    services:
+      dynamodb:
+        image: amazon/dynamodb-local:latest
+        ports:
+          - 8000:8000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip boto3
+      - name: Wait for DynamoDB Local
+        run: |
+          python - <<'PY'
+          import time
+          import boto3
+          from botocore.exceptions import BotoCoreError
+          client = boto3.client(
+              "dynamodb", endpoint_url="http://127.0.0.1:8000",
+              region_name="ap-southeast-2", aws_access_key_id="local",
+              aws_secret_access_key="local",
+          )
+          for attempt in range(30):
+              try:
+                  client.list_tables()
+                  print("DynamoDB Local is ready")
+                  break
+              except BotoCoreError:
+                  if attempt == 29:
+                      raise
+                  time.sleep(2)
+          PY
+      - name: Run real DynamoDB API concurrency tests
+        run: python tools/evaluation/run_dynamodb_integration.py --mode local --endpoint http://127.0.0.1:8000
