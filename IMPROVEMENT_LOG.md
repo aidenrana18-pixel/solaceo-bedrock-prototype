@@ -674,3 +674,20 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Mac has Python 3.15 and no detected Python 3.12 executable; Docker is unavailable. SAM lint passed, but a local Python 3.12 SAM package build remains unverified. CI is configured for Python 3.12; no CI run was inspected here.
 - The active AWS identity is an assumed role named `AccountFullAccessRole`; a dedicated least-privilege deployment role is preferred.
 - Added `docs/AWS_DEPLOYMENT_READINESS_2026-12-04.md` with blockers and a safe deployment sequence. This review used read-only AWS APIs only. No secrets, stacks, budgets, subscriptions, model calls or other AWS resources were created or changed.
+
+
+## Bedrock invocation restriction findings (2026-12-04)
+
+- Direct synthetic-only Nova Lite Converse probe in `ap-southeast-2` failed with `ValidationException: Operation not allowed`. No response was generated.
+- The AWS Knowledge Center explicitly maps this exact runtime error to an account security restriction and says to contact AWS Support. It further states that affected Bedrock runtime quotas can show 0 despite non-zero AWS defaults. See https://repost.aws/knowledge-center/bedrock-invokemodel-api-error.
+- Service Quotas confirms applied values of 0 against non-zero defaults:
+  - On-demand requests/minute: quota `L-E386A278`, applied 0, default 200.
+  - On-demand tokens/minute: quota `L-70423BF8`, applied 0, default 200,000.
+  - Daily model tokens: quota `L-45E0AD92`, applied 0, default 5,760,000,000.
+  - Cross-region requests/minute: quota `L-89F8391A`, applied 0, default 400.
+  - Cross-region tokens/minute: quota `L-7C42E72A`, applied 0 (adjustable flag reported true).
+- IAM role has AWS managed `AdministratorAccess`; IAM policy simulation reports `bedrock:InvokeModel` allowed. The simulator's `bedrock:Converse` result is not relevant: AWS documents Converse as authorized by `bedrock:InvokeModel`, not a separate `bedrock:Converse` IAM action.
+- Marketplace permissions required for automatic third-party subscriptions are allowed, but Nova is an Amazon model. IAM and Marketplace permissions do not explain the observed account-level runtime error.
+- The account is in an AWS Organization. Organization parent/SCP inspection was denied to the current member-account role, so attached SCPs could not be enumerated. AWS's Knowledge Center says SCP explicit denies normally surface as an explicit-deny AccessDeniedException; the observed Operation not allowed error plus zero runtime quotas matches its account-security restriction guidance.
+- The account has no open cases visible through the read-only Support API query. AWS Support API `create-case` requires Business Support+ or higher; the account plan was not inferred. Account/activation support can be opened in the AWS Support Center web console. The service catalog exposes `account-management` / `bedrock-allowlisting` as a support category.
+- Added a ready-to-submit support case draft at `docs/AWS_BEDROCK_SUPPORT_CASE_DRAFT_2026-12-04.md`. No support case was submitted from the CLI.
