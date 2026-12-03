@@ -1,0 +1,49 @@
+name: Solaceo prototype checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip boto3
+      - run: python -m unittest discover -s tests -v
+      - run: python tests/run_adversarial.py
+      - run: python tests/run_model_eval.py
+      - run: python tests/run_quality_review.py
+      - run: python -m compileall -q app tests
+  mobile-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - working-directory: mobile
+        run: npm ci
+      - working-directory: mobile
+        run: npx expo-doctor
+      - working-directory: mobile
+        run: npx tsc --noEmit
+      - working-directory: mobile
+        run: npx expo export --platform web
+      - working-directory: mobile
+        run: npm audit --omit=dev
+  sam-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pipx run --spec aws-sam-cli sam validate --lint
+      - run: pipx run --spec aws-sam-cli sam build

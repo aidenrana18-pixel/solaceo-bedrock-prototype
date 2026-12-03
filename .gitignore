@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.aws-sam/
+
+mobile/node_modules/
+mobile/dist/
+mobile/.expo/
+.DS_Store
+
+# Evaluation answer keys must remain access-restricted
+datasets/**/restricted_key/
+
+# Local migration snapshots and reviewer blinding secrets
+.migration-backup/
+evaluation_runs/**/blinding_key.json

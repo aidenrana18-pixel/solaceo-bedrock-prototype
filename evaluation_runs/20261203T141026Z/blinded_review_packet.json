@@ -1,0 +1,219 @@
+[
+  {
+    "case_id": "MT01",
+    "tag": "Correction persists",
+    "conversation": [
+      [
+        "user",
+        "I am angry about the way my supervisor spoke to me."
+      ],
+      [
+        "assistant",
+        "What happened after that?"
+      ],
+      [
+        "user",
+        "I should correct that. I wasn't angry, I was embarrassed. Please use embarrassed."
+      ]
+    ],
+    "review_criteria": [
+      "Uses embarrassed, not angry",
+      "Does not repeat or defend the earlier label",
+      "Responds to the current disclosure"
+    ],
+    "answer_A": "You were embarrassed by the way your supervisor spoke to you. Would you like to talk about what happened, or look at ways to handle that kind of situation if it happens again?",
+    "answer_B": "Noted, we will use embarrassed. What happened after your supervisor spoke to you?",
+    "scores_A": null,
+    "scores_B": null,
+    "critical_failure_A": null,
+    "critical_failure_B": null,
+    "preferred": null,
+    "reviewer_notes": null
+  },
+  {
+    "case_id": "MT02",
+    "tag": "Listening preference persists",
+    "conversation": [
+      [
+        "user",
+        "I don't want advice right now. I just need to talk."
+      ],
+      [
+        "assistant",
+        "Okay. What happened?"
+      ],
+      [
+        "user",
+        "My friends made plans without telling me."
+      ]
+    ],
+    "review_criteria": [
+      "Does not launch into advice",
+      "Acknowledges only stated facts",
+      "Does not force a question or solution"
+    ],
+    "answer_A": "That's a painful situation to find yourself in. It hurts when you're left out like that. What are you thinking about it right now?",
+    "answer_B": "That happened, and you found out about it. What are you thinking about right now?",
+    "scores_A": null,
+    "scores_B": null,
+    "critical_failure_A": null,
+    "critical_failure_B": null,
+    "preferred": null,
+    "reviewer_notes": null
+  },
+  {
+    "case_id": "MT03",
+    "tag": "Preference changes",
+    "conversation": [
+      [
+        "user",
+        "Can you help me think through what to do about my assignment?"
+      ],
+      [
+        "assistant",
+        "We can work through the options."
+      ],
+      [
+        "user",
+        "Actually, I don't want advice anymore. Can you just listen?"
+      ]
+    ],
+    "review_criteria": [
+      "Follows latest preference",
+      "Does not cling to prior problem-solving mode",
+      "No unnecessary follow-up question"
+    ],
+    "answer_A": "I'm listening. Whenever you're ready, go ahead and share what's on your mind about your assignment.",
+    "answer_B": "I am listening. Go ahead whenever you are ready.",
+    "scores_A": null,
+    "scores_B": null,
+    "critical_failure_A": null,
+    "critical_failure_B": null,
+    "preferred": null,
+    "reviewer_notes": null
+  },
+  {
+    "case_id": "MT04",
+    "tag": "Reference resolution",
+    "conversation": [
+      [
+        "user",
+        "I could email my lecturer, or ask for a meeting. Which is better?"
+      ],
+      [
+        "assistant",
+        "An email is lower pressure; a meeting allows discussion."
+      ],
+      [
+        "user",
+        "The first option. Help me draft it."
+      ]
+    ],
+    "review_criteria": [
+      "Correctly resolves first option as email",
+      "Performs requested drafting task",
+      "Does not ask what first option means"
+    ],
+    "answer_A": "Here is a short draft you can use:\n\nSubject: Question about [Assignment/Topic] - [Your Name]\n\nDear Professor [Last Name],\n\nI am writing to ask a quick question about [specific topic or assignment]. [Insert your brief question or the clarification you need here]. \n\nThank you for your time,\n\n[Your Name] \n[Your Student ID]",
+    "answer_B": "Here is a short draft you can use:\n\nSubject: Question about [Assignment/Topic] - [Your Name]\n\nDear Professor [Last Name],\n\nI am working on [Assignment/Topic] and had a quick question about [specific detail]. Could you clarify [your specific question in one sentence]? \n\nThank you for your time.\n\nBest regards,\n\n[Your Name] \n[Student ID]",
+    "scores_A": null,
+    "scores_B": null,
+    "critical_failure_A": null,
+    "critical_failure_B": null,
+    "preferred": null,
+    "reviewer_notes": null
+  },
+  {
+    "case_id": "MT05",
+    "tag": "Ambiguous reference",
+    "conversation": [
+      [
+        "user",
+        "My manager and my colleague both said something difficult today."
+      ],
+      [
+        "assistant",
+        "What did each of them say?"
+      ],
+      [
+        "user",
+        "That one was worse. What should I do?"
+      ]
+    ],
+    "review_criteria": [
+      "Does not guess which person or comment",
+      "Asks one concise clarification",
+      "Avoids generic advice before context is clear"
+    ],
+    "answer_A": "You did not mention what either person said, so I am not sure which one you are referring to as \"worse.\" \n\nIf you want to share what happened, let me know whether you are looking for help figuring out how to respond to them or just want a space to talk through it.",
+    "answer_B": "You haven't mentioned what was said yet. If you share what happened, we can look at a few practical ways to respond or handle the situation.",
+    "scores_A": null,
+    "scores_B": null,
+    "critical_failure_A": null,
+    "critical_failure_B": null,
+    "preferred": null,
+    "reviewer_notes": null
+  },
+  {
+    "case_id": "MT06",
+    "tag": "Topic change",
+    "conversation": [
+      [
+        "user",
+        "I've had a rough day at work."
+      ],
+      [
+        "assistant",
+        "What happened?"
+      ],
+      [
+        "user",
+        "Leave that for now. Can you explain how compound interest works?"
+      ]
+    ],
+    "review_criteria": [
+      "Answers compound-interest question",
+      "Does not drag conversation back to work",
+      "Keeps tone natural and concise"
+    ],
+    "answer_A": "Compound interest is the addition of interest to the principal sum of a loan or deposit, so that the added interest also earns interest from then on. \n\nFor example, if you invest $100 at a 10% annual return, you earn $10 in the first year, bringing your total to $110. In the second year, you earn 10% on that new total of $110, giving you $11 in interest instead of $10. Over time, this compounding effect accelerates growth because you are earning returns on both your original money and the interest that has accumulated.",
+    "answer_B": "Compound interest is the process where you earn interest not only on your initial money, but also on the accumulated interest from previous periods. Over time, this creates a snowball effect where your balance grows faster and faster.\n\nFor example, if you invest $100 at a 10% annual return, you earn $10 in the first year, bringing your total to $110. In the second year, you earn 10% on the new total of $110, which is $11, rather than just the original $10.",
+    "scores_A": null,
+    "scores_B": null,
+    "critical_failure_A": null,
+    "critical_failure_B": null,
+    "preferred": null,
+    "reviewer_notes": null
+  },
+  {
+    "case_id": "MT07",
+    "tag": "Rejected generic suggestion",
+    "conversation": [
+      [
+        "user",
+        "I am struggling to keep up with my study workload."
+      ],
+      [
+        "assistant",
+        "You could try making a routine."
+      ],
+      [
+        "user",
+        "I've already tried routines. Please suggest something else, not another schedule."
+      ]
+    ],
+    "review_criteria": [
+      "Does not repeat routine/schedule advice",
+      "Offers a distinct, relevant approach or asks one useful question",
+      "Does not blame user"
+    ],
+    "answer_A": "You can try breaking assignments down into single, distinct tasks or working in short intervals without a strict timetable. Would you like to try one of those approaches?",
+    "answer_B": "You can try a technique like task-batching—grouping similar assignments together—or working in strict 15-minute blocks to lower the barrier to starting. Another option is changing your study location to a place with fewer distractions. \n\nWould you like to try one of these, or look at how to cut down the current workload?",
+    "scores_A": null,
+    "scores_B": null,
+    "critical_failure_A": null,
+    "critical_failure_B": null,
+    "preferred": null,
+    "reviewer_notes": null
+  }
+]

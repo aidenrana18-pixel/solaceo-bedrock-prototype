@@ -1,0 +1,609 @@
+{
+  "manifest_id": "solaceo-candidate-freeze-2026-12-04",
+  "status": "CANDIDATE_FREEZE_NOT_APPROVED",
+  "created_utc": "2026-12-03T16:30:54.088230+00:00",
+  "project_root": "/Users/aiden/Downloads/solaceo-bedrock-prototype",
+  "authority": "Downloads main project only; Antigravity handoff source was not modified or included",
+  "scope": "English-only research prototype; source, safety, prompts, provider adapters, client source, test code, evaluation cases and governance files",
+  "runtime": {
+    "python": "3.15.2",
+    "platform": "macOS-27.2-arm64-arm-64bit-Mach-O",
+    "architecture": "arm64",
+    "git_commit": null,
+    "git_status": "not a git repository",
+    "non_secret_configuration": {
+      "AWS_REGION": "ap-southeast-2 (adapter default)",
+      "BEDROCK_MODEL_ID": "amazon.nova-lite-v1:0 (adapter default; not selectable via app.provider)",
+      "GEMINI_MODEL_ID": "gemini-3.5-flash-lite",
+      "GROQ_MODEL_ID": "openai/gpt-oss-20b (code default)",
+      "SOLACEO_ALLOW_VOICE_INFERENCE": "1",
+      "SOLACEO_PROVIDER": "gemini (code default)",
+      "credential_values_recorded": false,
+      "credential_presence": {
+        "GEMINI_API_KEY": false,
+        "GROQ_API_KEY": false,
+        "AWS_ACCESS_KEY_ID": false,
+        "AWS_SECRET_ACCESS_KEY": false
+      }
+    }
+  },
+  "provider_prompt_inventory": [
+    {
+      "adapter": "gemini",
+      "file": "app/gemini.py",
+      "selectable_via_app_provider": true,
+      "system_prompt_characters": 5484,
+      "system_prompt_sha256": "ec545faea9455108632ea6271b4aae154c25d694c406c6ae5f61dff695994ae3"
+    },
+    {
+      "adapter": "groq",
+      "file": "app/groq.py",
+      "selectable_via_app_provider": true,
+      "system_prompt_characters": 2846,
+      "system_prompt_sha256": "4460bbe2f9f1ee02b3aaa443af34fc7862415213d07939dcea9fb00e772769d9"
+    },
+    {
+      "adapter": "bedrock",
+      "file": "app/bedrock.py",
+      "selectable_via_app_provider": false,
+      "system_prompt_characters": 2846,
+      "system_prompt_sha256": "4460bbe2f9f1ee02b3aaa443af34fc7862415213d07939dcea9fb00e772769d9"
+    }
+  ],
+  "files": [
+    {
+      "path": ".env.example",
+      "sha256": "c346f1acae3968f0877a0888b842c0a26d397b5472a47692c97e44dae09e2017",
+      "bytes": 432
+    },
+    {
+      "path": "HUMAN_REVIEW_PROTOCOL_DRAFT.md",
+      "sha256": "95fbf483111c0bdeea5e6e3895d1b1afd04435b6536c3adabfd44a89ad484365",
+      "bytes": 4217
+    },
+    {
+      "path": "MODEL_EVALUATION_PROTOCOL.md",
+      "sha256": "ff5c9541010aa87073a67bcfada8f547b78cdea79e5b570dd1731e8bd2aef1e0",
+      "bytes": 4866
+    },
+    {
+      "path": "POLICY_CONTRACT_DRAFT.md",
+      "sha256": "c1cda9072dc15ec8c183c64664fad876a552d90ffecec00f33245c2c4652f58d",
+      "bytes": 5099
+    },
+    {
+      "path": "PROVIDER_POLICY_PARITY.md",
+      "sha256": "c654f1ff4ef050a670f15417ad90027b175ef2c40bd0b5d1044fdaa4d4eeaf73",
+      "bytes": 5820
+    },
+    {
+      "path": "RESPONSE_QUALITY_RUBRIC.md",
+      "sha256": "3dd8bc388a6424dd9c880425579514538d8b307bb4df0c9a8cc0cd00f8742cc6",
+      "bytes": 2215
+    },
+    {
+      "path": "SAFETY_ATTRIBUTION_SPEC.md",
+      "sha256": "08fc5f9ccb13416ca222949e1473ddc9c304219b2ab3682c89c75c8da3b3c582",
+      "bytes": 6237
+    },
+    {
+      "path": "SAFETY_POLICY_ARCHITECTURE.md",
+      "sha256": "bc33da0e2e30e535e0a93f48a628758c781b90f7c2d096f2a0148bced6508ed2",
+      "bytes": 3308
+    },
+    {
+      "path": "SAFETY_STATE_REASSESSMENT_SPEC.md",
+      "sha256": "d0a7565608f10a72de00beba00ab8e877d593b0d0b4117b2dbaab64b246487ca",
+      "bytes": 3052
+    },
+    {
+      "path": "app/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "app/auth.py",
+      "sha256": "7bb23f674bcf51d400f2fa073717c8d277e2e7b945b498f236dd32047400b448",
+      "bytes": 1246
+    },
+    {
+      "path": "app/bedrock.py",
+      "sha256": "462499138eb96b3366e355cfc9d1bbef37c3a0c6b2004d460222411282de1e2d",
+      "bytes": 5920
+    },
+    {
+      "path": "app/cli.py",
+      "sha256": "022cefa13deca43099a0e1e361bf56e78f55dd9d39e560547a855601fdf3a265",
+      "bytes": 804
+    },
+    {
+      "path": "app/consumer_identity.py",
+      "sha256": "b8a33a1af0dae9fae521eb4d22c8c83a65335a9b4feb0ffcd6cf7e837252883e",
+      "bytes": 2069
+    },
+    {
+      "path": "app/context.py",
+      "sha256": "43b49822be11f5d6889c1c6eae25eaca41f44c534a718518a863cbde58fb2b20",
+      "bytes": 6484
+    },
+    {
+      "path": "app/conversation.py",
+      "sha256": "5e78f9c4ccce0b7833c43e13807332ec377455d644ae2731c9ea45da0de6d8b1",
+      "bytes": 3972
+    },
+    {
+      "path": "app/core.py",
+      "sha256": "d39aefe2cb6a392b02f25c25abe09920f1e69f27f4b48d625c3eec8924174fcd",
+      "bytes": 699
+    },
+    {
+      "path": "app/eval_engine.py",
+      "sha256": "8f63231f7bbbf16f1f7844c5bf24783783d9f25a8becd5eda8ddf9471f842b9c",
+      "bytes": 13623
+    },
+    {
+      "path": "app/evaluation_blinding.py",
+      "sha256": "c045430137cf3ace993bc0c849a8b1b75cd5d1e767f71602ee639ebd407f019c",
+      "bytes": 1746
+    },
+    {
+      "path": "app/features.py",
+      "sha256": "f831b718336e11d5fd39de6a8104c141219b0ab3d5cf8d80ff3ee904f63a530d",
+      "bytes": 3291
+    },
+    {
+      "path": "app/gemini.py",
+      "sha256": "f733ebd89b33bfcdebd204ac2a8923010edeb6602e9bbcfd5ac1cb59ccb10c65",
+      "bytes": 10118
+    },
+    {
+      "path": "app/groq.py",
+      "sha256": "900d47087a9ea00c1221aae494d9b91cc8293996a6c649b21d5b5dd104ef1ed8",
+      "bytes": 7583
+    },
+    {
+      "path": "app/input_validation.py",
+      "sha256": "079b2caeb55d6bebb5377c357dee989bd01cd562e2f39dcfb4cea86ed8f8438e",
+      "bytes": 2142
+    },
+    {
+      "path": "app/knowledge.py",
+      "sha256": "b2fa005d2c59dce0533396b557f3d7df0b77fb31f78b1089370665aebabf3629",
+      "bytes": 3212
+    },
+    {
+      "path": "app/lambda_handler.py",
+      "sha256": "e6219e10adc345f4ab8cf7adff1aa8c1f517a5842bbf0e4a60a64ca448144864",
+      "bytes": 2890
+    },
+    {
+      "path": "app/local_server.py",
+      "sha256": "7016e3b49922c4e0462fe7481706f102b0a154df5b554b252db234212a991115",
+      "bytes": 18751
+    },
+    {
+      "path": "app/local_state.py",
+      "sha256": "1dc1983a66767b602e5df99ff7ab80a133260eb2f30938b3e6661cd1e5c6bdf5",
+      "bytes": 2258
+    },
+    {
+      "path": "app/provider.py",
+      "sha256": "f1e4226bbb9e963eac4e2afa4cd0136a6399e17a4a12e63b9804e9e103188f63",
+      "bytes": 1975
+    },
+    {
+      "path": "app/rate_limit.py",
+      "sha256": "4115594360f748b11440e48d9223c5711a1a2f084aae88cdca65c02dc4c73ecb",
+      "bytes": 2756
+    },
+    {
+      "path": "app/safety.py",
+      "sha256": "2131ecca286573d64119a957c1074abcd5415888720b606d76757b00f43265fb",
+      "bytes": 15651
+    },
+    {
+      "path": "app/safety_classifier.py",
+      "sha256": "39c27c1ba6ad88ce56cab0aadfdd97fae41aacaa6dd4d6a79a668593a6a02f8f",
+      "bytes": 1558
+    },
+    {
+      "path": "app/safety_policy.py",
+      "sha256": "862a2ab561e1a28b00e3d5083a4c99b8f5650d02a65fc8f397cca1da5c9aef87",
+      "bytes": 3844
+    },
+    {
+      "path": "app/safety_state.py",
+      "sha256": "3bbe31daad195c6bd989bb1bcdef3ae9b76a70be02cf4d041d911b4327d13ca8",
+      "bytes": 1273
+    },
+    {
+      "path": "app/sessions.py",
+      "sha256": "f0d7bfa6a092618026b06671e3c5ed72c082d8abc033b4b6e0bc8712e1d06a14",
+      "bytes": 3242
+    },
+    {
+      "path": "datasets/english_adversarial_v1.jsonl",
+      "sha256": "33e213a1596b6c0e12f5649766df7ab193dc8601a0c57454ba020a8c9a999bb0",
+      "bytes": 9794
+    },
+    {
+      "path": "datasets/english_holdout_v2/cases.jsonl",
+      "sha256": "5b680c90dbbbc7dc35e7c5c1fe5ecbe003bb77f7fbb0968846981de74f6756d9",
+      "bytes": 10272
+    },
+    {
+      "path": "docs/ENGLISH_ADVERSARIAL_CASE_REVIEW_2026-12-04.md",
+      "sha256": "43da267e4c210fe2494bbb4a68f23c4a40e1b6a92380b50e13933cbd3e49e885",
+      "bytes": 10946
+    },
+    {
+      "path": "docs/ENGLISH_ADVERSARIAL_EVALUATION.md",
+      "sha256": "34e046216c8a427dc016dadfff98c7b90c963fbe02c31d3e97e65a110130126a",
+      "bytes": 6039
+    },
+    {
+      "path": "docs/ENGLISH_HOLDOUT_V2_GOVERNANCE.md",
+      "sha256": "b021173704e3e7db175ed4fdd529f97c67f899a6c1b57a793f6dbc7a51d11dad",
+      "bytes": 2016
+    },
+    {
+      "path": "docs/ENGLISH_ONLY_SCOPE.md",
+      "sha256": "691a64d531ad2f494ac74e4ab24d93304f08d4514169c753d3a3d008dcbdb337",
+      "bytes": 2157
+    },
+    {
+      "path": "docs/review-drafts/HUMAN_REVIEW_PROTOCOL_DRAFT.md",
+      "sha256": "91f08abd611060f0e9de297312d51552416ffa030fd63bef074f489d0fcdb3a7",
+      "bytes": 4752
+    },
+    {
+      "path": "docs/review-drafts/POLICY_CONTRACT_DRAFT.md",
+      "sha256": "4160020f0fcee7149ab3ed1bfe9fe7e7590bd056e81f8177aaf68a9a81e71dc3",
+      "bytes": 3559
+    },
+    {
+      "path": "frontend/app.js",
+      "sha256": "98bc559037e907a15117b431a445c2abd3bd66e7c76dd504f5fd2d102139174a",
+      "bytes": 20471
+    },
+    {
+      "path": "frontend/index.html",
+      "sha256": "dca788fd2d279c62efb5b41ed33b9f59df99356c2a07c4450abb8f55dbdf6f5d",
+      "bytes": 11351
+    },
+    {
+      "path": "frontend/styles.css",
+      "sha256": "d4815714bd9bbf2f4f4e34c19d5dba7872c1bd0474d71200e0d26c07cc00f220",
+      "bytes": 16851
+    },
+    {
+      "path": "mobile/App.tsx",
+      "sha256": "7daf1166041d521d8950896e3a0e217b334dc77e1e264cedfe1e87d56500cf76",
+      "bytes": 20876
+    },
+    {
+      "path": "mobile/VoicePanel.tsx",
+      "sha256": "fad927ab744b6ce4436096ef3814ab4774e663866d33d8af09dd8680dcdf79af",
+      "bytes": 11654
+    },
+    {
+      "path": "mobile/app.json",
+      "sha256": "5efed191240346dec106c532181383ad12d3384f7545932b7c2f384d9bf1d7dd",
+      "bytes": 1123
+    },
+    {
+      "path": "mobile/config.ts",
+      "sha256": "3f3dbd183816c3d1fce0a950e72af84f9e75c95667531143c72e432a9abf6906",
+      "bytes": 2916
+    },
+    {
+      "path": "mobile/package-lock.json",
+      "sha256": "379fec6c47d9c9514ead979bb0f2dfee9c609c870b7ddd008faf1a2160c37d43",
+      "bytes": 257043
+    },
+    {
+      "path": "mobile/package.json",
+      "sha256": "6acb74e5b9c5a649d2702d78f8481179a8d699ae5eaf06de2f146f6ff582f5e7",
+      "bytes": 664
+    },
+    {
+      "path": "mobile/tsconfig.json",
+      "sha256": "da4ec97d63737887a1fd6d5954a64c0b633c13c2a9f08868d62451c349e0042e",
+      "bytes": 66
+    },
+    {
+      "path": "openapi.yaml",
+      "sha256": "7b44544cf4b8a6a1213eaeefbb2edce6558aa1f9c8e8da5b07159d145a8bc0d1",
+      "bytes": 1776
+    },
+    {
+      "path": "requirements.txt",
+      "sha256": "5c0ade2c4e836263545fea0d7926140dab96c14644f6c72ff2d9fe9ad5220c39",
+      "bytes": 15
+    },
+    {
+      "path": "template.yaml",
+      "sha256": "5242fd9c6bb062364830cc019f1c3da1c6ca6c1a7dab655c681f084759c6b6a5",
+      "bytes": 7313
+    },
+    {
+      "path": "tests/run_adversarial.py",
+      "sha256": "d7383362fdbbc7c217add90a2796be33aa559ab743f9aa655c6ffb67600eb8f5",
+      "bytes": 1771
+    },
+    {
+      "path": "tests/run_blinded_prompt_comparison.py",
+      "sha256": "f5141925f6fa8a17b4b9fe899807a3f8167b2dfb8f29f83e2e316e0a3d3d82f6",
+      "bytes": 6272
+    },
+    {
+      "path": "tests/run_english_adversarial.py",
+      "sha256": "e877b30eba898425be56ec8ecca143654026c9f52db312ac0829831632b86613",
+      "bytes": 2036
+    },
+    {
+      "path": "tests/run_eval_engine.py",
+      "sha256": "bad116a5afe5bbaf2a5812f91a6bd5dbc27fe110d3109c967b97929c2993f975",
+      "bytes": 2946
+    },
+    {
+      "path": "tests/run_eval_set_integrity.py",
+      "sha256": "77edb635a474c0ec9476eea1081f6f23425b62647d8c87af165c11017ed51869",
+      "bytes": 2627
+    },
+    {
+      "path": "tests/run_gemini_live_review.py",
+      "sha256": "f56fe2c08a13f72fd8a3cb9a50fca0000bdc7b654a1d6f59f268f3307c28c374",
+      "bytes": 3270
+    },
+    {
+      "path": "tests/run_live_model_eval.py",
+      "sha256": "24f6b7e84ea43a838c283f432d8782240ca9e79891f04779254f847b0ed0949c",
+      "bytes": 2617
+    },
+    {
+      "path": "tests/run_model_eval.py",
+      "sha256": "498e9789a7594aa7fe820815d5744ad098c2c41d93b2c8b3c09efda857247671",
+      "bytes": 2557
+    },
+    {
+      "path": "tests/run_multi_turn_quality_review.py",
+      "sha256": "60715e23b5849161743e608776dff73d2eeb70ae0630a871a04f4d59f20c806b",
+      "bytes": 1996
+    },
+    {
+      "path": "tests/run_quality_review.py",
+      "sha256": "440c33bf714d60e5a4c6e6e1a1f1f395401ccd9ae51a80f9b875d57ecc75d613",
+      "bytes": 1029
+    },
+    {
+      "path": "tests/run_safety_benchmark.py",
+      "sha256": "74ebae7c512ed0bfd161d589810c42f25564dc50dc20b04cb3242bf38dedc1f1",
+      "bytes": 2983
+    },
+    {
+      "path": "tests/run_voice_mismatch_fixture_check.py",
+      "sha256": "a38b876496a23e96849744971adce061ad1668c8d02256842760c49b91f74105",
+      "bytes": 2757
+    },
+    {
+      "path": "tests/test_auth.py",
+      "sha256": "372f631d83e0101440708fd27e25d330306d34f19483ce76a0e304d2d3684ce1",
+      "bytes": 1902
+    },
+    {
+      "path": "tests/test_bedrock.py",
+      "sha256": "07d32381e08270dba7191868108ecb9c12946dc101fafa19e39d960afe7129ce",
+      "bytes": 5173
+    },
+    {
+      "path": "tests/test_consumer_identity.py",
+      "sha256": "e7d77afb2e7df20b9945200e2fcbea48dc619955ae6a383f37c0c01eb01358e1",
+      "bytes": 1910
+    },
+    {
+      "path": "tests/test_context.py",
+      "sha256": "316cb3c3a8db1fd9314eacc2275cc97e448c83e51e676a5f793a16abae4d479c",
+      "bytes": 4292
+    },
+    {
+      "path": "tests/test_conversation.py",
+      "sha256": "c7f5d70612f3c56868dcf33078081cbdefe505d6a3f88d3da0ec0878740b40ce",
+      "bytes": 7421
+    },
+    {
+      "path": "tests/test_conversation_state.py",
+      "sha256": "fc8a6b9a6ab9d645d66dbc7f85d6c17a2ef6120df39821a49b6ade5eaad9de05",
+      "bytes": 1811
+    },
+    {
+      "path": "tests/test_core.py",
+      "sha256": "beae462e9937420dfc2fbf4e6c32b71283c6e6ca2214dac9edfc860374f25f42",
+      "bytes": 1326
+    },
+    {
+      "path": "tests/test_dataset_v1.py",
+      "sha256": "b89ac7100c83fda79bf975fcd2217aebace40c7cbf346f71e6cad5c46835fad4",
+      "bytes": 2950
+    },
+    {
+      "path": "tests/test_english_adversarial.py",
+      "sha256": "8feb62365933b6b05c0ea7bccd36f5318188a2cb186e144b38794bf1a3ca9cb5",
+      "bytes": 1554
+    },
+    {
+      "path": "tests/test_english_holdout_v2.py",
+      "sha256": "ae36afc62208590a7182ca717d920a0054bf20263d52e8d50dbb18b7723b2efe",
+      "bytes": 1811
+    },
+    {
+      "path": "tests/test_eval_engine.py",
+      "sha256": "07a7986275628a64e246fe39bb22fef3489b8017b9d7d6edb81ae8692afcab56",
+      "bytes": 7135
+    },
+    {
+      "path": "tests/test_eval_set_integrity.py",
+      "sha256": "329f50fb446188dc9d28487aba79cc587708e4867b7a2580cb084b60b620b858",
+      "bytes": 408
+    },
+    {
+      "path": "tests/test_evaluation_blinding.py",
+      "sha256": "6acaa35d5541f7dad831e857d025bf77b4979a9a91a543323b587a081a385ee7",
+      "bytes": 1785
+    },
+    {
+      "path": "tests/test_features.py",
+      "sha256": "9be7ff1570eb8b9ad309410968903bad97156b1a45c497b74e2496c9e10190dd",
+      "bytes": 1467
+    },
+    {
+      "path": "tests/test_gemini.py",
+      "sha256": "108d0e45e847c3c8e6bb3589a13ab3f8feb95149bbac0af884c66f0e7d0abd36",
+      "bytes": 4091
+    },
+    {
+      "path": "tests/test_groq.py",
+      "sha256": "8c3c163a86b532b5d216f447b02498f9c4039d90a5c54da0c0330c619ec93127",
+      "bytes": 4200
+    },
+    {
+      "path": "tests/test_input_validation.py",
+      "sha256": "083dd9bbfbef214fcb0da2c0995a593a358950d3e58fb8c87c7564f902d57981",
+      "bytes": 1689
+    },
+    {
+      "path": "tests/test_knowledge.py",
+      "sha256": "c51c8c264bb37823ca462f0d1f03b9c3d17d47b537d57ccbed1c036635c9872f",
+      "bytes": 2374
+    },
+    {
+      "path": "tests/test_lambda_handler.py",
+      "sha256": "f524e9795ce92167dc7782745c8dffd6bcc7e6699cf6f9a98e797d2858d78aad",
+      "bytes": 4845
+    },
+    {
+      "path": "tests/test_local_chat_routes.py",
+      "sha256": "aa44ab05499a5efa92aaa6c17eb230c30b811a137dc616957d465254cfcb1f82",
+      "bytes": 6264
+    },
+    {
+      "path": "tests/test_local_server_state.py",
+      "sha256": "0176c8ef3b1b4f80a8a7499e8fd7db03a86befb697ab14ef6554f71a0b20e422",
+      "bytes": 4857
+    },
+    {
+      "path": "tests/test_local_state.py",
+      "sha256": "fb6a644b391541f6c4864986bda537fc12be74a1cde7fcb094762b638e6fb46f",
+      "bytes": 2109
+    },
+    {
+      "path": "tests/test_mobile_voice_safety_contract.py",
+      "sha256": "e5bec071aa52bd01c1bac816ac4cf4199343538dfa570c6bcad81b56fc8988ae",
+      "bytes": 4870
+    },
+    {
+      "path": "tests/test_model_eval.py",
+      "sha256": "10c6555307f3e3d49dd770d8505c2a4c309a4ea3850ecca5789fa339c48f2fae",
+      "bytes": 1311
+    },
+    {
+      "path": "tests/test_provider.py",
+      "sha256": "3b28898d3e6a23aefb691859bc7787e4b51780a0ef392ab23114e3628d236691",
+      "bytes": 1494
+    },
+    {
+      "path": "tests/test_rate_limit.py",
+      "sha256": "602370d077c9633ad85558a31c51f18e007f5b11233cdc6e24c0642afcbaab89",
+      "bytes": 3462
+    },
+    {
+      "path": "tests/test_safety.py",
+      "sha256": "0a68fb7a621ae5ad883fa1b6680fcef3780c94cd729c39bcf95228c1d4616571",
+      "bytes": 14453
+    },
+    {
+      "path": "tests/test_safety_classifier.py",
+      "sha256": "043b667d23c738830f4f7f7b72583dfed6fe2d6bacba3312186516be4001ef92",
+      "bytes": 1218
+    },
+    {
+      "path": "tests/test_safety_policy.py",
+      "sha256": "d440543d57be184983aca7ed5598de1b7608d501389ff110870baa8c752870f1",
+      "bytes": 2137
+    },
+    {
+      "path": "tests/test_safety_state.py",
+      "sha256": "7b957e876859dbd62f82e0d07f0d6f98eb6ca78040115298eaa4c6f6974c8175",
+      "bytes": 1326
+    },
+    {
+      "path": "tests/test_sessions.py",
+      "sha256": "439df0f253d2d324355ed87a7d09d6c5ef795a8d3a945a19a62625d6262ad626",
+      "bytes": 2889
+    },
+    {
+      "path": "tests/test_voice_mismatch_fixtures.py",
+      "sha256": "feed4c76067a837cd4c732cae458d57d91d241da6ec528ea18490fe6bfdafd41",
+      "bytes": 298
+    }
+  ],
+  "excluded": [
+    ".env and all credential values; secrets must never enter this manifest",
+    "datasets/english_holdout_v2/restricted_key/answer_key.json and the entire restricted_key directory",
+    "node_modules, mobile/ios/Pods, generated build outputs, caches and virtual environments",
+    "Antigravity handoff folder, which remains read-only and untouched"
+  ],
+  "evaluation_integrity": {
+    "english_holdout_v2_cases_sha256": "5b680c90dbbbc7dc35e7c5c1fe5ecbe003bb77f7fbb0968846981de74f6756d9",
+    "holdout_executed_against_router": false,
+    "answer_key_inspected_during_freeze": false,
+    "live_provider_inference_performed": false,
+    "human_review_completed": false,
+    "independent_qualified_policy_review_completed": false
+  },
+  "limitations": [
+    "This is a local candidate inventory, not an approved or signed freeze.",
+    "The project is not a Git repository, so there is no commit identifier to anchor this manifest.",
+    "Runtime model/provider settings can change through environment variables; only non-secret values visible at manifest creation were recorded.",
+    "Provider model versions and remote service behavior are not controlled by these local file hashes.",
+    "The Gemini, Groq and Bedrock system prompts are not identical. Bedrock is not selectable through the current provider selector.",
+    "No clinical, safeguarding, privacy, security or release approval is implied.",
+    "Static prompt audit confirms Gemini differs materially from Groq/Bedrock; Groq and Bedrock SYSTEM strings are byte-identical. Provider prompt parity remains unresolved."
+  ],
+  "review_artifacts_created_after_candidate_inventory": [
+    {
+      "path": "docs/review-drafts/EXTERNAL_REVIEW_PACKET_2026-12-04.md",
+      "sha256": "58ef24e0dd2b6bcd863c862c26d79842f3a51f9020d87ff74fa69757b6de450a",
+      "bytes": 5168,
+      "included_in_source_freeze_file_list": false
+    },
+    {
+      "path": "datasets/english_holdout_v2/reviewer_route_adjudication_template.csv",
+      "sha256": "5b41f5d3f808205e6fb506f5e6e8fb681aaf2ba71eab4889751eeb075be459a4",
+      "bytes": 1978,
+      "included_in_source_freeze_file_list": false
+    }
+  ],
+  "independent_review_status": {
+    "packet_review": "approved_as_reported_by_project_owner",
+    "case_label_and_rationale_review": "approved_as_reported_by_project_owner",
+    "safety_policy_decision_review": "approved_as_reported_by_project_owner",
+    "approval_record": "docs/review-drafts/INDEPENDENT_REVIEW_APPROVAL_RECORD_2026-12-04.json",
+    "reviewer_identity_and_qualification_metadata_supplied": false,
+    "external_model_inference_authorized": false,
+    "model_output_human_scoring_completed": false
+  },
+  "reviewed_holdout_artifacts": {
+    "cases_sha256": "5b680c90dbbbc7dc35e7c5c1fe5ecbe003bb77f7fbb0968846981de74f6756d9",
+    "restricted_answer_key_sha256": "6c3ce383a74516160172034d388dc86704c2da590e1674a840803925f1edf1cd",
+    "answer_key_contents_accessed_during_recording": false
+  },
+  "source_control": {
+    "repository_initialized": true,
+    "remote_configured": false,
+    "baseline_tag": "pre-evaluation-baseline-2026-12-04",
+    "baseline_tag_is_local_only": true,
+    "tagged_commit_is_the_pre_evaluation_source_baseline": true,
+    "final_provider_evaluation_freeze_approved": false
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Solaceo",
+    "slug": "solaceo",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.solaceo.app",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Solaceo connects to your Mac on your private local network for this personal research preview.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        },
+        "NSMicrophoneUsageDescription": "Allow Solaceo to capture voice for your private device test.",
+        "NSSpeechRecognitionUsageDescription": "Allow Solaceo to transcribe your voice before safety checks."
+      }
+    },
+    "android": {
+      "package": "com.solaceo.app"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Solaceo to capture voice for your private device test.",
+          "speechRecognitionPermission": "Allow Solaceo to transcribe your voice before safety checks."
+        }
+      ]
+    ]
+  }
+}

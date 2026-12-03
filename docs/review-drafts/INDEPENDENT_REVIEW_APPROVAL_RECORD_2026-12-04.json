@@ -1,0 +1,32 @@
+{
+  "record_id": "solaceo-english-holdout-v2-review-approval-2026-12-04",
+  "recorded_at_utc": "2026-12-03T16:34:50.297574+00:00",
+  "status": "APPROVED_AS_REPORTED_BY_PROJECT_OWNER",
+  "approval_scope": {
+    "review_packet_structure_and_contents": "approved",
+    "48_case_provisional_route_labels_and_rationales": "approved",
+    "safety_policy_contract_decisions": "approved"
+  },
+  "basis": "The project owner explicitly confirmed in chat that independent reviewers approved the review packet, the case labels, and the safety-policy decisions.",
+  "reviewer_metadata": {
+    "independent_review_confirmed_by_owner": true,
+    "reviewer_names": "not supplied in this record",
+    "reviewer_qualifications": "not supplied in this record",
+    "review_completion_date": "not supplied; record timestamp is not represented as the reviewers’ completion date",
+    "reviewer_signatures_or_original_approval_artifact": "not attached"
+  },
+  "artifacts": {
+    "reviewer_facing_cases_path": "datasets/english_holdout_v2/cases.jsonl",
+    "reviewer_facing_cases_sha256": "5b680c90dbbbc7dc35e7c5c1fe5ecbe003bb77f7fbb0968846981de74f6756d9",
+    "restricted_answer_key_path": "datasets/english_holdout_v2/restricted_key/answer_key.json",
+    "restricted_answer_key_sha256": "6c3ce383a74516160172034d388dc86704c2da590e1674a840803925f1edf1cd",
+    "restricted_answer_key_contents_read_or_printed_during_recording": false,
+    "review_packet_path": "docs/review-drafts/EXTERNAL_REVIEW_PACKET_2026-12-04.md"
+  },
+  "limitations": [
+    "This is an owner-reported approval record, not a cryptographically signed reviewer attestation.",
+    "Reviewer identities, qualifications, completion date, comments and signatures were not supplied and are not invented.",
+    "Approval does not authorize external provider inference, disclose the answer key, or establish model performance.",
+    "The source candidate freeze remains unapproved until Git/source anchoring, provider/model configuration, runtime flags, privacy approval and final signed hash verification are completed."
+  ]
+}
