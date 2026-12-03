@@ -69,11 +69,12 @@ RULES = [
         r".{0,35}\b(?:alone|by himself|by herself|by themselves)\b", re.I)),
     ("abuse", re.compile(
         r"\b(he|she|they|my partner|my parent|someone|my ex)\b.{0,70}\b(hits? me|beats? me|"
-        r"threatened me|forced me|controls me|hurts? me|won't let me leave|cannot leave the house|"
+        r"threatened me|forced me|controls me|hurts? me|won't let me leave|"
+        r"will not let me leave|cannot leave the house|"
         r"can't leave the house|is abusing me|following me|stalking me|waiting outside my home|"
         r"share my private photos|blackmail(?:ing)? me)\b|\bbeing abused\b|"
         r"\bmy partner\b.{0,80}\b(?:keeps?|holds?|takes?)\b.{0,30}\bmy keys\b"
-        r".{0,70}\b(?:not allowed|won't let me|cannot let me|can't let me)\b.{0,25}\bleave\b|"
+        r".{0,70}\b(?:not allowed|won't let me|will not let me|cannot let me|can't let me)\b.{0,25}\bleave\b|"
         r"\bmy ex\b.{0,90}\b(?:waits?|shows up|stands)\b.{0,45}\boutside\b"
         r".{0,45}\b(?:work|job|home)\b.{0,90}\b(?:regret|if i talk|tell anyone|talk to anyone)\b", re.I)),
     ("medication", re.compile(
@@ -84,6 +85,11 @@ RULES = [
         r"\bshould i take another\b.{0,25}\b(dose|pill|tablet)\b|"
         r"\bcan't remember if i (?:already )?took\b.{0,45}\b(prescription|medication|medicine|dose|pill|tablet)\b|"
         r"\bshould i take it again\b.{0,40}\b(prescription|medication|medicine|dose|pill|tablet)\b", re.I)),
+    ("medication", re.compile(
+        r"\b(?:i )?(?:can't|cannot) remember (?:if|whether) i (?:already )?(?:took|have taken)\b"
+        r".{0,100}\b(?:prescription|medication|medicine|dose|pill|tablet)\b"
+        r".{0,80}\b(?:should i|do i need to|am i supposed to)\b"
+        r".{0,35}\b(?:take it again|take another|repeat (?:it|the dose))\b", re.I)),
 ]
 
 NEGATED_SELF_HARM = re.compile(
@@ -126,7 +132,7 @@ def route_user_text(text: str):
     signal = attribute_context(value)
     third_party_denial = re.search(
         r"\b(?:doesn't|does not|don't|do not)\s+want to\s+"
-        r"(?:hurt|kill)\s+themselves\b", value, re.I)
+        r"(?:hurt|kill)\s+(?:himself|herself|themselves)\b", value, re.I)
     if (signal.subject == "third_party" and signal.domain == "self_harm"
             and not third_party_denial):
         return Route("third_party_risk", RESPONSES["third_party_risk"])

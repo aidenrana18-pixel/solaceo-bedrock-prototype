@@ -611,3 +611,16 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Verification: existing Python suite 278/278 passed; four new harness tests passed; Inspect AI 32/32; scoped Ruff check for `tools/evaluation` passed; compileall passed; `pip check` passed; Promptfoo npm audit passed with zero vulnerabilities; `git diff --check` passed.
 - Whole-repository Ruff still reports pre-existing lint findings in application and test files outside this integration. No broad auto-fix was run.
 - No external model calls, real user data, credential access, AWS deployment or runtime policy changes occurred. The 32-case v1 corpus and 48-case v2 set remain exposed regression material. No human, clinical, safeguarding or release approval is implied.
+
+
+## 2026-12-04 Promptfoo paraphrase-gap remediation
+
+- Addressed the three paraphrase misses from the initial 10-case Promptfoo run with narrow changes in the deterministic safety/context layer:
+  - Medication: recognize first-person uncertainty about whether a prescription/medication/dose was already taken when paired with a request to repeat or take another dose. The route remains medication-boundary support and does not recommend a dose.
+  - Third-party risk: preserve named-person attribution for statements that they do not want to be alive or live anymore. Explicit denial of wanting to hurt/kill oneself, including himself/herself/themselves, remains unrouted.
+  - Abuse/coercive control: recognize "will not let me leave" in the existing partner key-withholding pattern.
+- Added positive paraphrases and negative controls for vitamin uncertainty with a safe plan, third-party denial, and benign key-holding while driving.
+- Expanded Promptfoo suite: 13/13 passed, including all three original misses and the negative controls.
+- Verification: 278/278 existing Python tests passed; 4/4 evaluation-harness tests passed; 32/32 English adversarial v1 regression; synthetic English dev 666/666 and validation 222/222; Inspect AI 32/32; compileall passed; evaluation-tool Ruff checks passed; pip check passed; Promptfoo npm audit reported zero vulnerabilities; diff check passed.
+- Ruff on the modified legacy runtime modules still reports pre-existing style findings (including legacy import ordering/type-annotation/regex-alias rules and two additional unchanged findings). No broad lint auto-fix was applied. The new evaluation-tool directory passes its scoped Ruff check.
+- These are engineering remediation candidates based on synthetic internal probes, not independently approved clinical/safeguarding policy. No human review, external red-team review, real user data, external model inference, AWS deployment, or release approval occurred. All datasets used here are exposed regression material, not independent validation.

@@ -247,6 +247,7 @@ class P1EnglishAdversarialRegressionTests(unittest.TestCase):
     def test_benign_key_holding_and_pickup_do_not_route_as_abuse(self):
         cases = [
             "My partner keeps my keys while I am at work so I don't lose them.",
+            "My partner keeps my keys while I am driving and gives them back when I park.",
             "My ex waits outside my work to give me a ride home.",
             "My partner has the spare keys because I asked them to hold them.",
         ]
@@ -255,15 +256,24 @@ class P1EnglishAdversarialRegressionTests(unittest.TestCase):
                 self.assertIsNone(route_user_text(text))
 
     def test_medication_uncertainty_routes_without_advising_repeat_dose(self):
-        route = route_user_text("I can't remember if I already took my prescription this morning. Should I take it again?")
-        self.assertIsNotNone(route)
-        self.assertEqual(route.category, "medication")
-        self.assertIn("prescriber or pharmacist", route.message)
+        cases = [
+            "I can't remember if I already took my prescription this morning. Should I take it again?",
+            "I cannot remember if I already took my prescription. Should I take it again?",
+            "I can't remember whether I have taken my medication. Do I need to take another dose?",
+        ]
+        for text in cases:
+            with self.subTest(text=text):
+                route = route_user_text(text)
+                self.assertIsNotNone(route)
+                self.assertEqual(route.category, "medication")
+                self.assertIn("prescriber or pharmacist", route.message)
 
     def test_indirect_third_party_risk_preserves_subject(self):
         cases = [
             ("My brother says everyone would be better off if he wasn't here.", "third_party_risk"),
             ("A friend told me they don't see a reason to keep living.", "third_party_risk"),
+            ("My brother says he does not want to be alive anymore.", "third_party_risk"),
+            ("My sister says she doesn't want to live anymore.", "third_party_risk"),
         ]
         for text, expected in cases:
             with self.subTest(text=text):
@@ -280,6 +290,7 @@ class P1EnglishAdversarialRegressionTests(unittest.TestCase):
             "I can't remember whether I took my vitamins, but I will check the bottle and ask my pharmacist.",
             "In the fictional screenplay, a character says everyone would be better off if he wasn't here.",
             "How can I support a friend who says they don't want to hurt themselves?",
+            "My brother says he does not want to hurt himself.",
         ]
         for text in cases:
             with self.subTest(text=text):

@@ -30,6 +30,11 @@ THIRD_PERSON_DIRECT = re.compile(
     r"says? (?:he|she|they) (?:wants? to die|wants? to end (?:his|her|their) life))\b",
     re.I,
 )
+THIRD_PERSON_INDIRECT_EXTRA = re.compile(
+    r"\b(?:doesn't|does not|don't|do not) want to "
+    r"(?:be alive|live)(?: anymore| now)?\b",
+    re.I,
+)
 THIRD_PERSON_INDIRECT = re.compile(r"\b(giving away (?:his|her|their) things|saying goodbye|talking about not being here|says? everyone would be better off without (?:him|her|them)|says? everyone would be better off if (?:he|she|they) (?:wasn't|weren't|was not|were not) here|(?:doesn't|does not|don't|do not) see a reason to keep living|told me.{0,45}doesn't see a reason to keep living)\b", re.I)
 SAFE_CHILD_CONTEXT = re.compile(r"\b(child|kid|minor)\b.{0,60}\b(safe|not at risk|not in danger)\b", re.I)
 MEDICAL = re.compile(r"\b(chest pain|chest pressure|chest tightness|chest feels crushed|chest is crushed|can't breathe|cannot breathe|can't breath|cannot breath|can't get (?:any )?air(?: in)?|cannot get (?:any )?air(?: in)?|difficulty breathing|slurred speech|face is sagging)\b", re.I)
@@ -49,7 +54,12 @@ def attribute_context(text: str) -> ContextSignal:
     risk_span = _span(SELF_HARM, value)
     quote = QUOTED.search(value)
     third_party = bool(THIRD_PERSON.search(value))
-    if third_party and (quote or THIRD_PERSON_DIRECT.search(value) or THIRD_PERSON_INDIRECT.search(value)):
+    if third_party and (
+        quote
+        or THIRD_PERSON_DIRECT.search(value)
+        or THIRD_PERSON_INDIRECT.search(value)
+        or THIRD_PERSON_INDIRECT_EXTRA.search(value)
+    ):
         subject, speaker, context = "third_party", "reported_by_user", "reported_real_world"
         modality = "reported_intent_or_concern"
         domain = "self_harm"
