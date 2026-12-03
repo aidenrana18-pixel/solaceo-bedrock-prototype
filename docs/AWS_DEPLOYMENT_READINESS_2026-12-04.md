@@ -119,3 +119,16 @@ The owner confirmed this account is dedicated to Solaceo and selected a non-prod
 6. Explicitly approve stack creation.
 
 No AWS resources have been created, changed or deleted during this preparation.
+
+
+## Change-set preparation (2026-12-04)
+
+- Owner supplied `abhirana2402@gmail.com` for budget notifications and accepted the USD 25 monthly alert threshold.
+- SAM created its managed artifact bucket in `ap-southeast-2`; S3 public-access blocks are all enabled and the uploaded artifact uses AES256 server-side encryption.
+- The Lambda source package was isolated under generated `lambda_src/` using `scripts/prepare_lambda_source.py`; evaluation keys, `.env`, tests, mobile dependencies and local tooling are excluded.
+- `sam validate --lint` and `sam build` passed. The 18.2 MB deployment artifact was uploaded.
+- CloudFormation change set `samcli-deploy1796331100` for stack `solaceo-bedrock-test` was created successfully with 17 additions, zero modifications, zero replacements, and zero deletions.
+- Parameters: `MonthlyBudgetLimitUsd=25`, `BudgetAlertEmail=abhirana2402@gmail.com`, `BedrockModelId=amazon.nova-lite-v1:0`.
+- Change set status: `CREATE_COMPLETE`; execution status: `AVAILABLE`. Stack status: `REVIEW_IN_PROGRESS`; `list-stack-resources` returned zero provisioned application resources. The change set has not been executed.
+- The budget sends actual-spend notifications above 80% and 100% of the USD 25 monthly threshold. It is not a hard spending cap. SNS email confirmation will only be sent if/when the stack is deployed.
+- No application resources were created by this change-set preparation. The only AWS resources created in this phase are the SAM-managed artifact bucket and uploaded encrypted deployment artifact.

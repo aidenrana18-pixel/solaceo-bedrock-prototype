@@ -29,3 +29,6 @@ tools/promptfoo/node_modules/
 
 # Project-local Java and DynamoDB Local test binaries
 .local-tools/
+
+# Generated minimal AWS Lambda source tree
+lambda_src/

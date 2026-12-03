@@ -55,9 +55,10 @@ The SAM stack creates a Secrets Manager secret with a generated 64-character ran
 
 ## Build and deploy
 
-On a machine/runner with Python 3.12 and AWS SAM CLI:
+On a machine/runner with Python 3.12, AWS SAM CLI and the project source tree:
 
 ~~~bash
+python scripts/prepare_lambda_source.py
 sam validate --lint
 sam build
 sam deploy --guided
@@ -106,3 +107,12 @@ A project-local Python 3.12 interpreter is available through uv. The SAM build i
 - The app clients still need an interactive Cognito SRP login/refresh implementation. No login secrets or test-user passwords are embedded in source.
 - Monthly budget alert defaults to USD 25. It is an alert, not a hard cap.
 - These changes prepare infrastructure only. No Cognito pool, app client, Lambda, API Gateway, DynamoDB table, SNS topic, budget or CloudWatch alarm has been created.
+
+
+## Deployment package isolation update (2026-12-04)
+
+- `template.yaml` now points the Lambda `CodeUri` at the generated `lambda_src/` directory rather than the repository root.
+- Run `python scripts/prepare_lambda_source.py` before `sam build`. It copies only Python runtime modules, `requirements.txt`, and the two runtime JSON datasets into the ignored `lambda_src/` directory.
+- This prevents evaluation answer keys, reviewer blinding keys, `.env`, local developer tools, mobile dependencies, tests, and other repository-only material from entering the Lambda artifact.
+- Verified artifact size: approximately 30 MB uncompressed and 18.2 MB uploaded ZIP. Inspected artifact tree contained runtime modules, dependencies, and the two data files only.
+- `sam validate --lint` and `sam build` passed with this isolated source layout.

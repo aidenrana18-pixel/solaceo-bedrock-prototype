@@ -117,7 +117,7 @@ Resources:
   SolaceoPrototype:
     Type: AWS::Serverless::Function
     Properties:
-      CodeUri: .
+      CodeUri: lambda_src
       Handler: app.lambda_handler.handler
       ReservedConcurrentExecutions: 2
       Events:
