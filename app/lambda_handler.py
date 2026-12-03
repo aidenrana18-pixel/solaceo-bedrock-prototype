@@ -106,7 +106,7 @@ def _handle_request(event, context):
             return _response(503, {"error": "Conversation integrity protection is unavailable."})
     # Assess deterministic safety before the ordinary paid-inference quota.
     # This path never invokes a model provider. JWT authentication, API Gateway
-    # throttling, bounded Lambda concurrency and signed-session integrity remain.
+    # throttling, account-shared Lambda concurrency capacity and signed-session integrity remain.
     try:
         handoff, handoff_category = safety_handoff(
             message,
