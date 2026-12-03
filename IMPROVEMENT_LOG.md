@@ -663,3 +663,14 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Fixed first-turn reservation expression values so `:expected` is supplied only when the condition expression references it.
 - Ran five DynamoDB Local integration tests successfully, including 5 x 24 concurrent reservation attempts, expired-lease reclaim, owner-only commit/release, principal/session isolation, and hashed-only stored identifiers. Temporary table was deleted.
 - 300 Python unit tests passed (5 dedicated integration tests skipped in the normal suite), plus compileall, Ruff, SAM validation and diff checks. No AWS resources or live model calls.
+
+
+## 2026-12-04 AWS deployment readiness review
+
+- Reconnected to the authorized Mac and confirmed AWS CLI authentication via STS. No account identifier or credentials were written to the repository.
+- Read-only checks: default region `ap-southeast-2`; SAM CLI 1.174.1; `sam validate --lint` passed; no matching active/complete Solaceo stack appeared in the queried CloudFormation statuses.
+- Amazon Nova Lite `amazon.nova-lite-v1:0` is listed in the region, but Bedrock `get-foundation-model-availability` reports `authorizationStatus=NOT_AUTHORIZED`. Region, entitlement and agreement availability report AVAILABLE. No inference was attempted.
+- Deployment is NO-GO until the owner confirms the target account is a disposable sandbox, Bedrock authorization is resolved, OIDC issuer/audience and HTTPS origin are selected, the signing secret ARN is provisioned, and budget alert email/threshold are approved.
+- Mac has Python 3.15 and no detected Python 3.12 executable; Docker is unavailable. SAM lint passed, but a local Python 3.12 SAM package build remains unverified. CI is configured for Python 3.12; no CI run was inspected here.
+- The active AWS identity is an assumed role named `AccountFullAccessRole`; a dedicated least-privilege deployment role is preferred.
+- Added `docs/AWS_DEPLOYMENT_READINESS_2026-12-04.md` with blockers and a safe deployment sequence. This review used read-only AWS APIs only. No secrets, stacks, budgets, subscriptions, model calls or other AWS resources were created or changed.

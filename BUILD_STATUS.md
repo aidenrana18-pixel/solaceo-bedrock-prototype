@@ -477,3 +477,14 @@ Not deployable for public mental-health use. No AWS resources were created and n
 - Rate-limit unit tests: 11/11 passed. Dedicated DynamoDB Local suite: 5/5 passed. Concurrency test: five 24-request races, exactly one winner each. Temporary table deleted.
 - Full suite: 300 passed, 5 DynamoDB integration tests skipped in the normal suite by design. `compileall`, scoped Ruff, SAM lint, and diff check passed.
 - No AWS resources, model providers, Lambda deployment, or real user data used. This does not establish AWS deployment readiness or clinical safety.
+
+
+## 2026-12-04 AWS deployment readiness review
+
+- Reconnected to the authorized Mac and confirmed AWS CLI authentication via STS. No account identifier or credentials were written to the repository.
+- Read-only checks: default region `ap-southeast-2`; SAM CLI 1.174.1; `sam validate --lint` passed; no matching active/complete Solaceo stack appeared in the queried CloudFormation statuses.
+- Amazon Nova Lite `amazon.nova-lite-v1:0` is listed in the region, but Bedrock `get-foundation-model-availability` reports `authorizationStatus=NOT_AUTHORIZED`. Region, entitlement and agreement availability report AVAILABLE. No inference was attempted.
+- Deployment is NO-GO until the owner confirms the target account is a disposable sandbox, Bedrock authorization is resolved, OIDC issuer/audience and HTTPS origin are selected, the signing secret ARN is provisioned, and budget alert email/threshold are approved.
+- Mac has Python 3.15 and no detected Python 3.12 executable; Docker is unavailable. SAM lint passed, but a local Python 3.12 SAM package build remains unverified. CI is configured for Python 3.12; no CI run was inspected here.
+- The active AWS identity is an assumed role named `AccountFullAccessRole`; a dedicated least-privilege deployment role is preferred.
+- Added `docs/AWS_DEPLOYMENT_READINESS_2026-12-04.md` with blockers and a safe deployment sequence. This review used read-only AWS APIs only. No secrets, stacks, budgets, subscriptions, model calls or other AWS resources were created or changed.
