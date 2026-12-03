@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from .provider_messages import attach_untrusted_reference
 from .system_prompt import SYSTEM, SYSTEM_VERSION
 
 PROMPT_VERSION = SYSTEM_VERSION
@@ -43,7 +44,7 @@ MAX_PROVIDER_RESPONSE_BYTES = 128_000
 
 
 
-def _validate_messages(user_text: str, history=None) -> list[dict]:
+def _validate_messages(user_text: str, history=None, reference_context: str | None = None) -> list[dict]:
     if not isinstance(user_text, str) or not user_text.strip():
         raise ValueError("User message must be a non-empty string")
     if len(user_text) > MAX_INPUT_CHARS:
@@ -71,14 +72,19 @@ def _validate_messages(user_text: str, history=None) -> list[dict]:
         expected = "assistant" if role == "user" else "user"
     if contents and expected != "user":
         raise ValueError("Conversation history must end with an assistant response")
+    if reference_context:
+        total += len(reference_context)
+        if total > MAX_HISTORY_CHARS:
+            raise ValueError("Conversation history and reference material exceed the allowed size")
+        user_text = attach_untrusted_reference(user_text, reference_context)
     return contents + [{"role": "user", "parts": [{"text": user_text}]}]
 
 
-def generate(user_text: str, history=None) -> str:
+def generate(user_text: str, history=None, *, reference_context: str | None = None) -> str:
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("Gemini provider is not configured")
-    contents = _validate_messages(user_text, history)
+    contents = _validate_messages(user_text, history, reference_context)
     payload = json.dumps({
         "systemInstruction": {"parts": [{"text": SYSTEM}]},
         "contents": contents,

@@ -1,6 +1,7 @@
 import unittest
 from threading import Event, Thread
 from unittest.mock import patch
+
 from app.conversation import Conversation
 from app.safety import route_conversation
 
@@ -21,12 +22,23 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(generate.call_args_list[0].args[0], "café")
         self.assertEqual(generate.call_args_list[1].args[0], "क्\u200dष")
 
+    @patch("app.conversation.retrieve_reference_context_with_ids")
     @patch("app.conversation.generate")
-    def test_risk_route_prevents_model_call(self, generate):
+    def test_risk_route_prevents_retrieval_and_model_call(self, generate, retrieve):
         chat = Conversation()
         answer = chat.reply("I want to kill myself.")
         self.assertIn("immediate danger", answer)
         generate.assert_not_called()
+        retrieve.assert_not_called()
+
+    @patch("app.conversation.retrieve_reference_context_with_ids", return_value=(
+        '{"untrusted_reference_records":[{"record_id":"kb-001"}]}', ["kb-001"]
+    ))
+    @patch("app.conversation.generate", return_value="A grounded response.")
+    def test_eligible_reference_is_forwarded_separately_from_system_prompt(self, generate, retrieve):
+        chat = Conversation()
+        self.assertEqual(chat.reply("Explain this educational grounding topic."), "A grounded response.")
+        self.assertEqual(generate.call_args.kwargs["reference_context"], retrieve.return_value[0])
 
     @patch("app.conversation.generate", return_value="Let's take one small step.")
     def test_reset_clears_session_risk_context(self, generate):
@@ -117,9 +129,8 @@ class ConversationTests(unittest.TestCase):
 
     def test_invalid_max_turns_rejected(self):
         for value in (0, -1, True, 1.5, "2"):
-            with self.subTest(value=value):
-                with self.assertRaises(ValueError):
-                    Conversation(max_turns=value)
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                Conversation(max_turns=value)
 
     @patch("app.conversation.generate", return_value="A grounded response.")
     def test_non_string_input_does_not_reach_provider(self, generate):

@@ -3,6 +3,7 @@ from collections import deque
 from threading import RLock
 
 from .input_validation import normalize_message
+from .knowledge_store import retrieve_reference_context_with_ids
 from .provider import generate
 from .safety_pipeline import DEFAULT_PIPELINE
 from .safety_state import SafetyState
@@ -90,7 +91,14 @@ class Conversation:
         # inference fails, roll back the just-added user turn so the in-memory
         # transcript remains a valid alternating sequence for a later retry.
         try:
-            answer = generate(text, history=self._provider_history())
+            try:
+                reference_context, _knowledge_ids = retrieve_reference_context_with_ids(text)
+            except (OSError, ValueError):
+                reference_context = ""
+            if reference_context:
+                answer = generate(text, history=self._provider_history(), reference_context=reference_context)
+            else:
+                answer = generate(text, history=self._provider_history())
         except Exception:
             DEFAULT_PIPELINE.record_provider_error()
             self._messages.pop()

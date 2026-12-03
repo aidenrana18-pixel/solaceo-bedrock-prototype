@@ -539,3 +539,17 @@ Not deployable for public mental-health use. No AWS resources were created and n
 - Human review remains pending. No claim that the candidate prompt is better until at least two independent reviewers score every case and disagreements are adjudicated.
 - This is synthetic prompt-quality research only. It does not test Nova Lite, crisis routing, clinical safety or release readiness. Artifacts are local under ignored evaluation_runs/prompt_revision_20261203T194233Z/.
 - Inspect AI deterministic task now declares no unused mock model. Full 32-case run completed with route_match accuracy 1.000 and no sample-error warning. This remains provider-free route regression on exposed synthetic cases, not response-quality evidence.
+
+
+## 2026-12-04 knowledge retrieval trust-boundary redesign
+
+- Added a fail-closed JSONL knowledge registry with strict schema, duplicate-ID rejection, record/file limits, review-expiry checks, source/license verification attestations, reviewer qualification and review-evidence identifiers.
+- Replaced simple token-overlap ranking with field-specific BM25 and reciprocal-rank fusion over topic, title and body. Added intended-use and optional jurisdiction filtering.
+- Registry is intentionally empty. No Antigravity starter records or unverified clinical material were migrated. Solaceo abstains from retrieval until records receive independent source, license and qualified-review evidence.
+- Wired retrieval after deterministic safety input checks. Malformed registry data fails closed for retrieval and ordinary chat continues without reference material.
+- Retrieved content is serialized in a JSON envelope inside the latest user message as explicitly untrusted data. Gemini, Groq and Bedrock adapters do not add it to system instructions.
+- Updated canonical prompt to describe the retrieved-data trust boundary and selectively adopted policy guidance against repeating rejected advice, generic checklists and inventing missing draft details. Prompt version: 2026-12-04.3.
+- Added explicit synthetic relevance labels and unanswerable cases for retrieval benchmark. No arbitrary returned passage is counted as relevant. Synthetic benchmark results are code-path checks, not evidence of production retrieval quality.
+- Added governance documentation at docs/KNOWLEDGE_RETRIEVAL_GOVERNANCE_2026-12-04.md.
+- Safety lifecycle, model-specialization promotion logic and handoff code were not migrated.
+- Enforced English-only registry records and a 365-day maximum age for review, source and license checks. Retrieved request/reference payloads use a JSON envelope so user text cannot forge the reference boundary.

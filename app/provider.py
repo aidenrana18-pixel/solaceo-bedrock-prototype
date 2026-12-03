@@ -47,7 +47,7 @@ def selected_provider() -> str:
     return value
 
 
-def generate(user_text: str, history=None) -> str:
+def generate(user_text: str, history=None, *, reference_context: str | None = None) -> str:
     """Resolve the configured adapter lazily and forward the bounded request."""
     provider_name = selected_provider()
     if provider_name == "bedrock":
@@ -58,4 +58,6 @@ def generate(user_text: str, history=None) -> str:
         from . import groq as adapter
     else:  # Defensive: selected_provider currently makes this unreachable.
         raise RuntimeError("No model provider is configured")
+    if reference_context:
+        return adapter.generate(user_text, history=history, reference_context=reference_context)
     return adapter.generate(user_text, history=history)

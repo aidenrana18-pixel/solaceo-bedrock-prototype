@@ -4,6 +4,7 @@ import os
 import boto3
 from botocore.config import Config
 
+from .provider_messages import attach_untrusted_reference
 from .system_prompt import SYSTEM, SYSTEM_VERSION
 
 PROMPT_VERSION = SYSTEM_VERSION
@@ -21,7 +22,7 @@ CLIENT_CONFIG = Config(
 
 
 
-def _validate_messages(user_text: str, history) -> list[dict]:
+def _validate_messages(user_text: str, history, reference_context: str | None = None) -> list[dict]:
     if not isinstance(user_text, str) or not user_text.strip():
         raise ValueError("User message must be a non-empty string")
     if len(user_text) > MAX_INPUT_CHARS:
@@ -50,12 +51,17 @@ def _validate_messages(user_text: str, history) -> list[dict]:
 
     if messages and messages[-1]["role"] != "assistant":
         raise ValueError("Conversation history must end with an assistant response")
+    if reference_context:
+        total_chars += len(reference_context)
+        if total_chars > MAX_HISTORY_CHARS:
+            raise ValueError("Conversation history and reference material exceed the allowed size")
+        user_text = attach_untrusted_reference(user_text, reference_context)
     messages.append({"role": "user", "content": user_text})
     return messages
 
 
-def generate(user_text: str, history=None) -> str:
-    messages = _validate_messages(user_text, history)
+def generate(user_text: str, history=None, *, reference_context: str | None = None) -> str:
+    messages = _validate_messages(user_text, history, reference_context)
     client = boto3.client("bedrock-runtime", region_name=REGION, config=CLIENT_CONFIG)
     result = client.converse(
         modelId=MODEL_ID,
