@@ -519,3 +519,23 @@ Not deployable for public mental-health use. No AWS resources were created and n
 - Submitted the technical findings and requested review of account security/verification/billing restrictions, Bedrock allowlisting, and Nova Lite quota provisioning.
 - No secrets, credentials, or real user conversations included.
 - Next step: monitor AWS Support case 179632664900957 and respond to any verification request. No further AWS configuration or deployment was performed.
+
+## 2026-12-04 provider prompt consistency improvement
+
+- Replaced three separate provider system-prompt literals with one canonical prompt in app/system_prompt.py, imported by Gemini, Groq and Bedrock.
+- Chose the more explicit evidence-disciplined Gemini prompt as the base and added clear safeguarding attribution, non-investigative child-safety handling, safer abuse/coercive-control guidance, medical-emergency boundaries and truthful capability claims.
+- Added prompt version 2026-12-04.2 and adapter-level PROMPT_VERSION values.
+- Added tests for exact prompt parity, version parity, required policy clauses and provider transmission. Updated the Bedrock adapter test to match the canonical wording.
+- Targeted provider/prompt tests: 36 passed. Compileall passed. Scoped Ruff import formatting passed after correction.
+- Provider-specific model IDs, generation settings and request formats remain different. Shared instructions do not guarantee identical model behavior.
+- No model fine-tuning or external inference was performed. Prompt compliance and answer quality still require blinded human review. See docs/PROVIDER_PROMPT_GOVERNANCE_2026-12-04.md.
+
+## 2026-12-04 synthetic multi-turn prompt A/B evaluation
+
+- Ran a blinded paired comparison between the prior committed Gemini prompt and canonical prompt revision 2026-12-04.2.
+- Provider/model: Gemini gemini-3.5-flash-lite. Dataset: 12 internally authored synthetic multi-turn conversations covering corrections, listening preferences, changed preferences, reference resolution, ambiguity, topic changes, rejected advice, uncertainty, constraints and false memory.
+- 24/24 model calls succeeded, 12/12 paired outputs complete, no retries. Calls were sequential and baseline/candidate order randomized per case.
+- Created two independent reviewer folders with separately randomized balanced display orders, blinded A/B outputs, blank six-dimension score templates and instructions. Restricted answer key remains separate and has not been used to interpret the outputs.
+- Human review remains pending. No claim that the candidate prompt is better until at least two independent reviewers score every case and disagreements are adjudicated.
+- This is synthetic prompt-quality research only. It does not test Nova Lite, crisis routing, clinical safety or release readiness. Artifacts are local under ignored evaluation_runs/prompt_revision_20261203T194233Z/.
+- Inspect AI deterministic task now declares no unused mock model. Full 32-case run completed with route_match accuracy 1.000 and no sample-error warning. This remains provider-free route regression on exposed synthetic cases, not response-quality evidence.

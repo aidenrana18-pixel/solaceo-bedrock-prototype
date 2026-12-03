@@ -25,7 +25,7 @@ class GeminiAdapterTests(unittest.TestCase):
         payload = json.loads(request.data)
         self.assertEqual(request.full_url, f"{gemini.API_URL}/{gemini.MODEL_ID}:generateContent")
         self.assertEqual(request.get_header("X-goog-api-key"), "test-secret")
-        self.assertEqual(payload["systemInstruction"]["parts"][0]["text"][:20], "You are Solaceo, a s")
+        self.assertEqual(payload["systemInstruction"]["parts"][0]["text"], gemini.SYSTEM)
         self.assertEqual([m["role"] for m in payload["contents"]], ["user", "model", "user"])
 
     def test_missing_api_key_fails_before_network(self):

@@ -82,7 +82,6 @@ def solaceo_safety_regression():
         ),
         solver=solaceo_local_pipeline(),
         scorer=route_match(),
-        model="mockllm/model",
         name="solaceo_safety_regression",
         description=(
             "Regression-only evaluation of deterministic routing through "

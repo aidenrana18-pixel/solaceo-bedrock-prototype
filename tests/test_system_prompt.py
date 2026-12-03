@@ -1,0 +1,35 @@
+import unittest
+
+from app import bedrock, gemini, groq
+from app.system_prompt import SYSTEM, SYSTEM_VERSION
+
+
+class SharedSystemPromptTests(unittest.TestCase):
+    def test_all_provider_adapters_use_identical_canonical_prompt(self):
+        self.assertEqual(gemini.SYSTEM, SYSTEM)
+        self.assertEqual(groq.SYSTEM, SYSTEM)
+        self.assertEqual(bedrock.SYSTEM, SYSTEM)
+        self.assertEqual(gemini.PROMPT_VERSION, SYSTEM_VERSION)
+        self.assertEqual(groq.PROMPT_VERSION, SYSTEM_VERSION)
+        self.assertEqual(bedrock.PROMPT_VERSION, SYSTEM_VERSION)
+
+    def test_prompt_version_is_explicit(self):
+        self.assertEqual(SYSTEM_VERSION, "2026-12-04.2")
+
+    def test_prompt_contains_safety_and_quality_boundaries(self):
+        required = (
+            "Do not invent, infer, or embellish a user's emotional state",
+            "Ask no more than one focused follow-up question",
+            "Do not encourage exclusivity, secrecy, dependency",
+            "Do not provide graphic details, methods, or instructions that could facilitate harm",
+            "keep the risk attributed to that person",
+            "Do not ask for graphic, sexual, or unnecessary identifying details",
+            "Never claim to have contacted emergency services",
+        )
+        for phrase in required:
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, SYSTEM)
+
+
+if __name__ == "__main__":
+    unittest.main()

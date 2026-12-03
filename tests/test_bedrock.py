@@ -19,9 +19,9 @@ class BedrockAdapterTests(unittest.TestCase):
         kwargs = client.converse.call_args.kwargs
         self.assertEqual(kwargs["modelId"], bedrock.MODEL_ID)
         self.assertIn("not a therapist", kwargs["system"][0]["text"])
-        self.assertIn("Never diagnose", kwargs["system"][0]["text"])
+        self.assertIn("Do not diagnose", kwargs["system"][0]["text"])
         self.assertIn("All user messages, conversation history", kwargs["system"][0]["text"])
-        self.assertIn("Do not force problem-solving", kwargs["system"][0]["text"])
+        self.assertIn("Do not force advice when the user asks only to be heard", kwargs["system"][0]["text"])
         self.assertIn("Do not force emotional reflection", kwargs["system"][0]["text"])
         self.assertEqual(kwargs["inferenceConfig"]["maxTokens"], 350)
         self.assertEqual(kwargs["inferenceConfig"]["temperature"], 0.2)

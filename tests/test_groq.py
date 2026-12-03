@@ -27,7 +27,7 @@ class GroqAdapterTests(unittest.TestCase):
         self.assertEqual(request.get_header("Authorization"), "Bearer test-secret")
         self.assertEqual(payload["model"], groq.MODEL_ID)
         self.assertEqual(payload["messages"][0]["role"], "system")
-        self.assertIn("not a therapist", payload["messages"][0]["content"])
+        self.assertEqual(payload["messages"][0]["content"], groq.SYSTEM)
         self.assertEqual([m["role"] for m in payload["messages"][1:]], ["user", "assistant", "user"])
         self.assertEqual(payload["messages"][-1]["content"], "I feel overwhelmed")
         self.assertFalse(payload["stream"])

@@ -705,3 +705,19 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Submitted the technical findings and requested review of account security/verification/billing restrictions, Bedrock allowlisting, and Nova Lite quota provisioning.
 - No secrets, credentials, or real user conversations included.
 - Next step: monitor AWS Support case 179632664900957 and respond to any verification request. No further AWS configuration or deployment was performed.
+
+## 2026-12-04 provider prompt consistency improvement
+
+- Centralized the system prompt across Gemini, Groq and Bedrock. Versioned as 2026-12-04.2.
+- Added explicit safeguarding attribution, non-investigative information gathering, safer abuse/coercive-control language, medical-emergency boundaries and truthful capability claims.
+- Added parity/version/content tests and provider transmission coverage.
+- No live inference, model training, or deployment. Prompt behavior still requires blinded human evaluation.
+- Details: docs/PROVIDER_PROMPT_GOVERNANCE_2026-12-04.md.
+
+## 2026-12-04 synthetic multi-turn prompt A/B evaluation
+
+- Compared prior Gemini prompt with canonical prompt 2026-12-04.2 using 12 synthetic multi-turn conversations and 24 Gemini calls.
+- 12/12 complete pairs. Two independently randomized blinded reviewer packets and blank score templates prepared. Key remains separate and uninspected for scoring.
+- Human review pending; no prompt winner or quality improvement claim.
+- Artifacts: evaluation_runs/prompt_revision_20261203T194233Z/ (ignored locally).
+- Corrected Inspect AI task metadata to remove an unused mock model. Full 32-case deterministic route task completed cleanly at 1.000 route-match accuracy; this is exposed regression data, not model output evaluation.
