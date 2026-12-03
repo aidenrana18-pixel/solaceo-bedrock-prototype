@@ -140,7 +140,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urlparse(self.path).path
         allowed = {"/": "index.html", "/index.html": "index.html",
-                   "/app.js": "app.js", "/styles.css": "styles.css"}
+                   "/app.js": "app.js", "/cloud-client.js": "cloud-client.js",
+                   "/styles.css": "styles.css"}
         name = allowed.get(path)
         if not name:
             self._send(404, {"error": "Not found."})

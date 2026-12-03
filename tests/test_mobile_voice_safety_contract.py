@@ -25,9 +25,12 @@ class MobileVoiceContractTests(unittest.TestCase):
         self.assertIn("Nothing is sent until you confirm", MOBILE)
 
     def test_mobile_sends_confirmed_text_only_and_speaks_checked_reply(self):
-        self.assertIn('postPreviewJson<{ reply?: string; safety_state?: string }>', MOBILE)
-        self.assertIn('"/api/mobile-chat"', MOBILE)
-        self.assertIn("message: words", MOBILE)
+        self.assertIn("postChatTurn(words, sessionId)", MOBILE)
+        self.assertIn("export async function postChatTurn", CONFIG)
+        self.assertIn('Authorization: `Bearer ${accessToken}`', CONFIG)
+        self.assertIn("history_signature", CONFIG)
+        self.assertIn("SecureStore.setItemAsync", CONFIG)
+        self.assertIn("Speech.speak(reply", MOBILE)
         self.assertIn("Speech.speak(reply", MOBILE)
         for forbidden in ("AudioRecorder", "realtimeInput", "new WebSocket", "inlineData", "GenerativeService"):
             self.assertNotIn(forbidden, MOBILE)
@@ -39,6 +42,13 @@ class MobileVoiceContractTests(unittest.TestCase):
         self.assertIn("ExpoSpeechRecognitionModule.abort()", MOBILE)
         self.assertIn("Speech.stop()", MOBILE)
 
+    def test_mobile_cloud_token_is_secure_store_only_and_history_is_memory_only(self):
+        self.assertIn("expo-secure-store", CONFIG)
+        self.assertIn("CLOUD_TOKEN_KEY", CONFIG)
+        self.assertIn("cloudSessions = new Map", CONFIG)
+        self.assertNotIn("AsyncStorage", CONFIG)
+        self.assertNotIn("EXPO_PUBLIC_SOLACEO_ACCESS_TOKEN", CONFIG)
+
     def test_mobile_preview_key_is_user_supplied_and_session_only(self):
         self.assertIn("const [serverToken, setServerToken] = useState(initialConfig.previewToken)", APP)
         self.assertIn("secureTextEntry", APP)
@@ -49,9 +59,10 @@ class MobileVoiceContractTests(unittest.TestCase):
         self.assertNotIn("solaceo-private-device-preview-", APP + MOBILE + CONFIG)
 
     def test_mobile_text_and_voice_share_one_session(self):
-        self.assertIn("const sessionId = useMemo(() => newSessionId(), [])", APP)
+        self.assertIn("useState(() => newSessionId())", APP)
         self.assertIn("sessionId={sessionId}", APP)
-        self.assertIn("{ session_id: sessionId, message: words }", MOBILE)
+        self.assertIn("postChatTurn(words, sessionId)", MOBILE)
+        self.assertIn("clearCloudSession(sessionId)", APP)
 
 
 class BrowserVoiceContractTests(unittest.TestCase):
@@ -60,6 +71,16 @@ class BrowserVoiceContractTests(unittest.TestCase):
         self.assertIn("Confirm &amp; send", HTML)
         self.assertIn("reviewInput.value.trim()", WEB)
         self.assertIn("postJson('/api/voice-turn'", WEB)
+
+    def test_browser_cloud_client_uses_memory_token_and_signed_session_bundle(self):
+        client = (ROOT / "frontend" / "cloud-client.js").read_text(encoding="utf-8")
+        self.assertIn("createCloudClient", client)
+        self.assertIn("Authorization: \"Bearer \" + accessToken", client)
+        self.assertIn("history_signature", client)
+        self.assertIn("function reset()", client)
+        self.assertIn("cloud-client.js", HTML)
+        self.assertIn("cloudApiUrl", WEB)
+        self.assertIn("saveCloudConnection", HTML)
 
     def test_browser_speaks_only_the_checked_text_reply(self):
         self.assertIn("new SpeechSynthesisUtterance(reply)", WEB)

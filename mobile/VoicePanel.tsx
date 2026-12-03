@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, ActivityIndicator, StyleSheet, TextInput } from "react-native";
 import * as Speech from "expo-speech";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
-import { postPreviewJson } from "./config";
+import { postChatTurn } from "./config";
 
 type VoicePanelProps = {
   sessionId: string;
@@ -176,10 +176,7 @@ export default function VoicePanel({
     setError("");
     setStatus("Sending only the confirmed transcript to Solaceo…");
     try {
-      const response = await postPreviewJson<{ reply?: string; safety_state?: string }>(
-        "/api/mobile-chat",
-        { session_id: sessionId, message: words }
-      );
+      const response = await postChatTurn(words, sessionId);
       if (run !== operation.current) return;
       const reply = typeof response.reply === "string" ? response.reply.trim() : "";
       if (!reply) throw new Error("Solaceo returned an empty response.");

@@ -1,35 +1,145 @@
+import * as SecureStore from "expo-secure-store";
+import * as Crypto from "expo-crypto";
+import { Platform } from "react-native";
+
+type ConnectionMode = "local" | "cloud";
+type SignedBundle = {
+  session_id: string;
+  history: Array<{ role: "user" | "assistant"; content: string }>;
+  history_version: number;
+  safety_category: string | null;
+  history_signature: string;
+};
+
+let runtimeMode: ConnectionMode =
+  process.env.EXPO_PUBLIC_SOLACEO_MODE === "cloud" ? "cloud" : "local";
 let runtimeApiBase =
   (process.env.EXPO_PUBLIC_SOLACEO_API_BASE || "http://127.0.0.1:8765").replace(/\/+$/, "");
-
 let runtimePreviewToken = process.env.EXPO_PUBLIC_SOLACEO_PREVIEW_TOKEN || "";
+let runtimeCloudApiUrl = (process.env.EXPO_PUBLIC_SOLACEO_CLOUD_API_URL || "").trim();
+let webMemoryToken = "";
+const CLOUD_TOKEN_KEY = "solaceo.oidc.access-token";
+const CLOUD_API_URL_KEY = "solaceo.cloud-api-url";
+const CONNECTION_MODE_KEY = "solaceo.connection-mode";
+const cloudSessions = new Map<string, SignedBundle>();
+const staleCloudSessions = new Set<string>();
 
-export function getPreviewConfig(): { apiBase: string; previewToken: string } {
-  return { apiBase: runtimeApiBase, previewToken: runtimePreviewToken };
+export function getPreviewConfig(): {
+  mode: ConnectionMode;
+  apiBase: string;
+  previewToken: string;
+  cloudApiUrl: string;
+} {
+  return {
+    mode: runtimeMode,
+    apiBase: runtimeApiBase,
+    previewToken: runtimePreviewToken,
+    cloudApiUrl: runtimeCloudApiUrl,
+  };
 }
 
-export function setPreviewConfig(apiBase: string, previewToken: string): void {
+export async function setPreviewConfig(apiBase: string, previewToken: string): Promise<void> {
   const cleanBase = apiBase.trim().replace(/\/+$/, "");
   if (cleanBase) runtimeApiBase = cleanBase;
   runtimePreviewToken = previewToken.trim();
+  cloudSessions.clear();
+  staleCloudSessions.clear();
+  runtimeMode = "local";
+  if (Platform.OS !== "web") {
+    await SecureStore.setItemAsync(CONNECTION_MODE_KEY, "local");
+  }
 }
 
-const SESSION_CHARS =
-  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-";
+async function readCloudToken(): Promise<string | null> {
+  return Platform.OS === "web" ? webMemoryToken || null : SecureStore.getItemAsync(CLOUD_TOKEN_KEY);
+}
 
+export async function loadSavedCloudConfig(): Promise<{ apiUrl: string; hasToken: boolean; mode: ConnectionMode }> {
+  if (Platform.OS === "web") {
+    return { apiUrl: runtimeCloudApiUrl, hasToken: Boolean(webMemoryToken), mode: runtimeMode };
+  }
+  const [savedUrl, savedToken, savedMode] = await Promise.all([
+    SecureStore.getItemAsync(CLOUD_API_URL_KEY),
+    SecureStore.getItemAsync(CLOUD_TOKEN_KEY),
+    SecureStore.getItemAsync(CONNECTION_MODE_KEY),
+  ]);
+  if (savedUrl) runtimeCloudApiUrl = savedUrl;
+  if ((savedMode === "cloud" || (!savedMode && savedToken)) && savedUrl) runtimeMode = "cloud";
+  else if (savedMode === "local") runtimeMode = "local";
+  return { apiUrl: runtimeCloudApiUrl, hasToken: Boolean(savedToken), mode: runtimeMode };
+}
+
+export async function saveCloudConfig(apiUrl: string, accessToken: string): Promise<void> {
+  const cleanUrl = apiUrl.trim().replace(/\/+$/, "");
+  if (!/^https:\/\//i.test(cleanUrl) || !cleanUrl.endsWith("/chat")) {
+    throw new Error("Enter the full HTTPS Chat API URL ending in /chat.");
+  }
+  const cleanToken = accessToken.trim();
+  if (cleanToken) {
+    if (cleanToken.split(".").length !== 3) {
+      throw new Error("Enter an OIDC JWT access token. The token is stored in device secure storage.");
+    }
+    if (Platform.OS === "web") {
+      webMemoryToken = cleanToken;
+    } else {
+      await SecureStore.setItemAsync(CLOUD_TOKEN_KEY, cleanToken, {
+        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      });
+    }
+  } else if (!(await readCloudToken())) {
+    throw new Error("Paste a current OIDC access token before connecting to the cloud API.");
+  }
+  if (Platform.OS !== "web") {
+    await Promise.all([
+      SecureStore.setItemAsync(CLOUD_API_URL_KEY, cleanUrl),
+      SecureStore.setItemAsync(CONNECTION_MODE_KEY, "cloud"),
+    ]);
+  }
+  cloudSessions.clear();
+  staleCloudSessions.clear();
+  runtimeCloudApiUrl = cleanUrl;
+  runtimeMode = "cloud";
+}
+
+export async function clearCloudConfig(): Promise<void> {
+  if (Platform.OS === "web") {
+    webMemoryToken = "";
+  } else {
+    await Promise.all([
+      SecureStore.deleteItemAsync(CLOUD_TOKEN_KEY),
+      SecureStore.deleteItemAsync(CLOUD_API_URL_KEY),
+      SecureStore.deleteItemAsync(CONNECTION_MODE_KEY),
+    ]);
+  }
+  cloudSessions.clear();
+  staleCloudSessions.clear();
+  runtimeCloudApiUrl = "";
+  runtimeMode = "local";
+}
+
+export function clearCloudSession(sessionId: string): void {
+  cloudSessions.delete(sessionId);
+  staleCloudSessions.delete(sessionId);
+}
+
+const SESSION_CHARS = "0123456789abcdef";
 export function newSessionId(): string {
-  return Array.from(
-    { length: 43 },
-    () => SESSION_CHARS.charAt(Math.floor(Math.random() * SESSION_CHARS.length))
-  ).join("");
+  return Array.from(Crypto.getRandomBytes(32))
+    .map((value) => SESSION_CHARS[value & 0x0f])
+    .join("");
+}
+
+function requirePreviewToken(): void {
+  if (!runtimePreviewToken) {
+    throw new Error("Set your local preview token in Server settings (or EXPO_PUBLIC_SOLACEO_PREVIEW_TOKEN) first.");
+  }
 }
 
 export async function postPreviewJson<T = any>(
   path: string,
   body: object
 ): Promise<T> {
-  if (!runtimePreviewToken) {
-    throw new Error("Set your local preview token in Server settings (or EXPO_PUBLIC_SOLACEO_PREVIEW_TOKEN) first.");
-  }
+  requirePreviewToken();
   const response = await fetch(`${runtimeApiBase}${path}`, {
     method: "POST",
     headers: {
@@ -39,19 +149,77 @@ export async function postPreviewJson<T = any>(
     body: JSON.stringify(body),
   });
   const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.error || "Local preview service unavailable.");
-  }
+  if (!response.ok) throw new Error(data.error || "Local preview service unavailable.");
   return data as T;
+}
+
+export async function postChatTurn(
+  message: string,
+  sessionId: string
+): Promise<{ reply: string; safety_state?: string }> {
+  if (runtimeMode === "local") {
+    return postPreviewJson("/api/mobile-chat", { message, session_id: sessionId });
+  }
+  if (!runtimeCloudApiUrl) throw new Error("Set the deployed Chat API URL in Server settings.");
+  const accessToken = await readCloudToken();
+  if (!accessToken) throw new Error("Add a current OIDC access token in Server settings.");
+  if (staleCloudSessions.has(sessionId)) {
+    throw new Error("This cloud conversation is out of date. Start a new conversation before sending another message.");
+  }
+  const previous = cloudSessions.get(sessionId);
+  const payload: Record<string, unknown> = { message, session_id: sessionId };
+  if (previous) {
+    payload.history = previous.history;
+    payload.history_version = previous.history_version;
+    payload.safety_category = previous.safety_category;
+    payload.history_signature = previous.history_signature;
+  }
+  const response = await fetch(runtimeCloudApiUrl, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 409) {
+    staleCloudSessions.add(sessionId);
+    throw new Error("This cloud conversation is out of date. Start a new conversation before sending another message.");
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new Error("Cloud sign-in expired or was rejected. Paste a fresh OIDC access token in Server settings.");
+  }
+  if (!response.ok) throw new Error(data.error || "Cloud Solaceo API unavailable.");
+  if (
+    data.session_id !== sessionId ||
+    !Array.isArray(data.history) ||
+    !Number.isInteger(data.history_version) ||
+    typeof data.history_signature !== "string" ||
+    typeof data.reply !== "string"
+  ) {
+    throw new Error("The cloud API returned an invalid signed-session response. This conversation was not continued.");
+  }
+  const bundle: SignedBundle = {
+    session_id: data.session_id,
+    history: data.history,
+    history_version: data.history_version,
+    safety_category: typeof data.safety_category === "string" ? data.safety_category : null,
+    history_signature: data.history_signature,
+  };
+  cloudSessions.set(sessionId, bundle);
+  return {
+    reply: data.reply,
+    safety_state: bundle.safety_category ? "active" : "clear",
+  };
 }
 
 export async function streamPreviewChat(
   body: object,
   onEvent: (event: { type: string; text?: string; safety_state?: string; error?: string }) => void
 ): Promise<boolean> {
-  if (!runtimePreviewToken) {
-    throw new Error("Set your local preview token in Server settings (or EXPO_PUBLIC_SOLACEO_PREVIEW_TOKEN) first.");
-  }
+  if (runtimeMode === "cloud") return false;
+  requirePreviewToken();
   const response = await fetch(`${runtimeApiBase}/api/mobile-chat-stream`, {
     method: "POST",
     headers: {
@@ -65,9 +233,7 @@ export async function streamPreviewChat(
     throw new Error(data.error || "Local preview service unavailable.");
   }
   const reader = response.body?.getReader?.();
-  if (!reader) {
-    return false;
-  }
+  if (!reader) return false;
   const decoder = new TextDecoder();
   let buffer = "";
   while (true) {
@@ -80,9 +246,7 @@ export async function streamPreviewChat(
       const line = frame.split("\n").find((l) => l.startsWith("data:"));
       if (!line) continue;
       const evt = JSON.parse(line.slice(5).trim());
-      if (evt.type === "error") {
-        throw new Error(evt.error || "Local preview service unavailable.");
-      }
+      if (evt.type === "error") throw new Error(evt.error || "Local preview service unavailable.");
       onEvent(evt);
     }
   }

@@ -34,6 +34,8 @@ PODS:
     - Yoga
   - ExpoAsset (58.0.21):
     - ExpoModulesCore
+  - ExpoCrypto (58.0.9):
+    - ExpoModulesCore
   - ExpoDomWebView (58.0.2):
     - ExpoModulesCore
   - ExpoFileSystem (58.0.16):
@@ -75,6 +77,8 @@ PODS:
   - ExpoModulesWorklets (58.2.1):
     - ExpoModulesCore
     - ExpoModulesJSI
+  - ExpoSecureStore (58.0.3):
+    - ExpoModulesCore
   - ExpoSpeech (58.0.4):
     - ExpoModulesCore
   - ExpoSpeechRecognition (58.1.2):
@@ -1828,6 +1832,7 @@ DEPENDENCIES:
   - EXConstants (from `../node_modules/expo-constants/ios`)
   - Expo (from `../node_modules/expo`)
   - ExpoAsset (from `../node_modules/expo-asset/ios`)
+  - ExpoCrypto (from `../node_modules/expo-crypto/ios`)
   - "ExpoDomWebView (from `../node_modules/@expo/dom-webview/ios`)"
   - ExpoFileSystem (from `../node_modules/expo-file-system/ios/ExpoFileSystem.podspec`)
   - ExpoFont (from `../node_modules/expo-font/ios/ExpoFont.podspec`)
@@ -1836,6 +1841,7 @@ DEPENDENCIES:
   - ExpoModulesCore (from `../node_modules/expo-modules-core/ExpoModulesCore.podspec`)
   - ExpoModulesJSI (from `../node_modules/expo-modules-jsi/apple`)
   - ExpoModulesWorklets (from `../node_modules/expo-modules-core/ExpoModulesWorklets.podspec`)
+  - ExpoSecureStore (from `../node_modules/expo-secure-store/ios`)
   - ExpoSpeech (from `../node_modules/expo-speech/ios`)
   - ExpoSpeechRecognition (from `../node_modules/expo-speech-recognition/ios`)
   - fast_float (from `build/rndeps-facades/fast_float`)
@@ -1935,6 +1941,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/expo"
   ExpoAsset:
     :path: "../node_modules/expo-asset/ios"
+  ExpoCrypto:
+    :path: "../node_modules/expo-crypto/ios"
   ExpoDomWebView:
     :path: "../node_modules/@expo/dom-webview/ios"
   ExpoFileSystem:
@@ -1951,6 +1959,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/expo-modules-jsi/apple"
   ExpoModulesWorklets:
     :podspec: "../node_modules/expo-modules-core/ExpoModulesWorklets.podspec"
+  ExpoSecureStore:
+    :path: "../node_modules/expo-secure-store/ios"
   ExpoSpeech:
     :path: "../node_modules/expo-speech/ios"
   ExpoSpeechRecognition:
@@ -2131,6 +2141,7 @@ SPEC CHECKSUMS:
   EXConstants: aeda76f4be923fc719522ae162dd0b8c6483f9cc
   Expo: 33d33ea37083184aaae88925fc3e685add007fed
   ExpoAsset: eda9e4844b55b78d4e71a0e2de767a038f3a0806
+  ExpoCrypto: 49e5fad004c5aa19f9fda1266315f3a50d6d5a68
   ExpoDomWebView: b2a6d681b9d34c23b1f584321386ca8da1d36afb
   ExpoFileSystem: de2e3209736aae3ca55899e8aaf62f267b7d61b5
   ExpoFont: daea737a2e3742f9a946f2884518e70dd37011f3
@@ -2139,6 +2150,7 @@ SPEC CHECKSUMS:
   ExpoModulesCore: 7be96bfedf3a017fb4f05a2a5d0a16c82ff487d2
   ExpoModulesJSI: e773ce22fa7cc9fb677dc70a6d31833e8c7f11c6
   ExpoModulesWorklets: 7dd0ec40ea4a63a77666827d91c360413892574d
+  ExpoSecureStore: 76bccb307911bd866852e6161dda9b1e8e281b99
   ExpoSpeech: 4710dc3bb82beac8886f926d15f8e6892ff69b33
   ExpoSpeechRecognition: bb19a48e87dec036f59fd93e66116ae487555c5a
   fast_float: 7c925d1cebf8328d4018d061f49377e9f887e3b4

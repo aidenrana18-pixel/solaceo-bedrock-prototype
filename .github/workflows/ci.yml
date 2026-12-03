@@ -34,6 +34,9 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: mobile/package-lock.json
+      - run: node --test tests/cloud-client.test.cjs
+      - run: node --check frontend/app.js
+      - run: node --check frontend/cloud-client.js
       - working-directory: mobile
         run: npm ci
       - working-directory: mobile

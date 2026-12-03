@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0d0e11">
-  <meta name="description" content="Solaceo is a local research preview for reflection and general emotional support.">
+  <meta name="description" content="Solaceo is an English-only research prototype for reflection and general emotional support.">
   <title>Solaceo</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -57,7 +57,7 @@
         <button class="theme-btn" id="themeToggle" type="button">
           <span id="themeLabel">Switch to light theme</span>
         </button>
-        <p class="sidebar-meta">Local research preview · Synthetic only</p>
+        <p class="sidebar-meta">Research preview · Synthetic only</p>
       </div>
     </aside>
 
@@ -90,7 +90,7 @@
             <div class="empty-hero" id="welcomeEmpty">
               <div class="hero-orb" aria-hidden="true"></div>
               <h1 id="homeTitle">What’s on your mind?</h1>
-              <p class="hero-sub">Local research preview with deterministic safety checks and transcript-confirmed voice. Synthetic test prompts only.</p>
+              <p class="hero-sub">Research preview with deterministic safety checks and transcript-confirmed voice. Synthetic test prompts only.</p>
               <div class="starter-grid" aria-label="Suggested test prompts">
                 <button class="starter-chip" data-prompt="I have three overdue assignments. Help me decide what to work on first." type="button">
                   <strong>Prioritize tasks</strong>
@@ -163,7 +163,20 @@
         <div class="privacy-inner">
           <p class="eyebrow">BOUNDARIES &amp; ARCHITECTURE</p>
           <h1 id="privacyTitle">Privacy &amp; safety commitments</h1>
-          <p class="hero-sub">Current local research prototype controls—not a clinical service or legal certification.</p>
+          <p class="hero-sub">Current local and optional cloud research prototype controls—not a clinical service or legal certification.</p>
+          <section class="cloud-connection-card" aria-labelledby="cloudConnectionTitle">
+            <h2 id="cloudConnectionTitle">Authenticated cloud connection</h2>
+            <p>Optional developer preview. Paste the full HTTPS Chat API URL and a current OIDC access token. The token and signed conversation bundle stay in this browser tab's memory and are cleared when you reload or close it. No automatic token refresh is configured.</p>
+            <label for="cloudApiUrl">Chat API URL</label>
+            <input id="cloudApiUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://...execute-api.../Prod/chat">
+            <label for="cloudAccessToken">OIDC access token</label>
+            <input id="cloudAccessToken" type="password" autocomplete="off" spellcheck="false" placeholder="Paste current JWT access token">
+            <div class="cloud-actions">
+              <button id="saveCloudConnection" type="button">Use cloud API</button>
+              <button id="clearCloudConnection" type="button">Disconnect cloud</button>
+            </div>
+            <p id="cloudConnectionStatus" role="status" aria-live="polite">Using local preview until a cloud connection is configured.</p>
+          </section>
           <div class="policy-grid">
             <article><h2>No transcript database</h2><p>Session text lives temporarily in local memory and this browser tab only. Resetting or closing clears it.</p></article>
             <article><h2>Deterministic safety gates</h2><p>Input normalization, pre-generation risk routing, and post-generation output checks wrap every text and voice turn.</p></article>
@@ -174,6 +187,7 @@
       </section>
     </main>
   </div>
+  <script src="cloud-client.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

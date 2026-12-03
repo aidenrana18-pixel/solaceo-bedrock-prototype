@@ -115,6 +115,42 @@
   const confirmVoice = document.getElementById('voiceConfirm');
   const discardVoice = document.getElementById('voiceDiscard');
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const cloudApiUrlInput = document.getElementById('cloudApiUrl');
+  const cloudAccessTokenInput = document.getElementById('cloudAccessToken');
+  const saveCloudConnection = document.getElementById('saveCloudConnection');
+  const clearCloudConnection = document.getElementById('clearCloudConnection');
+  const cloudConnectionStatus = document.getElementById('cloudConnectionStatus');
+
+  const cloudClient = window.SolaceoCloudClient.createCloudClient();
+
+  function cloudConnected() {
+    return cloudClient.isConnected();
+  }
+
+  function configureCloudConnection() {
+    try {
+      cloudClient.configure(cloudApiUrlInput.value, cloudAccessTokenInput.value);
+      cloudAccessTokenInput.value = '';
+      resetSession();
+      cloudConnectionStatus.textContent = 'Cloud API connected for this browser tab. The access token is not persisted.';
+      setStatus('Cloud API selected. Start a new conversation when ready.');
+      syncControls();
+    } catch (error) {
+      cloudConnectionStatus.textContent = error.message || 'Could not configure cloud API.';
+    }
+  }
+
+  function disconnectCloudConnection() {
+    cloudClient.disconnect();
+    resetSession();
+    if (cloudConnectionStatus) cloudConnectionStatus.textContent = 'Cloud disconnected. Using local preview.';
+    setStatus('Local preview selected.');
+    syncControls();
+  }
+
+  async function postCloudTurn(message) {
+    return cloudClient.send(message);
+  }
 
   let recognition = null;
   let listening = false, captureStopping = false, busy = false, safetyLocked = false;
@@ -227,6 +263,18 @@
     syncControls();
     let assistantBody = null;
     try {
+      if (cloudConnected()) {
+        const result = await postCloudTurn(text);
+        const assistantBody = addMessage('assistant', result.reply || 'No response returned.');
+        if (result.safety_state === 'active') {
+          busy = false;
+          lockForSafety(result.reply || 'The safety check paused this conversation.', assistantBody);
+          return;
+        }
+        speakVerifiedText(result.reply || '');
+        setStatus('Cloud response checked. Ready for another turn.');
+        return;
+      }
       const response = await fetch('/api/chat-stream', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -387,14 +435,16 @@
     syncControls();
     setStatus('Sending only the confirmed transcript to Solaceo…');
     try {
-      const result = await postJson('/api/voice-turn', {message: words});
+      const result = cloudConnected()
+        ? await postCloudTurn(words)
+        : await postJson('/api/voice-turn', {message: words});
       const reply = typeof result.reply === 'string' ? result.reply.trim() : '';
       if (!reply) throw new Error('Solaceo returned an empty response.');
       addMessage('user', words);
-      addMessage('assistant', reply);
+      const assistantBody = addMessage('assistant', reply);
       hideVoiceReview();
       if (result.safety_state === 'active') {
-        lockForSafety(reply);
+        lockForSafety(reply, assistantBody);
         return;
       }
       setStatus('Speaking the checked text response.');
@@ -439,11 +489,16 @@
     }
     if (welcomeEmpty) welcomeEmpty.hidden = false;
     setStatus('Resetting temporary conversation and safety state…');
-    postJson('/api/voice-reset', {}).then(() => {
-      setStatus('Session reset. Temporary conversation and safety state cleared.');
-    }).catch(() => {
-      setStatus('Local reset request failed. Restart the local preview before another test.');
-    });
+    if (cloudConnected()) {
+      cloudClient.reset();
+      setStatus('New cloud session created. Previous signed history is no longer sent.');
+    } else {
+      postJson('/api/voice-reset', {}).then(() => {
+        setStatus('Session reset. Temporary conversation and safety state cleared.');
+      }).catch(() => {
+        setStatus('Local reset request failed. Restart the local preview before another test.');
+      });
+    }
     syncControls();
   }
 
@@ -481,6 +536,8 @@
   });
 
   clear.addEventListener('click', resetSession);
+  if (saveCloudConnection) saveCloudConnection.addEventListener('click', configureCloudConnection);
+  if (clearCloudConnection) clearCloudConnection.addEventListener('click', disconnectCloudConnection);
   document.getElementById('resetBtn').addEventListener('click', () => {
     resetSession();
     if (toolOutput) { toolOutput.hidden = true; toolOutput.replaceChildren(); }

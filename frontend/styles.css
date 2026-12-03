@@ -448,3 +448,26 @@ html[data-theme="light"] .topbar { background: rgba(247, 248, 250, 0.8); }
   font-size: 11px;
   line-height: 1.5;
 }
+
+
+.cloud-connection-card {
+  margin: 22px 0;
+  padding: 18px;
+  border: 1px solid var(--border, rgba(255,255,255,.12));
+  border-radius: 16px;
+  background: var(--surface, rgba(255,255,255,.035));
+}
+.cloud-connection-card h2 { margin: 0 0 8px; font-size: 16px; }
+.cloud-connection-card p { color: var(--muted, #9aa3b2); font-size: 12px; line-height: 1.6; }
+.cloud-connection-card label { display:block; margin: 12px 0 6px; font-size: 12px; font-weight: 600; }
+.cloud-connection-card input {
+  width: 100%; box-sizing: border-box; min-height: 42px; padding: 10px 12px;
+  border-radius: 10px; border: 1px solid var(--border, rgba(255,255,255,.14));
+  background: var(--background, #0d0e11); color: inherit; font: inherit;
+}
+.cloud-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.cloud-actions button {
+  border: 1px solid var(--border, rgba(255,255,255,.16)); border-radius: 10px;
+  padding: 9px 13px; background: var(--surface, #232732); color: inherit; cursor:pointer;
+}
+.cloud-actions button:first-child { background: #4fd1c5; color: #071b1a; border-color: #4fd1c5; font-weight:700; }

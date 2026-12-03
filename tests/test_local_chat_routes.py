@@ -82,6 +82,17 @@ class LocalChatRouteTests(unittest.TestCase):
         self.assertIn("Privacy &amp; boundaries", body)
         self.assertIn("SELF-GUIDED TOOLS", body)
         self.assertIn("voice-review-panel", body)
+        self.assertIn("cloud-client.js", body)
+
+    def test_cloud_client_script_is_served_by_local_preview(self):
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=3)
+        conn.request("GET", "/cloud-client.js")
+        response = conn.getresponse()
+        body = response.read().decode("utf-8")
+        conn.close()
+        self.assertEqual(response.status, 200)
+        self.assertIn("createCloudClient", body)
+        self.assertIn("Authorization", body)
 
     def post(self, path, payload, *, headers=None):
         body = json.dumps(payload).encode("utf-8")

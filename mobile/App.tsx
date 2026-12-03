@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, View,
   Pressable, TextInput, KeyboardAvoidingView, Platform, Animated, Easing
@@ -11,6 +11,11 @@ import {
   postPreviewJson,
   setPreviewConfig,
   streamPreviewChat,
+  postChatTurn,
+  saveCloudConfig,
+  clearCloudConfig,
+  clearCloudSession,
+  loadSavedCloudConfig,
 } from "./config";
 
 type Screen = "home" | "privacy";
@@ -41,9 +46,14 @@ export default function App() {
   const [resetSignal, setResetSignal] = useState(0);
   const [error, setError] = useState("");
   const [showVoice, setShowVoice] = useState(false);
-  const [showServerPanel, setShowServerPanel] = useState(!initialConfig.previewToken);
+  const [showServerPanel, setShowServerPanel] = useState(
+    !initialConfig.previewToken && !(initialConfig.mode === "cloud" && initialConfig.cloudApiUrl)
+  );
+  const [connectionMode, setConnectionMode] = useState<"local" | "cloud">(initialConfig.mode);
   const [serverUrl, setServerUrl] = useState(initialConfig.apiBase);
   const [serverToken, setServerToken] = useState(initialConfig.previewToken);
+  const [cloudApiUrl, setCloudApiUrl] = useState(initialConfig.cloudApiUrl);
+  const [cloudAccessToken, setCloudAccessToken] = useState("");
   const [inputHeight, setInputHeight] = useState(44);
   const inputHeightRef = useRef(44);
   const pulse = useRef(new Animated.Value(0)).current;
@@ -64,12 +74,36 @@ export default function App() {
     return () => animation.stop();
   }, [busy, pulse]);
 
-  const sessionId = useMemo(() => newSessionId(), []);
+  const [sessionId, setSessionId] = useState(() => newSessionId());
 
-  const saveServerConfig = () => {
-    setPreviewConfig(serverUrl, serverToken);
-    setShowServerPanel(false);
-    setError("");
+  useEffect(() => {
+    void loadSavedCloudConfig().then((saved) => {
+      if (saved.apiUrl) setCloudApiUrl(saved.apiUrl);
+      setConnectionMode(saved.mode);
+      if (saved.mode === "cloud" && !saved.hasToken) setShowServerPanel(true);
+    }).catch(() => {
+      setError("Could not read saved cloud connection settings from secure storage.");
+    });
+  }, []);
+
+  const saveServerConfig = async () => {
+    try {
+      if (connectionMode === "cloud") {
+        await saveCloudConfig(cloudApiUrl, cloudAccessToken);
+        setCloudAccessToken("");
+        setServerToken("");
+      } else {
+        await setPreviewConfig(serverUrl, serverToken);
+      }
+      setSessionId(newSessionId());
+      setMessages([]);
+      setSafetyLocked(false);
+      setResetSignal((n) => n + 1);
+      setShowServerPanel(false);
+      setError("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save connection settings.");
+    }
   };
 
   const sendMessage = async (rawText: string) => {
@@ -81,6 +115,12 @@ export default function App() {
     setBusy(true);
     let streamedIndex = -1;
     try {
+      if (getPreviewConfig().mode === "cloud") {
+        const data = await postChatTurn(text, sessionId);
+        setMessages((old) => [...old, { role: "assistant", text: data.reply || "I couldn't prepare a response." }]);
+        if (data.safety_state === "active") setSafetyLocked(true);
+        return;
+      }
       const usedStream = await streamPreviewChat(
         { message: text, session_id: sessionId },
         (evt) => {
@@ -112,10 +152,7 @@ export default function App() {
         }
       );
       if (!usedStream) {
-        const data = await postPreviewJson<{ reply?: string; safety_state?: string }>(
-          "/api/mobile-chat",
-          { message: text, session_id: sessionId }
-        );
+        const data = await postChatTurn(text, sessionId);
         setMessages((old) => [...old, { role: "assistant", text: data.reply || "I couldn't prepare a response." }]);
         if (data.safety_state === "active") {
           setSafetyLocked(true);
@@ -133,9 +170,14 @@ export default function App() {
 
   const reset = async () => {
     if (busy) return;
-    try {
-      await postPreviewJson("/api/mobile-reset", { session_id: sessionId });
-    } catch {}
+    if (getPreviewConfig().mode === "local") {
+      try {
+        await postPreviewJson("/api/mobile-reset", { session_id: sessionId });
+      } catch {}
+    } else {
+      clearCloudSession(sessionId);
+    }
+    setSessionId(newSessionId());
     setMessages([]);
     setDraft("");
     setError("");
@@ -174,8 +216,19 @@ export default function App() {
           <ScrollView style={styles.flex} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
             {showServerPanel && (
               <View style={styles.serverCard}>
-                <Text style={styles.cardTitle}>Local server connection</Text>
-                <Text style={styles.cardBody}>Enter your Mac URL and SOLACEO_MOBILE_PREVIEW_TOKEN (held in memory only).</Text>
+                <Text style={styles.cardTitle}>Connection settings</Text>
+                <Text style={styles.cardBody}>Choose the local research preview or the authenticated cloud API.</Text>
+                <View style={styles.connectionModes}>
+                  <Pressable onPress={() => setConnectionMode("local")} style={[styles.modeButton, connectionMode === "local" && styles.modeButtonActive]}>
+                    <Text style={[styles.modeButtonText, connectionMode === "local" && styles.modeButtonTextActive]}>Local preview</Text>
+                  </Pressable>
+                  <Pressable onPress={() => setConnectionMode("cloud")} style={[styles.modeButton, connectionMode === "cloud" && styles.modeButtonActive]}>
+                    <Text style={[styles.modeButtonText, connectionMode === "cloud" && styles.modeButtonTextActive]}>Cloud API</Text>
+                  </Pressable>
+                </View>
+                {connectionMode === "local" ? (
+                  <>
+                <Text style={styles.cardBody}>Enter your Mac URL and local preview token. The token stays in memory only.</Text>
                 <TextInput
                   value={serverUrl}
                   onChangeText={setServerUrl}
@@ -195,7 +248,44 @@ export default function App() {
                   autoCorrect={false}
                   style={styles.serverInput}
                 />
-                <Pressable onPress={saveServerConfig} style={styles.serverSave}>
+                  </>
+                ) : (
+                  <>
+                    <Text style={styles.cardBody}>Use the full HTTPS Chat API URL from the SAM output. Paste a current OIDC access token. It is stored in iOS Keychain / Android Keystore and is never written to app storage or logs. Refresh it manually when it expires.</Text>
+                    <TextInput
+                      value={cloudApiUrl}
+                      onChangeText={setCloudApiUrl}
+                      placeholder="https://...execute-api.../Prod/chat"
+                      placeholderTextColor="#6c7587"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      keyboardType="url"
+                      style={styles.serverInput}
+                    />
+                    <TextInput
+                      value={cloudAccessToken}
+                      onChangeText={setCloudAccessToken}
+                      placeholder="OIDC JWT access token (leave blank to keep saved token)"
+                      placeholderTextColor="#6c7587"
+                      secureTextEntry
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      style={styles.serverInput}
+                    />
+                    <Pressable onPress={() => { void clearCloudConfig().then(() => {
+                      setConnectionMode("local");
+                      setCloudAccessToken("");
+                      setCloudApiUrl("");
+                      setSessionId(newSessionId());
+                      setMessages([]);
+                      setSafetyLocked(false);
+                      setResetSignal((n) => n + 1);
+                    }); }} style={styles.modeButton}>
+                      <Text style={styles.modeButtonText}>Remove saved cloud credentials</Text>
+                    </Pressable>
+                  </>
+                )}
+                <Pressable onPress={() => { void saveServerConfig(); }} style={styles.serverSave}>
                   <Text style={styles.serverSaveText}>Use connection</Text>
                 </Pressable>
               </View>
@@ -206,7 +296,7 @@ export default function App() {
                 <View style={styles.heroOrb} accessible={false} />
                 <Text accessibilityRole="header" style={styles.heading}>What’s on your mind?</Text>
                 <Text style={styles.heroSub}>
-                  Local research preview with deterministic safety checks. Synthetic test prompts only.
+                  Research preview with deterministic safety checks. Synthetic test prompts only.
                 </Text>
                 <View style={styles.chipsWrap}>
                   {STARTER_CHIPS.map((chip) => (
@@ -324,9 +414,10 @@ export default function App() {
         <ScrollView contentContainerStyle={styles.container}>
           <Text style={styles.eyebrow}>BOUNDARIES & ARCHITECTURE</Text>
           <Text accessibilityRole="header" style={styles.privacyHeading}>Privacy & safety commitments</Text>
-          <Text style={styles.body}>Private local research test—not a clinical service or security certification.</Text>
+          <Text style={styles.body}>Private research test, using local or optional cloud processing. Not a clinical service or security certification.</Text>
           {[
-            ["Local route", "Connects over local Wi-Fi or hotspot to your Mac server. No cloud transcript database."],
+            ["Connection mode", "Local preview connects over private Wi-Fi to your Mac. Optional cloud mode sends confirmed text to your configured authenticated API; signed conversation history remains in device memory."],
+            ["Cloud credentials", "Cloud access tokens are stored in the platform secure store. The current prototype requires manual token refresh and does not yet provide an interactive OIDC sign-in flow."],
             ["Voice processing", "Speech recognition must be available on-device. Review and correct the transcript before sending. Solaceo receives confirmed text only, and device speech reads the checked reply."],
             ["Unified safety gates", "Text and voice share one session and deterministic pre/post safety checks."],
             ["Provider processing", "Allowed turns forward to your configured AI provider when local inference is enabled."],
@@ -383,6 +474,11 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     marginBottom: 14,
   },
+  connectionModes: { flexDirection: "row", gap: 8, marginTop: 10 },
+  modeButton: { borderWidth: 1, borderColor: "rgba(255,255,255,0.14)", borderRadius: 9, paddingHorizontal: 12, paddingVertical: 8, marginTop: 8 },
+  modeButtonActive: { borderColor: "#4fd1c5", backgroundColor: "rgba(79,209,197,0.12)" },
+  modeButtonText: { color: "#9aa3b2", fontSize: 12, fontWeight: "600" },
+  modeButtonTextActive: { color: "#4fd1c5" },
   serverInput: {
     backgroundColor: "#0d0e11",
     borderColor: "rgba(255,255,255,0.12)",

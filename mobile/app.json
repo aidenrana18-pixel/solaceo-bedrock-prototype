@@ -30,7 +30,8 @@
           "microphonePermission": "Allow Solaceo to capture voice for your private device test.",
           "speechRecognitionPermission": "Allow Solaceo to transcribe your voice before safety checks."
         }
-      ]
+      ],
+      "expo-secure-store"
     ]
   }
 }
