@@ -19,3 +19,7 @@ evaluation_runs/**/blinding_key.json
 # Local evaluation outputs and reviewer packets contain synthetic model responses
 # and restricted reviewer mappings; never commit them.
 evaluation_runs/
+
+# Isolated evaluation tooling (not production runtime)
+.venv-eval-tools/
+tools/promptfoo/node_modules/
