@@ -73,3 +73,17 @@ This review used read-only AWS APIs only. It did not request model access, creat
 - The account is in an AWS Organization. Organization parent/SCP inspection was denied to the current member-account role, so attached SCPs could not be enumerated. AWS's Knowledge Center says SCP explicit denies normally surface as an explicit-deny AccessDeniedException; the observed Operation not allowed error plus zero runtime quotas matches its account-security restriction guidance.
 - The account has no open cases visible through the read-only Support API query. AWS Support API `create-case` requires Business Support+ or higher; the account plan was not inferred. Account/activation support can be opened in the AWS Support Center web console. The service catalog exposes `account-management` / `bedrock-allowlisting` as a support category.
 - Added a ready-to-submit support case draft at `docs/AWS_BEDROCK_SUPPORT_CASE_DRAFT_2026-12-04.md`. No support case was submitted from the CLI.
+
+
+## AWS Support case submitted (2026-12-04)
+
+- AWS Support case successfully created and then verified with `describe-cases`.
+- Display case ID: `179632664900957`.
+- Internal case ID: `case-475763379175-muen-2026-af762ab76107cc64`.
+- Subject: Amazon Bedrock Runtime blocked for Solaceo account: Operation not allowed and Nova Lite quotas are zero.
+- Service/category: `account-management` / `bedrock-allowlisting`.
+- Severity: normal.
+- Status at verification: `work-in-progress`.
+- Submitted the technical findings and requested review of account security/verification/billing restrictions, Bedrock allowlisting, and Nova Lite quota provisioning.
+- No secrets, credentials, or real user conversations included.
+- Next step: monitor AWS Support case 179632664900957 and respond to any verification request. No further AWS configuration or deployment was performed.
