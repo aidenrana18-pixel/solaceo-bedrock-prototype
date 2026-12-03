@@ -403,3 +403,15 @@ Not deployable for public mental-health use. No AWS resources were created and n
 - No AWS deployment or cloud API request was made. No AWS account, OIDC provider, issuer, audience, browser origin, budget email or secret ARN was available. The browser and mobile cloud mode currently use a developer token-paste bridge, not interactive OIDC authorization-code/PKCE sign-in or automatic token refresh.
 - SAM build is configured in CI but has not been completed locally because this Mac lacks Python 3.12 and Docker. CI execution itself has not yet been observed.
 - The Antigravity handoff remained read-only. All implementation changes are in the authoritative Downloads main project.
+
+
+## 2026-12-04 Promptfoo and Inspect AI pipeline integration
+
+- Added a deterministic local evaluation harness that calls the real `Conversation.reply()` boundary while replacing the provider adapter with a fixed response. The harness exercises input normalization, deterministic routing, active session state and output guard without external inference or network access.
+- Added a Promptfoo custom provider and 10 synthetic route probes. Current result: 7/10 passed, 3 failed. The failures are paraphrase coverage gaps in medication uncertainty, indirect third-party risk and coercive-control language. They remain visible and documented; no runtime safety rules were changed to force a green score.
+- Added an Inspect AI task and route-match scorer over the 32-case English adversarial v1 development corpus. Current result: 32/32 route matches. This corpus has already been used for development/tuning and is exposed regression material, not an independent holdout.
+- Added four unit tests for the harness: direct safety routing without provider calls, ordinary input using the stub provider, multi-turn risk context, and invalid payload rejection.
+- Added `docs/EVALUATION_TOOL_INTEGRATION_2026-12-04.md` with exact results, limitations and review actions.
+- Verification: existing Python suite 278/278 passed; four new harness tests passed; Inspect AI 32/32; scoped Ruff check for `tools/evaluation` passed; compileall passed; `pip check` passed; Promptfoo npm audit passed with zero vulnerabilities; `git diff --check` passed.
+- Whole-repository Ruff still reports pre-existing lint findings in application and test files outside this integration. No broad auto-fix was run.
+- No external model calls, real user data, credential access, AWS deployment or runtime policy changes occurred. The 32-case v1 corpus and 48-case v2 set remain exposed regression material. No human, clinical, safeguarding or release approval is implied.
