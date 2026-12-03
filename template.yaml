@@ -119,7 +119,6 @@ Resources:
     Properties:
       CodeUri: lambda_src
       Handler: app.lambda_handler.handler
-      ReservedConcurrentExecutions: 2
       Events:
         Chat:
           Type: HttpApi

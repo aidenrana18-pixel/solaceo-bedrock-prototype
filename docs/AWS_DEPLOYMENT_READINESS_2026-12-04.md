@@ -132,3 +132,15 @@ No AWS resources have been created, changed or deleted during this preparation.
 - Change set status: `CREATE_COMPLETE`; execution status: `AVAILABLE`. Stack status: `REVIEW_IN_PROGRESS`; `list-stack-resources` returned zero provisioned application resources. The change set has not been executed.
 - The budget sends actual-spend notifications above 80% and 100% of the USD 25 monthly threshold. It is not a hard spending cap. SNS email confirmation will only be sent if/when the stack is deployed.
 - No application resources were created by this change-set preparation. The only AWS resources created in this phase are the SAM-managed artifact bucket and uploaded encrypted deployment artifact.
+
+## Test deployment result (2026-12-04)
+
+- CloudFormation stack `solaceo-bedrock-test` deployed successfully in `ap-southeast-2` with status `CREATE_COMPLETE`.
+- All 17 application resources report `CREATE_COMPLETE`: API Gateway HTTP API and stage, Lambda function and invoke permission, IAM role, Cognito user pool and app client, DynamoDB rate-limit table, Secrets Manager signing secret, five CloudWatch alarms, SNS topic and email subscription, and monthly AWS Budget.
+- Chat API: `https://h63njf61mk.execute-api.ap-southeast-2.amazonaws.com/Prod/chat`.
+- Cognito JWT authorizer is attached to `POST /chat`; an unauthenticated synthetic POST returned HTTP 401 `Unauthorized`, confirming the authentication boundary.
+- Lambda is Active on Python 3.12. It uses the account's shared unreserved concurrency pool. The initial deployment attempt failed because the account quota could not allocate two reserved executions while preserving AWS's minimum 10 unreserved executions. The reserved concurrency setting was removed, the failed empty stack was cleaned up, and the reviewed 17-resource deployment was recreated and successfully executed. API Gateway throttling remains configured.
+- Monthly AWS Budget `SolaceoMonthlyCostAlert` is configured for USD 25. SNS email subscription to the configured alert address is confirmed (SNS returned a subscription ARN rather than `PendingConfirmation`). This is an alert, not a hard spending cap.
+- The five CloudWatch alarms exist. Error and DynamoDB throttle alarms currently show `INSUFFICIENT_DATA`, expected before corresponding traffic; latency, Lambda throttle, and DynamoDB system-error alarms currently show `OK`.
+- No Cognito users were created. No authenticated end-to-end chat/Bedrock request has been run. The next step requires approval to create an admin-managed synthetic test user, then test a synthetic conversation through the authenticated API.
+- No frontend hosting is deployed. This is a restricted test backend, not a public launch.

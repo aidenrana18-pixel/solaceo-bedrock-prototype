@@ -71,7 +71,7 @@ Verification for this correction: 17 provider/Bedrock/deployment tests passed an
 - When preflight returns a safety handoff, the Lambda returns that deterministic response without calling a model provider and without consuming the ordinary inference quota.
 - This also applies to an already-active signed safety state, including a later escalation to a higher-priority category.
 - Ordinary requests still require the normal minute/day quota. If quota enforcement is unavailable, ordinary inference fails closed. If quota is exhausted after a signed-session reservation, that reservation is released.
-- The bypass does not remove API Gateway JWT authentication, API Gateway throttling, Lambda reserved concurrency, request-size limits or signed-session integrity. API Gateway throttling, identity-provider outages, Lambda capacity limits, signing failures and AWS service outages can still prevent delivery; no system can promise emergency delivery through those failures.
+- The bypass does not remove API Gateway JWT authentication, API Gateway throttling, request-size limits or signed-session integrity. Lambda uses the account shared unreserved concurrency pool because this AWS account currently cannot allocate reserved concurrency while preserving the required 10 unreserved executions. API Gateway throttling, identity-provider outages, Lambda capacity limits, signing failures and AWS service outages can still prevent delivery; no system can promise emergency delivery through those failures.
 
 ### Concurrent turn reservations
 
