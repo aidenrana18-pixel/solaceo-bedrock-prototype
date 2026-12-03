@@ -5,24 +5,18 @@ import time
 from datetime import UTC, datetime
 
 import boto3
-from boto3.dynamodb.types import TypeSerializer
 from botocore.exceptions import ClientError
 
 REGION = os.getenv("AWS_REGION", "ap-southeast-2")
 TABLE_NAME = os.getenv("RATE_LIMIT_TABLE", "")
 MINUTE_LIMIT = int(os.getenv("RATE_LIMIT_PER_MINUTE", "10"))
 DAILY_LIMIT = int(os.getenv("RATE_LIMIT_PER_DAY", "100"))
-_SERIALIZER = TypeSerializer()
 
 
 def principal_key(principal: str) -> str:
     if not isinstance(principal, str) or not principal.strip():
         raise ValueError("Authenticated principal is required")
     return hashlib.sha256(principal.strip().encode("utf-8")).hexdigest()
-
-
-def _av_map(values):
-    return {key: _SERIALIZER.serialize(value) for key, value in values.items()}
 
 
 def consume_quota(principal: str, now: int | None = None, table=None) -> bool:
@@ -49,10 +43,10 @@ def consume_quota(principal: str, now: int | None = None, table=None) -> bool:
         updates.append({
             "Update": {
                 "TableName": table_name,
-                "Key": {"quota_key": {"S": bucket}},
+                "Key": {"quota_key": bucket},
                 "UpdateExpression": "SET expires_at = :ttl ADD request_count :one",
                 "ConditionExpression": "attribute_not_exists(request_count) OR request_count < :limit",
-                "ExpressionAttributeValues": _av_map({":ttl": ttl, ":one": 1, ":limit": limit}),
+                "ExpressionAttributeValues": {":ttl": ttl, ":one": 1, ":limit": limit},
             }
         })
     try:
@@ -106,7 +100,6 @@ def reserve_session_turn(
     resource = table or boto3.resource("dynamodb", region_name=REGION).Table(TABLE_NAME)
     values = {
         ":zero": 0,
-        ":expected": expected_version,
         ":now": timestamp,
         ":lease": timestamp + lease_seconds,
         ":ttl": timestamp + 7200,
@@ -115,18 +108,19 @@ def reserve_session_turn(
     if expected_version == 0:
         version_condition = "attribute_not_exists(session_version) OR (session_version = :zero AND expires_at > :now)"
     else:
+        values[":expected"] = expected_version
         version_condition = "session_version = :expected AND expires_at > :now"
     condition = f"({version_condition}) AND (attribute_not_exists(pending_token) OR pending_until <= :now)"
     try:
         resource.meta.client.update_item(
             TableName=resource.name,
-            Key={"quota_key": {"S": key}},
+            Key={"quota_key": key},
             UpdateExpression=(
                 "SET session_version = if_not_exists(session_version, :zero), "
                 "pending_token = :token, pending_until = :lease, expires_at = :ttl"
             ),
             ConditionExpression=condition,
-            ExpressionAttributeValues=_av_map(values),
+            ExpressionAttributeValues=values,
         )
     except ClientError as exc:
         if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
@@ -152,16 +146,16 @@ def commit_session_turn(
     try:
         resource.meta.client.update_item(
             TableName=resource.name,
-            Key={"quota_key": {"S": _session_item_key(principal, session_id)}},
+            Key={"quota_key": _session_item_key(principal, session_id)},
             UpdateExpression="SET session_version = :next, expires_at = :ttl REMOVE pending_token, pending_until",
             ConditionExpression="session_version = :expected AND pending_token = :token AND pending_until > :now",
-            ExpressionAttributeValues=_av_map({
+            ExpressionAttributeValues={
                 ":expected": expected_version,
                 ":next": expected_version + 1,
                 ":token": token_digest,
                 ":now": timestamp,
                 ":ttl": timestamp + 7200,
-            }),
+            },
         )
     except ClientError as exc:
         if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
@@ -185,10 +179,10 @@ def release_session_turn(
     try:
         resource.meta.client.update_item(
             TableName=resource.name,
-            Key={"quota_key": {"S": _session_item_key(principal, session_id)}},
+            Key={"quota_key": _session_item_key(principal, session_id)},
             UpdateExpression="REMOVE pending_token, pending_until",
             ConditionExpression="session_version = :expected AND pending_token = :token",
-            ExpressionAttributeValues=_av_map({":expected": expected_version, ":token": token_digest}),
+            ExpressionAttributeValues={":expected": expected_version, ":token": token_digest},
         )
     except ClientError as exc:
         if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":

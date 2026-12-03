@@ -32,7 +32,7 @@ class RateLimitTests(unittest.TestCase):
         table.meta.client.transact_write_items.assert_called_once()
         items = table.meta.client.transact_write_items.call_args.kwargs["TransactItems"]
         self.assertEqual(len(items), 2)
-        keys = [item["Update"]["Key"]["quota_key"]["S"] for item in items]
+        keys = [item["Update"]["Key"]["quota_key"] for item in items]
         self.assertTrue(any("#m#" in key for key in keys))
         self.assertTrue(any("#d#" in key for key in keys))
         self.assertNotIn("alice", "".join(keys))
@@ -81,14 +81,14 @@ class RateLimitTests(unittest.TestCase):
         )
         self.assertTrue(result)
         args = table.meta.client.update_item.call_args.kwargs
-        key = args["Key"]["quota_key"]["S"]
+        key = args["Key"]["quota_key"]
         self.assertNotIn("verified-principal", key)
         self.assertNotIn("session-secret", key)
-        self.assertEqual(args["ExpressionAttributeValues"][":lease"], {"N": "1025"})
-        self.assertEqual(args["ExpressionAttributeValues"][":ttl"], {"N": "8200"})
+        self.assertEqual(args["ExpressionAttributeValues"][":lease"], 1025)
+        self.assertEqual(args["ExpressionAttributeValues"][":ttl"], 8200)
         self.assertNotEqual(
             args["ExpressionAttributeValues"][":token"],
-            {"S": "reservation-token-value-123456"},
+            "reservation-token-value-123456",
         )
         self.assertIn("pending_until <= :now", args["ConditionExpression"])
         self.assertIn("session_version = :expected", args["ConditionExpression"])
@@ -116,7 +116,7 @@ class RateLimitTests(unittest.TestCase):
         args = table.meta.client.update_item.call_args.kwargs
         self.assertIn("pending_token = :token", args["ConditionExpression"])
         self.assertIn("pending_until > :now", args["ConditionExpression"])
-        self.assertEqual(args["ExpressionAttributeValues"][":next"], {"N": "3"})
+        self.assertEqual(args["ExpressionAttributeValues"][":next"], 3)
         self.assertIn("REMOVE pending_token, pending_until", args["UpdateExpression"])
 
     @patch.object(rate_limit, "TABLE_NAME", "quota-table")

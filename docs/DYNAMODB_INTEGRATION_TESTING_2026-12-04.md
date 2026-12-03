@@ -48,6 +48,17 @@ If automatic deletion fails, the runner exits non-zero and prints the exact temp
 
 The integration test is skipped unless `SOLACEO_DDB_INTEGRATION_TABLE` is set. Use the runner above so the endpoint, account guard and table lifecycle are handled consistently.
 
-## Current environment blocker
+## Verified local run: 2026-12-04
 
-At implementation time, the Mac's AWS CLI reports that its session has expired and requests `aws login`. Docker and a Java runtime are also absent, so DynamoDB Local cannot be started on this machine yet. The integration harness and test suite are implemented, but no real DynamoDB integration result is claimed until the runner executes against DynamoDB Local or the explicitly selected disposable AWS account.
+DynamoDB Local 1.25.1 was run in-memory on loopback port 8000 using a project-local Corretto 17 runtime. The disposable runner completed all five integration tests successfully and deleted its temporary table. The concurrency test performed five races with 24 simultaneous reservations each, with exactly one winner per race. No AWS resources, model providers, Lambda, API Gateway or real user data were used.
+
+The integration run exposed a real DynamoDB serialization defect. `Table.meta.client` is the resource-wrapped client in this usage, so passing pre-serialized DynamoDB AttributeValue maps caused double-wrapping and validation failures. The production quota/session code now passes native Python values through the resource-wrapped client. The first-turn reservation path also no longer sends an unused `:expected` expression value. Unit expectations were updated accordingly.
+
+Verification after the fix:
+
+- 11/11 rate-limit unit tests passed.
+- 5/5 DynamoDB Local integration tests passed, including 120 concurrent reservation attempts across five rounds.
+- Full Python suite: 300 passed, 5 integration tests skipped in the ordinary suite because the dedicated runner owns their disposable table lifecycle.
+- `compileall`, scoped Ruff, `sam validate --lint`, and `git diff --check` passed.
+
+This is a local DynamoDB-compatible integration result, not an AWS account integration or deployment result. AWS CLI authentication was still expired; no AWS resources were created. Project-local Java/DynamoDB Local binaries are ignored by Git under `.local-tools/`.

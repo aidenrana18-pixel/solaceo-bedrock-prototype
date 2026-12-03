@@ -469,3 +469,11 @@ Not deployable for public mental-health use. No AWS resources were created and n
 - Added a guarded runner that can create/delete a unique disposable DynamoDB table against loopback DynamoDB Local or an explicitly confirmed AWS sandbox account. AWS mode checks the expected account ID before creating a table and exits non-zero if cleanup fails.
 - No production table, Lambda, API Gateway, Bedrock or model provider is used by these tests.
 - The current Mac cannot execute the integration suite yet: AWS CLI session expired; Docker and Java are unavailable, so DynamoDB Local is not running. No actual DynamoDB integration result is claimed. See `docs/DYNAMODB_INTEGRATION_TESTING_2026-12-04.md`.
+
+
+## DynamoDB Local integration verification (2026-12-04)
+- Reconnected Desktop Commander to the main Downloads project and ran DynamoDB Local 1.25.1 in-memory on loopback using project-local Corretto 17.
+- Fixed `app/rate_limit.py` to pass native Python values through boto3's resource-wrapped `Table.meta.client`; the previous pre-serialized AttributeValue maps were double-wrapped and rejected by DynamoDB. Removed the unused `:expected` value on version-zero reservations.
+- Rate-limit unit tests: 11/11 passed. Dedicated DynamoDB Local suite: 5/5 passed. Concurrency test: five 24-request races, exactly one winner each. Temporary table deleted.
+- Full suite: 300 passed, 5 DynamoDB integration tests skipped in the normal suite by design. `compileall`, scoped Ruff, SAM lint, and diff check passed.
+- No AWS resources, model providers, Lambda deployment, or real user data used. This does not establish AWS deployment readiness or clinical safety.

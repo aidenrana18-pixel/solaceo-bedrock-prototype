@@ -656,3 +656,10 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Added real DynamoDB service integration tests for 24 concurrent same-version reservations over five rounds, replay prevention, expired lease recovery, stale-owner rejection, owner-bound release, principal isolation and storage minimization.
 - Added a safe disposable-table runner for loopback DynamoDB Local or an explicitly confirmed AWS sandbox account with expected-account verification and automatic deletion.
 - Execution remains blocked in this environment because AWS CLI authentication has expired and neither Docker nor Java is installed. The harness is ready, but integration correctness is not yet verified against a real DynamoDB service.
+
+
+## 2026-12-04: DynamoDB Local concurrency verification
+- Found and fixed a real serialization issue in quota/session writes: boto3 resource-wrapped client calls must receive native values, not pre-serialized DynamoDB AttributeValue maps.
+- Fixed first-turn reservation expression values so `:expected` is supplied only when the condition expression references it.
+- Ran five DynamoDB Local integration tests successfully, including 5 x 24 concurrent reservation attempts, expired-lease reclaim, owner-only commit/release, principal/session isolation, and hashed-only stored identifiers. Temporary table was deleted.
+- 300 Python unit tests passed (5 dedicated integration tests skipped in the normal suite), plus compileall, Ruff, SAM validation and diff checks. No AWS resources or live model calls.

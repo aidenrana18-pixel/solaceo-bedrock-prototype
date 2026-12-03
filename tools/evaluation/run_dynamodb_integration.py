@@ -10,7 +10,12 @@ import os
 import sys
 import unittest
 import uuid
+from pathlib import Path
 from urllib.parse import urlparse
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT))
+os.chdir(REPO_ROOT)
 
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError, WaiterError
@@ -95,9 +100,15 @@ def main() -> int:
     try:
         table = create_table(resource, table_name, local)
         print(f"Created disposable table {table_name}; running DynamoDB integration suite.")
-        suite = unittest.defaultTestLoader.discover(
+        loader = unittest.TestLoader()
+        suite = loader.discover(
             "tests", pattern="test_rate_limit_dynamodb_integration.py"
         )
+        if loader.errors or suite.countTestCases() == 0:
+            raise RuntimeError(
+                "Integration test discovery failed or found no tests: "
+                + " | ".join(loader.errors)
+            )
         result = unittest.TextTestRunner(verbosity=2).run(suite)
         exit_code = 0 if result.wasSuccessful() else 1
     finally:

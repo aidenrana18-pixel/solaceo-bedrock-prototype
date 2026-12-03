@@ -26,3 +26,6 @@ tools/promptfoo/node_modules/
 
 # Local Inspect AI / Promptfoo evaluation logs
 /logs/
+
+# Project-local Java and DynamoDB Local test binaries
+.local-tools/
