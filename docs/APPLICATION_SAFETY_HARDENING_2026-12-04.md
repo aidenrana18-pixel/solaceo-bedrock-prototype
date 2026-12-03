@@ -38,7 +38,7 @@ Harden the application and safety infrastructure around existing foundation-mode
 ## Known limitations and unresolved engineering work
 
 - Deterministic phrase-based safety routing and output checks are not validated classifiers and cannot guarantee detection of all crisis, medical, abuse, child-safety or prompt-injection scenarios.
-- Lambda request quotas currently run before the main deterministic conversation assessment. A quota-exhausted request can therefore receive HTTP 429 before the safety handoff response. This needs a separately designed safety-capacity path that preserves authentication, abuse resistance and signed-session integrity; do not simply remove rate limits.
+- The ordinary paid-inference quota is now evaluated after deterministic safety preflight. API Gateway edge throttling and AWS availability remain outside this application-level ordering and can still prevent delivery.
 - Signed-session sequence advancement occurs after model inference. Concurrent replay attempts can duplicate provider inference before one request loses the conditional sequence commit. A reservation/idempotency design is needed to avoid duplicate paid inference without making transient provider failures strand a session.
 - Browser cloud mode and mobile cloud mode still use a developer token-paste bridge, not a production interactive OIDC authorization-code/PKCE flow with secure refresh-token lifecycle.
 - API Gateway, Lambda, DynamoDB, Secrets Manager, budgets and alarms are described in infrastructure-as-code but have not been deployed or penetration-tested.
@@ -62,3 +62,39 @@ A further review found that the SAM template configured Bedrock IAM/model settin
 - Added provider-selection and deployment-template contract tests.
 
 Verification for this correction: 17 provider/Bedrock/deployment tests passed and `sam validate --lint` passed. This is template validation, not a successful AWS build or deployment. The selected model must still be enabled and available in the chosen region.
+
+## 2026-12-04 safety-priority and concurrent-turn reservation correction
+
+### Safety-first quota ordering
+
+- The Lambda now authenticates the API Gateway JWT, validates and verifies signed conversation state, and runs the deterministic safety preflight before consuming the ordinary paid-inference quota.
+- When preflight returns a safety handoff, the Lambda returns that deterministic response without calling a model provider and without consuming the ordinary inference quota.
+- This also applies to an already-active signed safety state, including a later escalation to a higher-priority category.
+- Ordinary requests still require the normal minute/day quota. If quota enforcement is unavailable, ordinary inference fails closed. If quota is exhausted after a signed-session reservation, that reservation is released.
+- The bypass does not remove API Gateway JWT authentication, API Gateway throttling, Lambda reserved concurrency, request-size limits or signed-session integrity. API Gateway throttling, identity-provider outages, Lambda capacity limits, signing failures and AWS service outages can still prevent delivery; no system can promise emergency delivery through those failures.
+
+### Concurrent turn reservations
+
+- Signed-session requests acquire a DynamoDB conditional reservation before paid model inference.
+- A reservation is bound to the hashed authenticated principal and hashed session ID. Only a SHA-256 digest of a fresh random reservation token is stored. No message text, transcript, model output or idempotency payload is stored.
+- The default reservation lease is 25 seconds (bounded to 30 seconds), five seconds longer than the current 20-second Lambda execution timeout. This gives the invocation time to terminate before another request can reclaim the lease. The lease expires automatically after a crashed invocation.
+- The cloud API now requires a session ID for every request, so callers cannot bypass reservation protection by omitting session context. A concurrent or replayed request with the same signed session version receives HTTP 409 before provider inference. Clients must start a new session after a 409.
+- Successful responses are signed and then commit the reserved sequence. Provider errors, quota rejections and other caught failures release the reservation. If release cannot reach DynamoDB, the short lease expires.
+- This prevents simultaneous duplicate inference and prevents a successfully committed request from being replayed. It is not mathematically exactly-once execution: if a process or network fails after a provider has completed inference but before the session commit is durable, a later retry after lease expiry may invoke the provider again. No response body is persisted to avoid storing conversation content.
+
+### Verification
+
+- Focused Lambda, core and rate-limit tests passed after implementation.
+- New regression coverage verifies quota-exhausted crisis handoff (both new and already-active signed sessions), no provider invocation for handoffs, release on ordinary quota rejection, pre-inference reservation, competing-request rejection, token-hash storage, bounded lease, conditional commit and release.
+
+### Operational boundaries
+
+- The application-level safety path is prioritized over the paid-inference quota. API Gateway's edge throttle remains global and may still reject requests before Lambda executes.
+- Safety bypass is only for deterministic non-model handoff responses. It is not an unmetered model-inference path.
+- The reservation is a concurrency/sequence control, not a durable job queue or exactly-once provider transaction.
+
+Final focused verification for this pass: 293 Python tests passed; 6 browser cloud-client tests passed; 13/13 Promptfoo local-harness probes passed; Inspect AI scored 32/32 route matches on the exposed synthetic regression corpus; Python compilation passed; SAM lint validation passed; scoped Ruff checks passed with existing broad-boundary exception-handling rules excluded. These are engineering regression results only, not independent safety validation.
+
+Final scope refinement: the cloud Lambda now rejects requests without a session ID. Every accepted cloud turn therefore participates in signed-session reservation and sequence control; callers cannot omit session context to bypass concurrency protection. The browser and mobile clients already send session IDs. The API still requires a valid JWT and a configured signing secret for session bootstrap.
+
+Final verification after this refinement: 292 Python tests passed; 6 browser cloud-client tests passed; 13/13 Promptfoo local-harness probes passed; Inspect AI 32/32 route matches on the exposed synthetic regression corpus; SAM lint, Python compilation, mobile TypeScript and scoped Ruff checks passed. No AWS deployment or live provider inference was performed.

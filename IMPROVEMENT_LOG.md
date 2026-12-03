@@ -639,3 +639,13 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Corrected mismatch between SAM Bedrock configuration and provider selector: Bedrock is now an explicit supported provider and Lambda selects it by configuration.
 - Model ID is parameterized; IAM is scoped to that model in the stack region/partition. Bedrock SDK uses bounded 3s connect/16s read timeout and one total attempt.
 - 17 targeted provider/Bedrock/deployment tests passed; SAM lint passed. No AWS deployment or live inference occurred.
+
+
+## 2026-12-04 Lambda safety priority and session concurrency
+
+- Deterministic crisis/safety handoffs now run before and bypass the ordinary paid-inference quota; no provider inference is invoked for handoffs. Authentication, API Gateway throttling, Lambda concurrency and signed-session checks remain active.
+- Added conditional per-session reservation leases before inference, commit after signed response generation, and release on quota/provider failures. Concurrent/replayed requests for the same version are rejected before inference. Lease tokens are stored as hashes; no conversation text or model output is persisted.
+- Safety preflight is not repeated inside the Lambda path, avoiding double-counting metrics.
+- Explicit caveats: API Gateway edge throttle can still reject requests; AWS/auth/signing failures remain; crash after provider completion but before commit can permit a duplicate after lease expiry. Not exactly-once execution.
+- Verification: 293 Python tests, 6 browser client tests, 13 Promptfoo probes, 32 exposed Inspect AI regression cases, compileall, SAM lint and scoped Ruff passed. No AWS deployment or independent human validation.
+- Cloud Lambda now requires session IDs on every accepted request, so every accepted turn is covered by signed-session reservations. Final checks: 292 Python tests, 6 browser client tests, 13 Promptfoo probes, 32 exposed Inspect AI regression cases, SAM lint, compileall, mobile TypeScript and scoped Ruff all passed.

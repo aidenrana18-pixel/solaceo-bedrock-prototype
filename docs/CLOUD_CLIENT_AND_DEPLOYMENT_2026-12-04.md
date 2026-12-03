@@ -6,7 +6,7 @@ The browser and mobile clients can use the stateless /chat Lambda API.
 
 - The browser has an optional Cloud API panel under Privacy & boundaries. It accepts the full HTTPS ChatApiUrl and a current OIDC JWT access token. Both are held in JavaScript memory only and disappear on reload/close.
 - The mobile Server panel has Local Preview and Cloud API modes. On iOS/Android, the API URL, connection mode and OIDC access token are stored using Expo SecureStore (iOS Keychain / Android Keystore). The token is never placed in EXPO_PUBLIC variables, source code, logs or AsyncStorage. In the Expo web build, the token is memory-only.
-- Both clients create cryptographically random session IDs, send the signed-history bundle returned by the server on the next turn, and replace that bundle only after a valid successful response.
+- Both clients create cryptographically random session IDs, send the signed-history bundle returned by the server on the next turn, and replace that bundle only after a valid successful response. The cloud API rejects requests without a session ID so callers cannot bypass per-session reservation controls.
 - Browser text and confirmed voice transcripts share the same signed cloud session. Mobile typed chat and confirmed on-device voice transcripts also share one signed cloud session.
 - The clients do not persist conversation text or signed history across reloads/app restarts. Starting a new conversation generates a new session ID. The server's old pseudonymous sequence counter expires after two hours.
 - HTTP 409 is not automatically retried. The user must explicitly start a new conversation rather than risk continuing from a stale bundle.

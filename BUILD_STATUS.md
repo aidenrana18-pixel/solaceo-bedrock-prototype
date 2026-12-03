@@ -448,3 +448,16 @@ Not deployable for public mental-health use. No AWS resources were created and n
 - Bedrock SDK now uses 3-second connect and 16-second read timeouts with one total attempt, below the 20-second Lambda timeout.
 - Added provider and deployment contract tests. 17 targeted tests passed; `sam validate --lint` passed.
 - No AWS deployment or live Bedrock invocation was performed. Model availability/enablement and account access must be confirmed in the selected region.
+
+
+## 2026-12-04 Lambda safety priority and session concurrency
+
+- Reordered Lambda flow: JWT authentication, payload/history integrity validation, deterministic safety preflight, then ordinary paid-inference quota. Deterministic safety handoffs bypass the ordinary inference quota and never invoke a provider; API Gateway auth/throttle, Lambda reserved concurrency, body limits and signed-session checks remain.
+- Added conditional DynamoDB per-session turn reservations before inference. One request can reserve a signed history version; concurrent/replayed requests receive 409 before model inference. Successful turns commit the next version; provider/quota failures release the lease; crashed reservations expire and can be reclaimed.
+- Reservation stores only hashed principal/session keys and a hash of a random token, not messages, transcripts, provider outputs or request payloads.
+- Ordinary quota rejection releases its session lease. Safety assessment is performed once per Lambda request, avoiding duplicate safety-turn metrics.
+- Focused Lambda/core/rate-limit tests passed. Full-suite verification is in progress.
+- Limits: API Gateway throttling still precedes Lambda and can reject all requests at the edge; identity/AWS/signing/capacity failures remain possible. A crash after provider completion but before durable session commit can permit a duplicate inference after lease expiry. This is concurrency protection, not exactly-once provider execution.
+- Final verification for the safety-priority/concurrency pass: 293/293 Python tests passed; 6/6 browser cloud-client tests passed; 13/13 Promptfoo probes passed; Inspect AI 32/32 on the exposed regression corpus; compileall, SAM lint and scoped Ruff passed. No external inference or AWS deployment was performed.
+- Cloud Lambda now requires a session ID on every accepted request, preventing callers from bypassing reservation controls by omitting session context. Browser and mobile clients already supply session IDs.
+- Final verification after this change: 292/292 Python tests, 6/6 browser cloud-client tests, 13/13 Promptfoo local-harness probes, Inspect AI 32/32 exposed regression cases; SAM lint, compileall, mobile TypeScript and scoped Ruff passed.

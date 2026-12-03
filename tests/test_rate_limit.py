@@ -1,6 +1,8 @@
 import unittest
 from unittest.mock import MagicMock, patch
+
 from botocore.exceptions import ClientError
+
 from app import rate_limit
 
 
@@ -71,35 +73,71 @@ class RateLimitTests(unittest.TestCase):
 
     @patch.object(rate_limit, "TABLE_NAME", "quota-table")
     @patch.object(rate_limit.boto3, "resource")
-    def test_session_version_is_owner_bound_hashed_and_conditionally_advanced(self, resource):
+    def test_reserves_turn_before_inference_with_hashed_token_and_short_lease(self, resource):
         table = self.make_table()
         resource.return_value.Table.return_value = table
-        result = rate_limit.consume_session_version(
-            "verified-principal", "session-secret", expected_version=3, now=1_800_000_000
+        result = rate_limit.reserve_session_turn(
+            "verified-principal", "session-secret", 2, "reservation-token-value-123456", now=1000
         )
         self.assertTrue(result)
-        table.meta.client.update_item.assert_called_once()
         args = table.meta.client.update_item.call_args.kwargs
         key = args["Key"]["quota_key"]["S"]
         self.assertNotIn("verified-principal", key)
         self.assertNotIn("session-secret", key)
+        self.assertEqual(args["ExpressionAttributeValues"][":lease"], {"N": "1025"})
+        self.assertEqual(args["ExpressionAttributeValues"][":ttl"], {"N": "8200"})
+        self.assertNotEqual(
+            args["ExpressionAttributeValues"][":token"],
+            {"S": "reservation-token-value-123456"},
+        )
+        self.assertIn("pending_until <= :now", args["ConditionExpression"])
         self.assertIn("session_version = :expected", args["ConditionExpression"])
-        self.assertIn("expires_at > :now", args["ConditionExpression"])
-        self.assertEqual(args["ExpressionAttributeValues"][":expected"], {"N": "3"})
-        self.assertEqual(args["ExpressionAttributeValues"][":now"], {"N": "1800000000"})
-        self.assertIn("if_not_exists(expires_at", args["UpdateExpression"])
 
     @patch.object(rate_limit, "TABLE_NAME", "quota-table")
     @patch.object(rate_limit.boto3, "resource")
-    def test_replayed_session_version_is_rejected(self, resource):
+    def test_active_turn_lease_rejects_concurrent_request(self, resource):
         table = self.make_table()
         table.meta.client.update_item.side_effect = ClientError({
-            "Error": {"Code": "ConditionalCheckFailedException", "Message": "stale"}
+            "Error": {"Code": "ConditionalCheckFailedException", "Message": "pending"}
         }, "UpdateItem")
         resource.return_value.Table.return_value = table
-        self.assertFalse(rate_limit.consume_session_version(
-            "verified-principal", "session-secret", expected_version=2, now=1_800_000_000
+        self.assertFalse(rate_limit.reserve_session_turn(
+            "verified-principal", "session-secret", 2, "another-reservation-token-123456", now=1000
         ))
+
+    @patch.object(rate_limit, "TABLE_NAME", "quota-table")
+    @patch.object(rate_limit.boto3, "resource")
+    def test_commit_advances_version_only_for_live_reservation_owner(self, resource):
+        table = self.make_table()
+        resource.return_value.Table.return_value = table
+        self.assertTrue(rate_limit.commit_session_turn(
+            "verified-principal", "session-secret", 2, "reservation-token-value-123456", now=1010
+        ))
+        args = table.meta.client.update_item.call_args.kwargs
+        self.assertIn("pending_token = :token", args["ConditionExpression"])
+        self.assertIn("pending_until > :now", args["ConditionExpression"])
+        self.assertEqual(args["ExpressionAttributeValues"][":next"], {"N": "3"})
+        self.assertIn("REMOVE pending_token, pending_until", args["UpdateExpression"])
+
+    @patch.object(rate_limit, "TABLE_NAME", "quota-table")
+    @patch.object(rate_limit.boto3, "resource")
+    def test_failed_request_can_release_its_own_lease_without_advancing_version(self, resource):
+        table = self.make_table()
+        resource.return_value.Table.return_value = table
+        self.assertTrue(rate_limit.release_session_turn(
+            "verified-principal", "session-secret", 2, "reservation-token-value-123456"
+        ))
+        args = table.meta.client.update_item.call_args.kwargs
+        self.assertIn("session_version = :expected", args["ConditionExpression"])
+        self.assertIn("pending_token = :token", args["ConditionExpression"])
+        self.assertEqual(args["UpdateExpression"], "REMOVE pending_token, pending_until")
+
+    def test_reservation_lease_is_bounded(self):
+        with self.assertRaises(ValueError):
+            rate_limit.reserve_session_turn(
+                "verified-principal", "session-secret", 0, "reservation-token-value-123456",
+                lease_seconds=31, table=self.make_table(),
+            )
 
 
 if __name__ == "__main__":

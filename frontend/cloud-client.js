@@ -74,7 +74,7 @@
       const data = await response.json().catch(() => ({}));
       if (response.status === 409) {
         stale = true;
-        throw new Error("This cloud conversation is out of date. Select New conversation before continuing.");
+        throw new Error("This cloud conversation is already being processed or is out of date. Select New conversation before continuing.");
       }
       if (response.status === 401 || response.status === 403) {
         throw new Error("Cloud sign-in expired or was rejected. Paste a fresh OIDC access token in Privacy & boundaries.");

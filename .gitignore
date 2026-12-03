@@ -23,3 +23,6 @@ evaluation_runs/
 # Isolated evaluation tooling (not production runtime)
 .venv-eval-tools/
 tools/promptfoo/node_modules/
+
+# Local Inspect AI / Promptfoo evaluation logs
+/logs/

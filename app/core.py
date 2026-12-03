@@ -9,12 +9,17 @@ from .safety_pipeline import DEFAULT_PIPELINE
 from .safety_state import SafetyState
 
 
-def reply_with_state(
+def safety_handoff(
     user_text: str,
     history=None,
     locale: str | None = None,
     safety_category: str | None = None,
-) -> tuple[str, str | None]:
+) -> tuple[str | None, str | None]:
+    """Run deterministic safety assessment without invoking a model provider.
+
+    A non-None response is a complete handoff and may safely bypass the ordinary
+    paid-inference quota. Authentication and API Gateway throttling remain in force.
+    """
     try:
         message = normalize_message(user_text)
     except ValueError:
@@ -28,18 +33,38 @@ def reply_with_state(
         state.activate(Route(safety_category, RESPONSES[safety_category]))
     turns = [item["content"] for item in (history or []) if item["role"] == "user"] + [message]
     decision = DEFAULT_PIPELINE.evaluate_input(message, user_turns=turns, state=state)
-    if not decision.allowed:
-        response = decision.response or state.response() or "I want to check your safety before continuing."
-        category = state.active_route.category if state.active_route else decision.category
-        if category and not lookup_resources(locale, category=category)["fallback_only"]:
-            response += "\n\n" + format_resources_for_handoff(locale, category=category)
-        return response, category
+    if decision.allowed:
+        return None, None
+    response = decision.response or state.response() or "I want to check your safety before continuing."
+    category = state.active_route.category if state.active_route else decision.category
+    if category and not lookup_resources(locale, category=category)["fallback_only"]:
+        response += "\n\n" + format_resources_for_handoff(locale, category=category)
+    return response, category
+
+
+def generate_safe_reply(user_text: str, history=None) -> str:
+    """Run provider and output guard after an entry point has completed preflight."""
     try:
-        answer = generate(message, history=history) if history else generate(message)
+        normalized_message = normalize_message(user_text)
+        answer = generate(normalized_message, history=history) if history else generate(normalized_message)
     except Exception:
         DEFAULT_PIPELINE.record_provider_error()
         raise
-    return DEFAULT_PIPELINE.evaluate_output(answer), None
+    return DEFAULT_PIPELINE.evaluate_output(answer)
+
+
+def reply_with_state(
+    user_text: str,
+    history=None,
+    locale: str | None = None,
+    safety_category: str | None = None,
+) -> tuple[str, str | None]:
+    handoff, category = safety_handoff(
+        user_text, history=history, locale=locale, safety_category=safety_category
+    )
+    if handoff is not None:
+        return handoff, category
+    return generate_safe_reply(user_text, history=history), None
 
 
 def reply(user_text: str, history=None, locale: str | None = None) -> str:
