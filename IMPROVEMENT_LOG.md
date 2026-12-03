@@ -624,3 +624,11 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Verification: 278/278 existing Python tests passed; 4/4 evaluation-harness tests passed; 32/32 English adversarial v1 regression; synthetic English dev 666/666 and validation 222/222; Inspect AI 32/32; compileall passed; evaluation-tool Ruff checks passed; pip check passed; Promptfoo npm audit reported zero vulnerabilities; diff check passed.
 - Ruff on the modified legacy runtime modules still reports pre-existing style findings (including legacy import ordering/type-annotation/regex-alias rules and two additional unchanged findings). No broad lint auto-fix was applied. The new evaluation-tool directory passes its scoped Ruff check.
 - These are engineering remediation candidates based on synthetic internal probes, not independently approved clinical/safeguarding policy. No human review, external red-team review, real user data, external model inference, AWS deployment, or release approval occurred. All datasets used here are exposed regression material, not independent validation.
+
+
+## 2026-12-04 application and safety infrastructure hardening
+
+- Audited application/safety infrastructure and hardened provider transport size, mobile cloud-session cache bounds/expiry, mobile session-ID entropy and safety reset bookkeeping.
+- Added raw HTTP response limits of 128 KB for Gemini/Groq before parsing; added 20-entry mobile cloud cache with 15-minute idle and two-hour absolute TTL; use all 256 random bits for mobile session identifiers; reset activation counter with safety state.
+- Verification: 282 Python tests passed, compileall passed, TypeScript passed.
+- Explicit unresolved risks: Lambda quota runs before deterministic safety handoff; concurrent signed-history replay can duplicate provider inference before sequence commit; developer token-paste auth is not production OIDC PKCE; no AWS deployment; phrase-based safety not clinically validated; crisis resources remain unapproved. No claim of production readiness.

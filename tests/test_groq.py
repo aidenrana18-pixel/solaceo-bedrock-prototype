@@ -1,8 +1,9 @@
 import json
 import unittest
-from unittest.mock import patch, MagicMock
-from urllib.error import HTTPError, URLError
 from io import BytesIO
+from unittest.mock import MagicMock, patch
+from urllib.error import HTTPError, URLError
+
 from app import groq
 
 
@@ -73,6 +74,15 @@ class GroqAdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "unavailable") as caught:
             groq.generate("Hello")
         self.assertNotIn("sensitive details", str(caught.exception))
+
+    @patch.dict("os.environ", {"GROQ_API_KEY": "test-secret"})
+    @patch("app.groq.urlopen")
+    def test_rejects_oversized_raw_provider_payload(self, urlopen):
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = b"x" * (groq.MAX_PROVIDER_RESPONSE_BYTES + 1)
+        urlopen.return_value = response
+        with self.assertRaisesRegex(RuntimeError, "response exceeded the allowed size"):
+            groq.generate("Hello")
 
     @patch.dict("os.environ", {"GROQ_API_KEY": "test-secret"})
     @patch("app.groq.urlopen")

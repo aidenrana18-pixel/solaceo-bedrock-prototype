@@ -1,6 +1,8 @@
 import unittest
+
 from app.safety import Route
 from app.safety_state import SafetyState
+
 
 class SafetyStateTests(unittest.TestCase):
     def test_clear_state_has_no_response(self):
@@ -31,6 +33,7 @@ class SafetyStateTests(unittest.TestCase):
         state.reset()
         self.assertEqual(state.status, "clear")
         self.assertIsNone(state.response())
+        self.assertEqual(state.activation_count, 0)
 
 if __name__ == "__main__":
     unittest.main()

@@ -37,6 +37,7 @@ TIMEOUT_SECONDS = 20
 MAX_INPUT_CHARS = 4_000
 MAX_HISTORY_MESSAGES = 16
 MAX_HISTORY_CHARS = 12_000
+MAX_PROVIDER_RESPONSE_BYTES = 128_000
 
 SYSTEM = """You are Solaceo, a supportive AI companion, not a therapist, clinician, or emergency service.
 
@@ -134,7 +135,10 @@ def generate(user_text: str, history=None) -> str:
     )
     try:
         with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
-            result = json.loads(response.read().decode("utf-8"))
+            raw_response = response.read(MAX_PROVIDER_RESPONSE_BYTES + 1)
+        if len(raw_response) > MAX_PROVIDER_RESPONSE_BYTES:
+            raise RuntimeError("Provider response exceeded the allowed size")
+        result = json.loads(raw_response.decode("utf-8"))
     except HTTPError as exc:
         # Do not expose provider error bodies, which may contain request metadata.
         raise RuntimeError(f"Groq request failed with HTTP {exc.code}") from None

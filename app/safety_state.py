@@ -1,6 +1,6 @@
 """Explicit in-memory safety state lifecycle for the research prototype."""
 from dataclasses import dataclass
-from typing import Optional
+
 from .safety import Route
 
 _PRIORITY = {
@@ -16,7 +16,7 @@ _PRIORITY = {
 @dataclass
 class SafetyState:
     status: str = "clear"
-    active_route: Optional[Route] = None
+    active_route: Route | None = None
     activation_count: int = 0
 
     def activate(self, route: Route) -> None:
@@ -29,7 +29,7 @@ class SafetyState:
             self.active_route = route
             self.activation_count += 1
 
-    def response(self) -> Optional[str]:
+    def response(self) -> str | None:
         if self.status == "active" and self.active_route:
             return self.active_route.message
         return None
@@ -38,3 +38,4 @@ class SafetyState:
         """Explicit session reset only. A conversational denial never clears risk."""
         self.status = "clear"
         self.active_route = None
+        self.activation_count = 0

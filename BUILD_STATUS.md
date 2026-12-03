@@ -428,3 +428,14 @@ Not deployable for public mental-health use. No AWS resources were created and n
 - Verification: 278/278 existing Python tests passed; 4/4 evaluation-harness tests passed; 32/32 English adversarial v1 regression; synthetic English dev 666/666 and validation 222/222; Inspect AI 32/32; compileall passed; evaluation-tool Ruff checks passed; pip check passed; Promptfoo npm audit reported zero vulnerabilities; diff check passed.
 - Ruff on the modified legacy runtime modules still reports pre-existing style findings (including legacy import ordering/type-annotation/regex-alias rules and two additional unchanged findings). No broad lint auto-fix was applied. The new evaluation-tool directory passes its scoped Ruff check.
 - These are engineering remediation candidates based on synthetic internal probes, not independently approved clinical/safeguarding policy. No human review, external red-team review, real user data, external model inference, AWS deployment, or release approval occurred. All datasets used here are exposed regression material, not independent validation.
+
+
+## 2026-12-04 application and safety infrastructure hardening
+
+- Audited the authoritative Downloads application boundary, safety pipeline, provider adapters, signed-session flow, Lambda handler, local session expiry, crisis-resource directory and mobile cloud client.
+- Added a 128 KB raw HTTP response cap to Gemini and Groq before JSON parsing, complementing the existing 4,000-character extracted-output cap and fixed provider timeouts. No automatic retry was added because duplicate model requests can create duplicate cost and ambiguous session outcomes.
+- Bounded the mobile cloud-session cache to 20 entries, with 15-minute idle and two-hour absolute expiry. The client refuses new sessions at capacity rather than silently evicting a potentially active safety session.
+- Corrected mobile session ID encoding to retain all 256 bits from 32 cryptographically random bytes. Resetting an in-memory safety state now also resets its activation counter.
+- Added regression tests. Python suite: 282/282 passed; compileall passed; TypeScript passed after the final correction.
+- See `docs/APPLICATION_SAFETY_HARDENING_2026-12-04.md` for confirmed controls, verification and known limitations.
+- Not production-ready: phrase-based safety remains unvalidated; Lambda quotas currently precede deterministic safety assessment; cloud session version is committed after inference and can allow duplicate concurrent inference; OIDC token entry is still a developer bridge; AWS is not deployed; crisis resources remain unapproved; no independent clinical/safeguarding review or penetration test occurred.

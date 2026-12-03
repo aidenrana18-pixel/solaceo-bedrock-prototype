@@ -21,8 +21,30 @@ let webMemoryToken = "";
 const CLOUD_TOKEN_KEY = "solaceo.oidc.access-token";
 const CLOUD_API_URL_KEY = "solaceo.cloud-api-url";
 const CONNECTION_MODE_KEY = "solaceo.connection-mode";
-const cloudSessions = new Map<string, SignedBundle>();
-const staleCloudSessions = new Set<string>();
+type CachedCloudSession = {
+  bundle: SignedBundle;
+  createdAt: number;
+  lastSeen: number;
+  stale: boolean;
+};
+
+// Mirror the server's short-lived preview limits on the client. This cache
+// contains signed conversation bundles only, never raw audio or access tokens.
+const MAX_CLOUD_SESSIONS = 20;
+const CLOUD_SESSION_IDLE_TTL_MS = 15 * 60 * 1000;
+const CLOUD_SESSION_ABSOLUTE_TTL_MS = 2 * 60 * 60 * 1000;
+const cloudSessions = new Map<string, CachedCloudSession>();
+
+function pruneCloudSessions(now = Date.now()): void {
+  for (const [sessionId, entry] of cloudSessions) {
+    if (
+      now - entry.lastSeen >= CLOUD_SESSION_IDLE_TTL_MS ||
+      now - entry.createdAt >= CLOUD_SESSION_ABSOLUTE_TTL_MS
+    ) {
+      cloudSessions.delete(sessionId);
+    }
+  }
+}
 
 export function getPreviewConfig(): {
   mode: ConnectionMode;
@@ -43,7 +65,6 @@ export async function setPreviewConfig(apiBase: string, previewToken: string): P
   if (cleanBase) runtimeApiBase = cleanBase;
   runtimePreviewToken = previewToken.trim();
   cloudSessions.clear();
-  staleCloudSessions.clear();
   runtimeMode = "local";
   if (Platform.OS !== "web") {
     await SecureStore.setItemAsync(CONNECTION_MODE_KEY, "local");
@@ -96,7 +117,6 @@ export async function saveCloudConfig(apiUrl: string, accessToken: string): Prom
     ]);
   }
   cloudSessions.clear();
-  staleCloudSessions.clear();
   runtimeCloudApiUrl = cleanUrl;
   runtimeMode = "cloud";
 }
@@ -112,20 +132,18 @@ export async function clearCloudConfig(): Promise<void> {
     ]);
   }
   cloudSessions.clear();
-  staleCloudSessions.clear();
   runtimeCloudApiUrl = "";
   runtimeMode = "local";
 }
 
 export function clearCloudSession(sessionId: string): void {
   cloudSessions.delete(sessionId);
-  staleCloudSessions.delete(sessionId);
 }
 
-const SESSION_CHARS = "0123456789abcdef";
 export function newSessionId(): string {
+  // Preserve all 256 random bits by encoding every byte as two hex characters.
   return Array.from(Crypto.getRandomBytes(32))
-    .map((value) => SESSION_CHARS[value & 0x0f])
+    .map((value) => value.toString(16).padStart(2, "0"))
     .join("");
 }
 
@@ -163,10 +181,18 @@ export async function postChatTurn(
   if (!runtimeCloudApiUrl) throw new Error("Set the deployed Chat API URL in Server settings.");
   const accessToken = await readCloudToken();
   if (!accessToken) throw new Error("Add a current OIDC access token in Server settings.");
-  if (staleCloudSessions.has(sessionId)) {
-    throw new Error("This cloud conversation is out of date. Start a new conversation before sending another message.");
+  pruneCloudSessions();
+  const cached = cloudSessions.get(sessionId);
+  const now = Date.now();
+  if (cached) {
+    cached.lastSeen = now;
+    if (cached.stale) {
+      throw new Error("This cloud conversation is out of date. Start a new conversation before sending another message.");
+    }
+  } else if (cloudSessions.size >= MAX_CLOUD_SESSIONS) {
+    throw new Error("The temporary cloud-session cache is full. Clear an old conversation or restart the app before starting another.");
   }
-  const previous = cloudSessions.get(sessionId);
+  const previous = cached?.bundle;
   const payload: Record<string, unknown> = { message, session_id: sessionId };
   if (previous) {
     payload.history = previous.history;
@@ -184,7 +210,7 @@ export async function postChatTurn(
   });
   const data = await response.json().catch(() => ({}));
   if (response.status === 409) {
-    staleCloudSessions.add(sessionId);
+    if (cached) cached.stale = true;
     throw new Error("This cloud conversation is out of date. Start a new conversation before sending another message.");
   }
   if (response.status === 401 || response.status === 403) {
@@ -207,7 +233,12 @@ export async function postChatTurn(
     safety_category: typeof data.safety_category === "string" ? data.safety_category : null,
     history_signature: data.history_signature,
   };
-  cloudSessions.set(sessionId, bundle);
+  cloudSessions.set(sessionId, {
+    bundle,
+    createdAt: cached?.createdAt ?? now,
+    lastSeen: now,
+    stale: false,
+  });
   return {
     reply: data.reply,
     safety_state: bundle.safety_category ? "active" : "clear",
