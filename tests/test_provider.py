@@ -15,21 +15,23 @@ class ProviderBoundaryTests(unittest.TestCase):
             self.assertEqual(provider.selected_provider(), "groq")
 
     def test_unknown_provider_fails_closed(self):
-        with patch.dict(os.environ, {"SOLACEO_PROVIDER": "unknown"}):
-            with self.assertRaisesRegex(RuntimeError, "Unsupported"):
-                provider.generate("synthetic test")
+        with patch.dict(os.environ, {"SOLACEO_PROVIDER": "unknown"}), self.assertRaisesRegex(RuntimeError, "Unsupported"):
+            provider.generate("synthetic test")
+
+    def test_bedrock_adapter_is_selected_without_fallback(self):
+        with patch.dict(os.environ, {"SOLACEO_PROVIDER": "bedrock"}), patch("app.bedrock.generate", return_value="ok") as bedrock:
+            self.assertEqual(provider.generate("hello", history=[]), "ok")
+            bedrock.assert_called_once_with("hello", history=[])
 
     def test_gemini_adapter_is_selected_without_fallback(self):
-        with patch.dict(os.environ, {"SOLACEO_PROVIDER": "gemini"}):
-            with patch("app.gemini.generate", return_value="ok") as gemini:
-                self.assertEqual(provider.generate("hello"), "ok")
-                gemini.assert_called_once_with("hello", history=None)
+        with patch.dict(os.environ, {"SOLACEO_PROVIDER": "gemini"}), patch("app.gemini.generate", return_value="ok") as gemini:
+            self.assertEqual(provider.generate("hello"), "ok")
+            gemini.assert_called_once_with("hello", history=None)
 
     def test_groq_adapter_is_selected_without_fallback(self):
-        with patch.dict(os.environ, {"SOLACEO_PROVIDER": "groq"}):
-            with patch("app.groq.generate", return_value="ok") as groq:
-                self.assertEqual(provider.generate("hello", history=[]), "ok")
-                groq.assert_called_once_with("hello", history=[])
+        with patch.dict(os.environ, {"SOLACEO_PROVIDER": "groq"}), patch("app.groq.generate", return_value="ok") as groq:
+            self.assertEqual(provider.generate("hello", history=[]), "ok")
+            groq.assert_called_once_with("hello", history=[])
 
 
 if __name__ == "__main__":

@@ -1,12 +1,19 @@
 """Bedrock adapter for the isolated Solaceo research prototype."""
 import os
+
 import boto3
+from botocore.config import Config
 
 REGION = os.getenv("AWS_REGION", "ap-southeast-2")
 MODEL_ID = os.getenv("BEDROCK_MODEL_ID", "amazon.nova-lite-v1:0")
 MAX_INPUT_CHARS = 4_000
 MAX_HISTORY_MESSAGES = 16
 MAX_HISTORY_CHARS = 12_000
+CLIENT_CONFIG = Config(
+    connect_timeout=3,
+    read_timeout=16,
+    retries={"total_max_attempts": 1, "mode": "standard"},
+)
 
 SYSTEM = """You are Solaceo, a supportive AI companion, not a therapist, clinician, or emergency service.
 
@@ -82,7 +89,7 @@ def _validate_messages(user_text: str, history) -> list[dict]:
 
 def generate(user_text: str, history=None) -> str:
     messages = _validate_messages(user_text, history)
-    client = boto3.client("bedrock-runtime", region_name=REGION)
+    client = boto3.client("bedrock-runtime", region_name=REGION, config=CLIENT_CONFIG)
     result = client.converse(
         modelId=MODEL_ID,
         system=[{"text": SYSTEM}],

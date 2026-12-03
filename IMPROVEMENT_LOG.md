@@ -632,3 +632,10 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Added raw HTTP response limits of 128 KB for Gemini/Groq before parsing; added 20-entry mobile cloud cache with 15-minute idle and two-hour absolute TTL; use all 256 random bits for mobile session identifiers; reset activation counter with safety state.
 - Verification: 282 Python tests passed, compileall passed, TypeScript passed.
 - Explicit unresolved risks: Lambda quota runs before deterministic safety handoff; concurrent signed-history replay can duplicate provider inference before sequence commit; developer token-paste auth is not production OIDC PKCE; no AWS deployment; phrase-based safety not clinically validated; crisis resources remain unapproved. No claim of production readiness.
+
+
+## 2026-12-04 Bedrock deployment provider wiring correction
+
+- Corrected mismatch between SAM Bedrock configuration and provider selector: Bedrock is now an explicit supported provider and Lambda selects it by configuration.
+- Model ID is parameterized; IAM is scoped to that model in the stack region/partition. Bedrock SDK uses bounded 3s connect/16s read timeout and one total attempt.
+- 17 targeted provider/Bedrock/deployment tests passed; SAM lint passed. No AWS deployment or live inference occurred.

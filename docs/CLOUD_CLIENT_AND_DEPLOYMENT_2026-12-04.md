@@ -42,8 +42,8 @@ Never place an OIDC token, signing key, AWS credential or other secret in an EXP
 Do not run deployment until the owner has supplied and approved all values below.
 
 - AWS account and deployment role/profile with permission to create the SAM resources.
-- Deployment region ap-southeast-2. The current Bedrock IAM resource ARN is region-specific.
-- Bedrock access to amazon.nova-lite-v1:0 in that region and an approved model/data-handling decision.
+- Choose a deployment region where the selected Bedrock model is available and enabled. The IAM model ARN is now constructed from the stack region and BedrockModelId parameter.
+- Bedrock access to the selected BedrockModelId (default: amazon.nova-lite-v1:0) and an approved model/data-handling decision.
 - OIDC issuer URL and exact API audience value configured in the selected identity provider.
 - HTTPS browser origin where the frontend will actually be hosted. The SAM template does not host the frontend.
 - Budget alert email address and an agreed monthly alert threshold in USD.
@@ -87,8 +87,9 @@ Supply these SAM parameters when prompted:
 - OidcAudience
 - AllowedWebOrigin
 - HistorySigningSecretArn
+- BedrockModelId (optional; defaults to amazon.nova-lite-v1:0)
 
-Use the approved AWS profile and ap-southeast-2. Review the change set and expected resources/cost before confirming. The monthly budget is an alert, not a spending cap. Confirm the SNS email subscription after deployment.
+The Lambda explicitly selects `SOLACEO_PROVIDER=bedrock`. Use the approved AWS profile and the chosen region where that model is enabled. Review the change set and expected resources/cost before confirming. The monthly budget is an alert, not a spending cap. Confirm the SNS email subscription after deployment.
 
 The current development Mac has no Python 3.12 interpreter or Docker, so a local SAM build has not been completed. CI runs SAM build on Python 3.12. No AWS deployment has been performed.
 

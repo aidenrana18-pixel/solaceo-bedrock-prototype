@@ -439,3 +439,12 @@ Not deployable for public mental-health use. No AWS resources were created and n
 - Added regression tests. Python suite: 282/282 passed; compileall passed; TypeScript passed after the final correction.
 - See `docs/APPLICATION_SAFETY_HARDENING_2026-12-04.md` for confirmed controls, verification and known limitations.
 - Not production-ready: phrase-based safety remains unvalidated; Lambda quotas currently precede deterministic safety assessment; cloud session version is committed after inference and can allow duplicate concurrent inference; OIDC token entry is still a developer bridge; AWS is not deployed; crisis resources remain unapproved; no independent clinical/safeguarding review or penetration test occurred.
+
+
+## 2026-12-04 Bedrock deployment provider wiring correction
+
+- Found and fixed a deployment-blocking mismatch: the SAM template configured Bedrock permissions and model ID, but `app.provider` did not accept `bedrock`, so Lambda would fall through to the default Gemini provider and fail without a Gemini key.
+- Added explicit Bedrock provider selection. SAM now sets `SOLACEO_PROVIDER=bedrock`, exposes `BedrockModelId` as a parameter, and scopes IAM to that model in the stack's region/partition.
+- Bedrock SDK now uses 3-second connect and 16-second read timeouts with one total attempt, below the 20-second Lambda timeout.
+- Added provider and deployment contract tests. 17 targeted tests passed; `sam validate --lint` passed.
+- No AWS deployment or live Bedrock invocation was performed. Model availability/enablement and account access must be confirmed in the selected region.

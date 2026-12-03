@@ -1,5 +1,6 @@
 import unittest
 from unittest.mock import MagicMock, patch
+
 from app import bedrock
 
 
@@ -25,7 +26,12 @@ class BedrockAdapterTests(unittest.TestCase):
         self.assertEqual(kwargs["inferenceConfig"]["maxTokens"], 350)
         self.assertEqual(kwargs["inferenceConfig"]["temperature"], 0.2)
         self.assertEqual(kwargs["messages"][-1]["content"][0]["text"], "I feel overwhelmed")
-        client_factory.assert_called_once_with("bedrock-runtime", region_name=bedrock.REGION)
+        client_factory.assert_called_once_with(
+            "bedrock-runtime", region_name=bedrock.REGION, config=bedrock.CLIENT_CONFIG
+        )
+        self.assertEqual(bedrock.CLIENT_CONFIG.connect_timeout, 3)
+        self.assertEqual(bedrock.CLIENT_CONFIG.read_timeout, 16)
+        self.assertEqual(bedrock.CLIENT_CONFIG.retries["total_max_attempts"], 1)
 
     @patch("app.bedrock.boto3.client")
     def test_rejects_missing_content_blocks(self, client_factory):
@@ -79,11 +85,9 @@ class BedrockAdapterTests(unittest.TestCase):
             [{"role": "user", "content": "First"}, {"role": "user", "content": "Second"}],
         ]
         for history in invalid_histories:
-            with self.subTest(history=history):
-                with patch("app.bedrock.boto3.client") as client_factory:
-                    with self.assertRaises(ValueError):
-                        bedrock.generate("Next", history=history)
-                    client_factory.assert_not_called()
+            with self.subTest(history=history), patch("app.bedrock.boto3.client") as client_factory, self.assertRaises(ValueError):
+                bedrock.generate("Next", history=history)
+            client_factory.assert_not_called()
 
     def test_rejects_oversized_user_input_before_provider_call(self):
         with patch("app.bedrock.boto3.client") as client_factory:

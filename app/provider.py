@@ -36,7 +36,7 @@ class ModelProvider(Protocol):
     def generate(self, user_text: str, history=None) -> str: ...
 
 
-SUPPORTED_PROVIDERS = frozenset({"gemini", "groq"})
+SUPPORTED_PROVIDERS = frozenset({"bedrock", "gemini", "groq"})
 
 
 def selected_provider() -> str:
@@ -50,7 +50,9 @@ def selected_provider() -> str:
 def generate(user_text: str, history=None) -> str:
     """Resolve the configured adapter lazily and forward the bounded request."""
     provider_name = selected_provider()
-    if provider_name == "gemini":
+    if provider_name == "bedrock":
+        from . import bedrock as adapter
+    elif provider_name == "gemini":
         from . import gemini as adapter
     elif provider_name == "groq":
         from . import groq as adapter

@@ -49,3 +49,16 @@ Harden the application and safety infrastructure around existing foundation-mode
 ## Operational position
 
 This is a stronger research prototype, not a production mental-health service. Do not claim clinical validation, emergency-service capability, comprehensive safety, regulatory compliance or production readiness. Resolve the known limitations and complete independent human evaluation before any public pilot.
+
+## Additional deployment wiring correction
+
+A further review found that the SAM template configured Bedrock IAM/model settings while `app.provider` only accepted Gemini and Groq. The deployed Lambda would therefore not select the Bedrock adapter. This is now corrected:
+
+- `bedrock` is an explicit supported provider, with no automatic vendor fallback.
+- The SAM Lambda sets `SOLACEO_PROVIDER=bedrock` and reads `BEDROCK_MODEL_ID` from a parameter (default `amazon.nova-lite-v1:0`).
+- Bedrock IAM permission is scoped to the selected foundation model in the actual CloudFormation stack region and partition, instead of a hard-coded `ap-southeast-2` ARN.
+- Bedrock SDK connection/read timeouts are 3/16 seconds, aligned beneath the 20-second Lambda timeout, with one total attempt to avoid hidden duplicate inference.
+- `.env.example` documents the optional local Bedrock provider and AWS SDK credential chain.
+- Added provider-selection and deployment-template contract tests.
+
+Verification for this correction: 17 provider/Bedrock/deployment tests passed and `sam validate --lint` passed. This is template validation, not a successful AWS build or deployment. The selected model must still be enabled and available in the chosen region.

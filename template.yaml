@@ -24,6 +24,13 @@ Parameters:
     MinLength: 8
     AllowedPattern: "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$"
     Description: Exact HTTPS web application origin allowed to call the API. No wildcard or path is permitted.
+  BedrockModelId:
+    Type: String
+    Default: amazon.nova-lite-v1:0
+    MinLength: 3
+    MaxLength: 128
+    AllowedPattern: "^[A-Za-z0-9._:-]+$"
+    Description: Bedrock foundation model ID enabled in the deployment region.
   HistorySigningSecretArn:
     Type: String
     MinLength: 20
@@ -38,7 +45,8 @@ Globals:
     MemorySize: 256
     Environment:
       Variables:
-        BEDROCK_MODEL_ID: amazon.nova-lite-v1:0
+        SOLACEO_PROVIDER: bedrock
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
         RATE_LIMIT_TABLE: !Ref RateLimitTable
         RATE_LIMIT_PER_MINUTE: '10'
         RATE_LIMIT_PER_DAY: '100'
@@ -105,7 +113,7 @@ Resources:
         - Statement:
             - Effect: Allow
               Action: bedrock:InvokeModel
-              Resource: arn:aws:bedrock:ap-southeast-2::foundation-model/amazon.nova-lite-v1:0
+              Resource: !Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${BedrockModelId}"
             - Effect: Allow
               Action:
                 - dynamodb:TransactWriteItems
@@ -238,5 +246,5 @@ Resources:
               Address: !Ref BudgetAlertsTopic
 Outputs:
   ChatApiUrl:
-    Description: OIDC JWT-authenticated, throttled API endpoint. Configure the selected provider before deployment.
+    Description: OIDC JWT-authenticated, throttled API endpoint using the configured Amazon Bedrock foundation model.
     Value: !Sub "https://${SolaceoApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/chat"
