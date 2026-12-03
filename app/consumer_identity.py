@@ -2,11 +2,12 @@
 
 This module does NOT parse or verify JWTs. Call it only with claims returned by a
 trusted JWT verifier that has checked signature, algorithm, issuer, audience,
-expiry, key rotation, and token type.
+expiry, key rotation, and Cognito access-token type.
 """
 import hashlib
 import math
 from typing import Any
+
 
 class IdentityError(ValueError):
     pass
@@ -19,7 +20,12 @@ def resolve_consumer_key(claims: dict[str, Any], *, expected_issuer: str,
     if not expected_issuer or not expected_audience:
         raise IdentityError("Identity issuer and audience must be configured")
     issuer, subject = claims.get("iss"), claims.get("sub")
-    audience, expiry, not_before = claims.get("aud"), claims.get("exp"), claims.get("nbf")
+    if claims.get("token_use") != "access":
+        raise IdentityError("Cognito access token is required")
+    # Cognito access tokens use client_id instead of aud. API Gateway
+    # JWT authorizers accept client_id when aud is absent. Match that rule.
+    audience = claims.get("aud") if "aud" in claims else claims.get("client_id")
+    expiry, not_before = claims.get("exp"), claims.get("nbf")
     if issuer != expected_issuer:
         raise IdentityError("Untrusted identity issuer")
     if not isinstance(subject, str) or not subject.strip() or len(subject) > 512:
@@ -36,5 +42,5 @@ def resolve_consumer_key(claims: dict[str, Any], *, expected_issuer: str,
             raise IdentityError("Invalid identity not-before time")
         if now < not_before:
             raise IdentityError("Identity token is not yet valid")
-    material = f"{issuer}\\0{subject.strip()}".encode("utf-8")
+    material = f"{issuer}\\0{subject.strip()}".encode()
     return hashlib.sha256(material).hexdigest()

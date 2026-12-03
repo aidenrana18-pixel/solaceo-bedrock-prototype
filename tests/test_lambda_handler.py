@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from app.lambda_handler import handler
 
-CLAIMS={"iss":"https://identity.example","aud":"solaceo-api","sub":"test-user","exp":4102444800,"nbf":900}
+CLAIMS={"iss":"https://identity.example","aud":"solaceo-api","sub":"test-user","exp":4102444800,"nbf":900,"token_use":"access"}
 AUTH={"requestContext":{"authorizer":{"jwt":{"claims":CLAIMS}}}}
 
 class LambdaHandlerTests(unittest.TestCase):

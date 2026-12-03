@@ -1,5 +1,7 @@
 import unittest
-from app.auth import consumer_key_from_event, AuthenticationError
+
+from app.auth import AuthenticationError, consumer_key_from_event
+
 
 def event(claims):
     return {"requestContext":{"authorizer":{"jwt":{"claims":claims}}}}
@@ -7,12 +9,19 @@ def event(claims):
 class AuthBoundaryTests(unittest.TestCase):
     def setUp(self):
         self.claims={"iss":"https://identity.example","aud":"solaceo-api",
-                     "sub":"user-123","exp":2000,"nbf":900}
+                     "sub":"user-123","exp":2000,"nbf":900,"token_use":"access"}
 
     def test_accepts_verified_gateway_claims(self):
         key=consumer_key_from_event(event(self.claims), now=1000,
             issuer="https://identity.example", audience="solaceo-api")
         self.assertEqual(len(key),64)
+
+    def test_accepts_cognito_access_token_client_id_claim(self):
+        claims = {key: value for key, value in self.claims.items() if key != "aud"}
+        claims["client_id"] = "solaceo-api"
+        key = consumer_key_from_event(event(claims), now=1000,
+            issuer="https://identity.example", audience="solaceo-api")
+        self.assertEqual(len(key), 64)
 
     def test_missing_gateway_auth_context_rejected(self):
         with self.assertRaises(AuthenticationError):

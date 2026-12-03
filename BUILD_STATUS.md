@@ -553,3 +553,12 @@ Not deployable for public mental-health use. No AWS resources were created and n
 - Added governance documentation at docs/KNOWLEDGE_RETRIEVAL_GOVERNANCE_2026-12-04.md.
 - Safety lifecycle, model-specialization promotion logic and handoff code were not migrated.
 - Enforced English-only registry records and a 365-day maximum age for review, source and license checks. Retrieved request/reference payloads use a JSON envelope so user text cannot forge the reference boundary.
+
+
+## Cognito test deployment preparation
+
+- Owner selected a non-production AWS test deployment and approved Cognito.
+- SAM template now provisions admin-managed Cognito test users, a public SRP client, JWT authorizer, API identity claim handling, a stack-generated HMAC secret, and a USD 25 monthly alert default.
+- CORS remains closed pending the final hosted HTTPS origin. Browser/mobile interactive login wiring is not yet complete.
+- Bedrock Nova Lite runtime smoke test succeeded with a minimal synthetic request; Support case remains pending customer action.
+- `sam validate --lint` passed; Python 3.12.16 `sam build` succeeded. Full Python suite: 333 tests run, 5 intentionally skipped (DynamoDB integration suite requires its dedicated disposable table). Targeted Ruff and compileall passed. No AWS resources created.

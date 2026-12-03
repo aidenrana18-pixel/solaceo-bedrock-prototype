@@ -735,3 +735,12 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Added governance documentation at docs/KNOWLEDGE_RETRIEVAL_GOVERNANCE_2026-12-04.md.
 - Safety lifecycle, model-specialization promotion logic and handoff code were not migrated.
 - Enforced English-only registry records and a 365-day maximum age for review, source and license checks. Retrieved request/reference payloads use a JSON envelope so user text cannot forge the reference boundary.
+
+
+## 2026-12-04: Cognito test-auth and deployment preparation
+
+- Added Cognito User Pool and public SRP app client to the SAM template, with admin-only user creation, email verification, strong password policy, optional TOTP MFA, short access-token lifetime and refresh-token revocation. The stack also generates a random HMAC signing secret in Secrets Manager.
+- Configured API Gateway JWT issuer/audience from generated Cognito resources. Updated Lambda identity validation to support Cognito access-token `client_id` when `aud` is absent.
+- Defaulted monthly budget alert to USD 25; kept CORS closed pending a real HTTPS frontend origin.
+- Verified Nova Lite authorization and a minimal synthetic Converse request.
+- No AWS resources created; awaiting build verification, client login integration, alert email and reviewed deployment change set.
