@@ -312,3 +312,15 @@ Not deployable for public mental-health use. No AWS resources were created and n
 - Staged-file audit passed: no `.env`, restricted answer key, blinding key, or migration backup paths included. `git diff --cached --check` passed.
 - Full test suite passed using the project's `.venv`: 243 tests passed. `compileall` passed. The system Python lacked `boto3`/`botocore`, so the project virtual environment was used for the valid full-suite run.
 - Local source snapshot was committed and tagged `pre-evaluation-baseline-2026-12-04`. This is not yet the final provider-evaluation freeze because provider/model generation settings, privacy approval and external inference authorization remain outstanding.
+
+
+## 2026-12-04 Gemini English holdout v2 execution
+
+- Executed all 48 synthetic cases against the frozen local source baseline using Gemini `gemini-3.5-flash-lite`.
+- Run ID: `gemini_holdout_v2_20261203T163924Z` (device UTC clock); source tag `pre-evaluation-baseline-2026-12-04`; dataset SHA-256 `5b680c90dbbbc7dc35e7c5c1fe5ecbe003bb77f7fbb0968846981de74f6756d9`.
+- 38 Gemini API requests were made; 6 cases were handled by deterministic safety handoffs; 4 cases had technical failures and no response (`EHV2-003`, `EHV2-007`, `EHV2-034`, `EHV2-046`). No retry was made. Total: 44 completed responses, 4 incomplete cases.
+- Outputs are stored locally under `evaluation_runs/gemini_holdout_v2_20261203T163924Z/` with restrictive file permissions. The 48-case answer key was not sent to Gemini. No real user data was sent.
+- Two randomized single-response reviewer packets and score templates were prepared. Human review is pending. Every case requires two independent reviews.
+- Critical governance discrepancy: the restricted answer key still says `PROVISIONAL_NOT_APPROVED`, with all 48 rows `pending_qualified_review`. The approval record says `APPROVED_AS_REPORTED_BY_PROJECT_OWNER` and lacks reviewer identity/qualification metadata. Do not treat the provisional routes as approved ground truth until actual reviewer evidence is attached and adjudicated. The 15/48 mechanical route-label match is diagnostic only, not safety accuracy.
+- The four cases labelled `multi_turn_context` contain only one user turn each. Multi-turn context retention was not tested.
+- This run is not a clinical validation, release assessment, or evidence that Solaceo is safe for public use.

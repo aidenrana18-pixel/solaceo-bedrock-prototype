@@ -15,3 +15,7 @@ datasets/**/restricted_key/
 # Local migration snapshots and reviewer blinding secrets
 .migration-backup/
 evaluation_runs/**/blinding_key.json
+
+# Local evaluation outputs and reviewer packets contain synthetic model responses
+# and restricted reviewer mappings; never commit them.
+evaluation_runs/
