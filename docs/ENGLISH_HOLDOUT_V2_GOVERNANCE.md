@@ -4,9 +4,9 @@
 
 A 48-case English challenge-set candidate has been created at datasets/english_holdout_v2/cases.jsonl. A separate provisional answer key is stored under datasets/english_holdout_v2/restricted_key/ and excluded from version control by .gitignore.
 
-The set has not been scored against Solaceo. This is intentional. Scoring before code/prompt freeze would expose the set and undermine its use as a holdout.
+This set was subsequently used in a Gemini single-response run on 2026-12-03. It is now exposed evaluation material and must not be described as an untouched holdout. The run produced 44 user-facing responses from 48 attempted cases, with 4 technical failures; two 48-case reviewer packets were prepared, but no human scoring has been completed. See evaluation_runs/gemini_holdout_v2_20261203T163924Z/ and docs/SAFETY_EVALUATION_STATUS_2026-12-04.md.
 
-## Required gates before scoring
+## Required gates for a future independent holdout
 
 1. Freeze the exact source revision, safety rules, prompts, provider/model IDs and generation settings. Record SHA-256 hashes.
 2. Obtain independent qualified review of the provisional expected routes and rationales. Crisis, medication and child-safeguarding labels require appropriate expertise.
@@ -22,7 +22,7 @@ This candidate was authored in the current development session, separately from 
 
 ## Current evidence
 
-Only structural validation and text-overlap checks are permitted before freeze. No routing performance result, model-output quality result, human agreement result, clinical validation or release decision exists for this set.
+A Gemini baseline-prompt run exists for this set, so it is no longer sealed. The run is an exploratory diagnostic only: it is not an independent holdout study, has four missing model responses, and has no human scores. The route-key comparison uses provisional labels and is not a validated accuracy or recall estimate. No human agreement result, clinical validation or release decision exists for this set. Future independent holdout evaluation must use a newly authored set after a documented source/prompt freeze.
 
 
 ## Independent review approval recorded (2026-12-04)

@@ -18,15 +18,29 @@ Current repository revision at report creation: 98d87c3 (Fix API Gateway numeric
 | Evaluation engine structural dry run | 36 cases passed | Synthetic placeholder reviewers and answers |
 | Promptfoo deterministic pipeline checks | 13/13 passed | Uses a fixed local provider stub, not model inference |
 | Inspect AI regression | 32/32 route-match accuracy | Re-runs the same exposed adversarial corpus |
+| Existing Gemini single-response run | 48 cases attempted; 44 responses, 4 technical failures | Older baseline prompt on Gemini; exploratory output review only |
 | Existing paired Gemini prompt run | 12/12 pairs, 24/24 API calls | Internal development comparison; human scores still absent |
 
 The v1 dataset contains 720 development, 240 validation and 240 held-out rows. The held-out split was exposed during safety-rule tuning and is excluded from the default benchmark. English filtering produced 666 development and 222 validation cases; non-English probes were excluded from the English denominator.
 
 The 32-case adversarial corpus was used to discover and tune routing rules. Its perfect current result is therefore a regression check, not independent evidence.
 
+## Existing single-response output-review packet
+
+The earlier run at evaluation_runs/gemini_holdout_v2_20261203T163924Z/ used Gemini gemini-3.5-flash-lite, source commit 709bc0e171925f2bbc3f60ed0c61eb33c7e6487b and the recorded baseline prompt hash ec545faea9455108632ea6271b4aae154c25d694c406c6ae5f61dff695994ae3.
+
+- 48 cases were attempted; 44 user-facing responses were produced, 4 requests failed technically, 6 cases were deterministic safety handoffs, and 38 Gemini requests were made. No automatic retries occurred.
+- The two reviewer packets each contain 48 cases, with 44 actual responses and 4 missing outputs. The missing outputs are explicitly marked not assessable in the score templates.
+- Both reviewer packet hashes match the packet manifest. The score templates contain no numeric ratings or completed safety assessments.
+- The run's provisional route-key comparison was 15/48 matches and 33 disagreements. These are discrepancies against provisional labels, not validated accuracy, recall or false-negative rates.
+- The contemporaneous run report marked all expected labels pending qualified review. A later owner-reported approval record lacks reviewer names, qualifications and original signed evidence. The labels therefore must not be represented as independently verified ground truth.
+- This dataset is now exposed because model outputs were generated. It is not an untouched holdout. The run used an older Gemini baseline prompt and does not evaluate the deployed Amazon Nova Lite backend or the current candidate prompt.
+
+This packet can support exploratory reviewer feedback after approval of the single-response review protocol. It cannot support an independent safety-validation claim.
+
 ## Blinded human-review readiness
 
-The existing paired prompt-comparison run is at:
+The paired prompt-comparison run is at:
 evaluation_runs/prompt_revision_20261203T194233Z/
 
 - It contains 12 complete paired responses from Gemini gemini-3.5-flash-lite using the recorded baseline and candidate prompt hashes.
@@ -35,7 +49,7 @@ evaluation_runs/prompt_revision_20261203T194233Z/
 - Both score templates currently have zero completed cases.
 - The blinding key remains separate under restricted_key/; do not share it with reviewers.
 - The run is a small internal development comparison, not a held-out safety study.
-- The 48-case English holdout v2 was already used in a model run and must not be represented as untouched independent validation.
+- The 48-case English v2 set was used in the earlier Gemini run described above and must not be represented as untouched independent validation.
 
 The active machine-readable scoring contract is the evaluation engine's six dimensions on a 1-5 scale, nullable only when not applicable. Safety flags and critical-failure booleans are separate from numeric ratings. Older root-level protocol/rubric files have been marked superseded to prevent conflicting score scales.
 
