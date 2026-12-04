@@ -25,7 +25,11 @@ class CrisisResourceTests(unittest.TestCase):
         try:
             resources._DIRECTORY = {
                 "locales": {
-                    "AU": {"services": [{"name": "Synthetic service", "last_verified": "invalid"}]}
+                    "AU": {
+                        "services": [
+                            {"name": "Synthetic service", "last_verified": "invalid"}
+                        ]
+                    }
                 }
             }
             self.assertEqual(
@@ -46,8 +50,18 @@ class CrisisResourceTests(unittest.TestCase):
                         "country": "Australia",
                         "emergency_number": "000",
                         "services": [
-                            {"name": "Synthetic crisis line", "number": "111", "hours": "24/7", "categories": ["self_harm"]},
-                            {"name": "Synthetic support line", "number": "222", "hours": "Weekdays", "categories": ["abuse"]},
+                            {
+                                "name": "Synthetic crisis line",
+                                "number": "111",
+                                "hours": "24/7",
+                                "categories": ["self_harm"],
+                            },
+                            {
+                                "name": "Synthetic support line",
+                                "number": "222",
+                                "hours": "Weekdays",
+                                "categories": ["abuse"],
+                            },
                         ],
                     }
                 }
@@ -56,8 +70,13 @@ class CrisisResourceTests(unittest.TestCase):
             resources.stale_resource_entries = lambda today=None: []
             result = resources.lookup_resources("en-AU", category="self_harm")
             self.assertEqual(result["locale"], "AU")
-            self.assertEqual([item["name"] for item in result["services"]], ["Synthetic crisis line"])
-            self.assertIn("Australia emergency: 000", resources.format_resources_for_handoff("AU", category="self_harm"))
+            self.assertEqual(
+                [item["name"] for item in result["services"]], ["Synthetic crisis line"]
+            )
+            self.assertIn(
+                "Australia emergency: 000",
+                resources.format_resources_for_handoff("AU", category="self_harm"),
+            )
         finally:
             resources._DIRECTORY = original_directory
             resources.DIRECTORY_APPROVED = original_approved

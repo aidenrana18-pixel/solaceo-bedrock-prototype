@@ -3,6 +3,7 @@
 These checks guard source architecture. They do not prove device/browser runtime
 behavior, speech-recognition accuracy, or clinical safety.
 """
+
 import unittest
 from pathlib import Path
 
@@ -27,12 +28,18 @@ class MobileVoiceContractTests(unittest.TestCase):
     def test_mobile_sends_confirmed_text_only_and_speaks_checked_reply(self):
         self.assertIn("postChatTurn(words, sessionId)", MOBILE)
         self.assertIn("export async function postChatTurn", CONFIG)
-        self.assertIn('Authorization: `Bearer ${accessToken}`', CONFIG)
+        self.assertIn("Authorization: `Bearer ${accessToken}`", CONFIG)
         self.assertIn("history_signature", CONFIG)
         self.assertIn("SecureStore.setItemAsync", CONFIG)
         self.assertIn("Speech.speak(reply", MOBILE)
         self.assertIn("Speech.speak(reply", MOBILE)
-        for forbidden in ("AudioRecorder", "realtimeInput", "new WebSocket", "inlineData", "GenerativeService"):
+        for forbidden in (
+            "AudioRecorder",
+            "realtimeInput",
+            "new WebSocket",
+            "inlineData",
+            "GenerativeService",
+        ):
             self.assertNotIn(forbidden, MOBILE)
 
     def test_mobile_reset_clears_shared_conversation_and_local_voice_resources(self):
@@ -52,7 +59,10 @@ class MobileVoiceContractTests(unittest.TestCase):
         self.assertIn('let runtimePreviewToken = "";', CONFIG)
 
     def test_mobile_preview_key_is_user_supplied_and_session_only(self):
-        self.assertIn("const [serverToken, setServerToken] = useState(initialConfig.previewToken)", APP)
+        self.assertIn(
+            "const [serverToken, setServerToken] = useState(initialConfig.previewToken)",
+            APP,
+        )
         self.assertIn("secureTextEntry", APP)
         self.assertIn("setPreviewConfig(serverUrl, serverToken)", APP)
         self.assertIn("runtimePreviewToken", CONFIG)
@@ -77,7 +87,7 @@ class BrowserVoiceContractTests(unittest.TestCase):
     def test_browser_cloud_client_uses_memory_token_and_signed_session_bundle(self):
         client = (ROOT / "frontend" / "cloud-client.js").read_text(encoding="utf-8")
         self.assertIn("createCloudClient", client)
-        self.assertIn("Authorization: \"Bearer \" + accessToken", client)
+        self.assertIn('Authorization: "Bearer " + accessToken', client)
         self.assertIn("history_signature", client)
         self.assertIn("function reset()", client)
         self.assertIn("cloud-client.js", HTML)
@@ -86,11 +96,20 @@ class BrowserVoiceContractTests(unittest.TestCase):
 
     def test_browser_speaks_only_the_checked_text_reply(self):
         self.assertIn("new SpeechSynthesisUtterance(reply)", WEB)
-        for forbidden in ("getUserMedia", "realtimeInput", "new WebSocket", "inlineData", "AudioContext"):
+        for forbidden in (
+            "getUserMedia",
+            "realtimeInput",
+            "new WebSocket",
+            "inlineData",
+            "AudioContext",
+        ):
             self.assertNotIn(forbidden, WEB)
 
     def test_browser_discloses_speech_recognition_service_processing(self):
-        self.assertIn("browser speech-recognition service may process microphone audio", HTML.lower())
+        self.assertIn(
+            "browser speech-recognition service may process microphone audio",
+            HTML.lower(),
+        )
         self.assertIn("Only the text you confirm is sent to Solaceo", HTML)
 
 
@@ -111,7 +130,10 @@ class ServerVoiceContractTests(unittest.TestCase):
 
     def test_voice_turn_uses_authoritative_conversation_pipeline(self):
         self.assertIn("answer = conversation.reply(message)", SERVER)
-        self.assertIn("DEFAULT_PIPELINE.evaluate_output", (ROOT / "app" / "conversation.py").read_text(encoding="utf-8"))
+        self.assertIn(
+            "DEFAULT_PIPELINE.evaluate_output",
+            (ROOT / "app" / "conversation.py").read_text(encoding="utf-8"),
+        )
 
 
 if __name__ == "__main__":

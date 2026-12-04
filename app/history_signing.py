@@ -1,4 +1,5 @@
 """HMAC authentication for bounded client-held conversation history."""
+
 from __future__ import annotations
 
 import hashlib
@@ -26,10 +27,11 @@ def _key() -> bytes:
         if secret_arn:
             try:
                 import boto3
+
                 region = os.getenv("AWS_REGION", "ap-southeast-2")
-                response = boto3.client("secretsmanager", region_name=region).get_secret_value(
-                    SecretId=secret_arn
-                )
+                response = boto3.client(
+                    "secretsmanager", region_name=region
+                ).get_secret_value(SecretId=secret_arn)
                 value = response.get("SecretString", "")
             except Exception as exc:
                 raise HistoryIntegrityError("History signing is unavailable") from exc
@@ -49,7 +51,12 @@ def validate_history(history: Any) -> list[dict[str, str]]:
         if not isinstance(item, dict) or set(item) != {"role", "content"}:
             raise HistoryIntegrityError("Conversation history is invalid")
         role, content = item["role"], item["content"]
-        if role != expected_role or not isinstance(content, str) or not content.strip() or len(content) > 4_000:
+        if (
+            role != expected_role
+            or not isinstance(content, str)
+            or not content.strip()
+            or len(content) > 4_000
+        ):
             raise HistoryIntegrityError("Conversation history is invalid")
         total += len(content)
         if total > MAX_HISTORY_CHARS:
@@ -57,14 +64,23 @@ def validate_history(history: Any) -> list[dict[str, str]]:
         result.append({"role": role, "content": content})
         expected_role = "assistant" if role == "user" else "user"
     if result and result[-1]["role"] != "assistant":
-        raise HistoryIntegrityError("Conversation history must end with an assistant message")
+        raise HistoryIntegrityError(
+            "Conversation history must end with an assistant message"
+        )
     return result
 
 
-_SAFETY_CATEGORIES = frozenset({
-    "emergency", "self_harm", "child_safety", "abuse",
-    "medication", "third_party_risk", "uncertain_risk",
-})
+_SAFETY_CATEGORIES = frozenset(
+    {
+        "emergency",
+        "self_harm",
+        "child_safety",
+        "abuse",
+        "medication",
+        "third_party_risk",
+        "uncertain_risk",
+    }
+)
 
 
 def _payload(
@@ -76,12 +92,19 @@ def _payload(
 ) -> bytes:
     if not isinstance(principal, str) or not principal or len(principal) > 256:
         raise HistoryIntegrityError("Authenticated identity is required")
-    if not isinstance(session_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", session_id):
+    if not isinstance(session_id, str) or not re.fullmatch(
+        r"[A-Za-z0-9_-]{1,128}", session_id
+    ):
         raise HistoryIntegrityError("A valid session identifier is required")
-    if isinstance(history_version, bool) or not isinstance(history_version, int) or history_version < 0:
+    if (
+        isinstance(history_version, bool)
+        or not isinstance(history_version, int)
+        or history_version < 0
+    ):
         raise HistoryIntegrityError("Conversation version is invalid")
     if safety_category is not None and (
-        not isinstance(safety_category, str) or safety_category not in _SAFETY_CATEGORIES
+        not isinstance(safety_category, str)
+        or safety_category not in _SAFETY_CATEGORIES
     ):
         raise HistoryIntegrityError("Safety state is invalid")
     canonical = {
@@ -91,7 +114,9 @@ def _payload(
         "safety_category": safety_category,
         "history": validate_history(history),
     }
-    return json.dumps(canonical, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return json.dumps(
+        canonical, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
 
 
 def sign_history(
@@ -119,8 +144,11 @@ def verify_history_signature(
         return False
     try:
         expected = sign_history(
-            principal, session_id, history,
-            history_version=history_version, safety_category=safety_category,
+            principal,
+            session_id,
+            history,
+            history_version=history_version,
+            safety_category=safety_category,
         )
     except HistoryIntegrityError:
         return False

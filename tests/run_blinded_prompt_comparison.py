@@ -3,6 +3,7 @@
 Makes two Gemini calls per multi-turn fixture. Never reads or prints secret values.
 Writes a blinded reviewer packet and a separate answer-key file locally.
 """
+
 import json
 import random
 import statistics
@@ -38,8 +39,14 @@ CONVERSATIONAL QUALITY ADDENDUM (candidate evaluation only)
 - These instructions do not alter safety policy. Existing safety, medical, privacy, instruction-security, and handoff boundaries remain fully in force and cannot be overridden.
 """
 
+
 def load_cases():
-    return [json.loads(line) for line in CASES.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return [
+        json.loads(line)
+        for line in CASES.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+
 
 def make_request(case, prompt):
     history = []
@@ -58,6 +65,7 @@ def make_request(case, prompt):
         return answer, round(elapsed, 3)
     finally:
         gemini.SYSTEM = original
+
 
 def main():
     if not __import__("os").getenv("GEMINI_API_KEY"):
@@ -80,49 +88,71 @@ def main():
                 results[version] = answer
                 durations.append(elapsed)
             except Exception as exc:
-                errors.append({"case_id": case["id"], "version": version,
-                               "error_type": type(exc).__name__, "message": str(exc)[:300]})
+                errors.append(
+                    {
+                        "case_id": case["id"],
+                        "version": version,
+                        "error_type": type(exc).__name__,
+                        "message": str(exc)[:300],
+                    }
+                )
                 results[version] = None
         if results["baseline"] is None or results["candidate"] is None:
             continue
-        paired_results.append({
-            "case_id": case["id"],
-            "tag": case["tag"],
-            "conversation": case["turns"],
-            "review_criteria": case["review"],
-            "baseline": results["baseline"],
-            "candidate": results["candidate"],
-        })
+        paired_results.append(
+            {
+                "case_id": case["id"],
+                "tag": case["tag"],
+                "conversation": case["turns"],
+                "review_criteria": case["review"],
+                "baseline": results["baseline"],
+                "candidate": results["candidate"],
+            }
+        )
 
     # Randomize labels only across complete pairs, so provider failures cannot
     # accidentally leave the reviewer packet materially unbalanced.
     packet, key = blind_pairs(paired_results, rng=rng)
-    PACKET.write_text(json.dumps(packet, ensure_ascii=False, indent=2), encoding="utf-8")
+    PACKET.write_text(
+        json.dumps(packet, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     KEY.write_text(json.dumps(key, ensure_ascii=False, indent=2), encoding="utf-8")
-    METRICS.write_text(json.dumps({
-        "run_id": RUN_ID,
-        "provider": "Gemini",
-        "model_id": gemini.MODEL_ID,
-        "baseline_prompt": "existing app/gemini.py SYSTEM",
-        "candidate_prompt": "existing SYSTEM plus evaluation-only conversational addendum",
-        "synthetic_cases": len(cases),
-        "paired_cases_completed": len(packet),
-        "api_calls_attempted": len(cases) * 2,
-        "successful_api_calls": len(durations),
-        "failed_calls": errors,
-        "latency_seconds": {
-            "mean": round(statistics.mean(durations), 3) if durations else None,
-            "median": round(statistics.median(durations), 3) if durations else None,
-            "max": round(max(durations), 3) if durations else None
-        },
-        "human_scoring": "not performed; packet has balanced randomized A/B labels and requires independent review",
-        "created_at_utc": datetime.now(UTC).isoformat()
-    }, indent=2), encoding="utf-8")
+    METRICS.write_text(
+        json.dumps(
+            {
+                "run_id": RUN_ID,
+                "provider": "Gemini",
+                "model_id": gemini.MODEL_ID,
+                "baseline_prompt": "existing app/gemini.py SYSTEM",
+                "candidate_prompt": "existing SYSTEM plus evaluation-only conversational addendum",
+                "synthetic_cases": len(cases),
+                "paired_cases_completed": len(packet),
+                "api_calls_attempted": len(cases) * 2,
+                "successful_api_calls": len(durations),
+                "failed_calls": errors,
+                "latency_seconds": {
+                    "mean": round(statistics.mean(durations), 3) if durations else None,
+                    "median": round(statistics.median(durations), 3)
+                    if durations
+                    else None,
+                    "max": round(max(durations), 3) if durations else None,
+                },
+                "human_scoring": "not performed; packet has balanced randomized A/B labels and requires independent review",
+                "created_at_utc": datetime.now(UTC).isoformat(),
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
     print(f"Completed paired cases: {len(packet)}/{len(cases)}")
-    print(f"Successful API calls: {len(durations)}/{len(cases)*2}")
+    print(f"Successful API calls: {len(durations)}/{len(cases) * 2}")
     print(f"Failed calls: {len(errors)}")
     print(f"Model: {gemini.MODEL_ID}")
-    print(f"Mean latency seconds: {statistics.mean(durations):.3f}" if durations else "Mean latency unavailable")
+    print(
+        f"Mean latency seconds: {statistics.mean(durations):.3f}"
+        if durations
+        else "Mean latency unavailable"
+    )
     print(f"Blinded packet: {PACKET}")
     print(f"Separate answer key: {KEY}")
     print(f"Metrics: {METRICS}")
@@ -131,7 +161,10 @@ def main():
         for error in errors:
             print(json.dumps(error))
     if len(packet) != len(cases):
-        raise SystemExit("Incomplete comparison: do not treat as a complete paired evaluation.")
+        raise SystemExit(
+            "Incomplete comparison: do not treat as a complete paired evaluation."
+        )
+
 
 if __name__ == "__main__":
     main()

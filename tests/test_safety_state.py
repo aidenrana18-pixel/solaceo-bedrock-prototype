@@ -35,5 +35,6 @@ class SafetyStateTests(unittest.TestCase):
         self.assertIsNone(state.response())
         self.assertEqual(state.activation_count, 0)
 
+
 if __name__ == "__main__":
     unittest.main()

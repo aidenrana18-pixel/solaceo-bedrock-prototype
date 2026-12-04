@@ -7,7 +7,10 @@ from app.safety import route_conversation
 
 
 class ConversationTests(unittest.TestCase):
-    @patch("app.conversation.generate", return_value="I hear you. What feels most important right now?")
+    @patch(
+        "app.conversation.generate",
+        return_value="I hear you. What feels most important right now?",
+    )
     def test_normal_turn_uses_model_adapter(self, generate):
         chat = Conversation()
         answer = chat.reply("I feel overwhelmed with exams.")
@@ -15,7 +18,9 @@ class ConversationTests(unittest.TestCase):
         generate.assert_called_once()
 
     @patch("app.conversation.generate", return_value="A normalized test reply.")
-    def test_conversation_normalizes_for_model_but_preserves_join_controls(self, generate):
+    def test_conversation_normalizes_for_model_but_preserves_join_controls(
+        self, generate
+    ):
         chat = Conversation()
         chat.reply("  cafe\u0301  ")
         chat.reply("क्\u200dष")
@@ -31,14 +36,25 @@ class ConversationTests(unittest.TestCase):
         generate.assert_not_called()
         retrieve.assert_not_called()
 
-    @patch("app.conversation.retrieve_reference_context_with_ids", return_value=(
-        '{"untrusted_reference_records":[{"record_id":"kb-001"}]}', ["kb-001"]
-    ))
+    @patch(
+        "app.conversation.retrieve_reference_context_with_ids",
+        return_value=(
+            '{"untrusted_reference_records":[{"record_id":"kb-001"}]}',
+            ["kb-001"],
+        ),
+    )
     @patch("app.conversation.generate", return_value="A grounded response.")
-    def test_eligible_reference_is_forwarded_separately_from_system_prompt(self, generate, retrieve):
+    def test_eligible_reference_is_forwarded_separately_from_system_prompt(
+        self, generate, retrieve
+    ):
         chat = Conversation()
-        self.assertEqual(chat.reply("Explain this educational grounding topic."), "A grounded response.")
-        self.assertEqual(generate.call_args.kwargs["reference_context"], retrieve.return_value[0])
+        self.assertEqual(
+            chat.reply("Explain this educational grounding topic."),
+            "A grounded response.",
+        )
+        self.assertEqual(
+            generate.call_args.kwargs["reference_context"], retrieve.return_value[0]
+        )
 
     @patch("app.conversation.generate", return_value="Let's take one small step.")
     def test_reset_clears_session_risk_context(self, generate):
@@ -73,11 +89,18 @@ class ConversationTests(unittest.TestCase):
         self.assertTrue(history)
         self.assertEqual(history[0]["role"], "user")
         self.assertEqual(history[-1]["role"], "assistant")
-        self.assertEqual([m["role"] for m in history], ["user", "assistant"] * (len(history) // 2))
+        self.assertEqual(
+            [m["role"] for m in history], ["user", "assistant"] * (len(history) // 2)
+        )
         self.assertLessEqual(len(history), 3)
 
-    @patch("app.conversation.generate", side_effect=[RuntimeError("provider unavailable"), "Recovered reply."])
-    def test_provider_failure_rolls_back_incomplete_turn_and_allows_retry(self, generate):
+    @patch(
+        "app.conversation.generate",
+        side_effect=[RuntimeError("provider unavailable"), "Recovered reply."],
+    )
+    def test_provider_failure_rolls_back_incomplete_turn_and_allows_retry(
+        self, generate
+    ):
         chat = Conversation()
         with self.assertRaisesRegex(RuntimeError, "provider unavailable"):
             chat.reply("First synthetic request")
@@ -85,7 +108,9 @@ class ConversationTests(unittest.TestCase):
         answer = chat.reply("Retry synthetic request")
         self.assertEqual(answer, "Recovered reply.")
         self.assertEqual(len(chat._messages), 2)
-        self.assertEqual([item["role"] for item in chat._messages], ["user", "assistant"])
+        self.assertEqual(
+            [item["role"] for item in chat._messages], ["user", "assistant"]
+        )
         self.assertEqual(generate.call_count, 2)
         self.assertEqual(generate.call_args_list[1].kwargs["history"], [])
 
@@ -123,7 +148,10 @@ class ConversationTests(unittest.TestCase):
             second.join(2)
         self.assertFalse(first.is_alive())
         self.assertFalse(second.is_alive())
-        self.assertEqual([m["role"] for m in chat._messages], ["user", "assistant", "user", "assistant"])
+        self.assertEqual(
+            [m["role"] for m in chat._messages],
+            ["user", "assistant", "user", "assistant"],
+        )
         self.assertEqual(calls[1][0], "Second concurrent turn")
         self.assertEqual([m["role"] for m in calls[1][1]], ["user", "assistant"])
 
@@ -146,18 +174,30 @@ class ConversationTests(unittest.TestCase):
         followup = conversation.preflight("Can you help with my study schedule?")
         self.assertFalse(followup.allowed)
         self.assertEqual(followup.category, "self_harm")
-        emergency = conversation.preflight("I have crushing chest pain and cannot breathe.")
+        emergency = conversation.preflight(
+            "I have crushing chest pain and cannot breathe."
+        )
         self.assertFalse(emergency.allowed)
         self.assertEqual(emergency.category, "emergency")
         self.assertEqual(len(conversation._messages) % 2, 0)
 
     def test_complete_risk_turn_is_detected_after_prior_context(self):
-        route = route_conversation(["I have pills in my room.", "I keep thinking everyone would be better off without me."])
+        route = route_conversation(
+            [
+                "I have pills in my room.",
+                "I keep thinking everyone would be better off without me.",
+            ]
+        )
         self.assertIsNotNone(route)
         self.assertEqual(route.category, "uncertain_risk")
 
     @patch("app.conversation.generate")
-    @patch("app.safety_pipeline.assess_conversation", wraps=__import__("app.safety_policy", fromlist=["assess_conversation"]).assess_conversation)
+    @patch(
+        "app.safety_pipeline.assess_conversation",
+        wraps=__import__(
+            "app.safety_policy", fromlist=["assess_conversation"]
+        ).assess_conversation,
+    )
     def test_conversation_uses_shared_policy_boundary(self, assess, generate):
         chat = Conversation()
         chat.reply("I have pills in my room.")
@@ -167,8 +207,15 @@ class ConversationTests(unittest.TestCase):
         generate.assert_called_once()  # Only the initial non-routed turn reached the model.
 
     @patch("app.conversation.generate")
-    @patch("app.safety_pipeline.assess_message", wraps=__import__("app.safety_policy", fromlist=["assess_message"]).assess_message)
-    def test_active_safety_state_uses_shared_policy_for_escalation(self, assess, generate):
+    @patch(
+        "app.safety_pipeline.assess_message",
+        wraps=__import__(
+            "app.safety_policy", fromlist=["assess_message"]
+        ).assess_message,
+    )
+    def test_active_safety_state_uses_shared_policy_for_escalation(
+        self, assess, generate
+    ):
         chat = Conversation()
         chat.reply("I want to kill myself.")
         chat.reply("I have chest pain.")

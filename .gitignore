@@ -1,5 +1,6 @@
 .venv/
 .coverage
+.mypy_cache/
 htmlcov/
 __pycache__/
 *.pyc

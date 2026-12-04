@@ -1,4 +1,5 @@
 """Pure HTTP-body decoding and chat-request validation for the Lambda boundary."""
+
 from __future__ import annotations
 
 import base64
@@ -11,10 +12,17 @@ from .input_validation import normalize_message
 
 MAX_BODY_BYTES = 60_000
 MAX_MESSAGE_CHARS = 4_000
-SAFETY_CATEGORIES = frozenset({
-    "emergency", "self_harm", "child_safety", "abuse",
-    "medication", "third_party_risk", "uncertain_risk",
-})
+SAFETY_CATEGORIES = frozenset(
+    {
+        "emergency",
+        "self_harm",
+        "child_safety",
+        "abuse",
+        "medication",
+        "third_party_risk",
+        "uncertain_risk",
+    }
+)
 
 
 class RequestValidationError(ValueError):
@@ -74,7 +82,12 @@ def decode_request_body(event: dict[str, Any]) -> dict[str, Any]:
         )
     except RequestValidationError:
         raise
-    except (ValueError, UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+    except (
+        ValueError,
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+        RecursionError,
+    ) as exc:
         raise RequestValidationError(
             400, "The request body must contain valid JSON."
         ) from exc
@@ -91,9 +104,7 @@ def validate_chat_request(payload: dict[str, Any]) -> ChatRequest:
     try:
         message = normalize_message(message)
     except ValueError as exc:
-        raise RequestValidationError(
-            400, "Provide a valid text message."
-        ) from exc
+        raise RequestValidationError(400, "Provide a valid text message.") from exc
     if len(message) > MAX_MESSAGE_CHARS:
         raise RequestValidationError(413, "The message is too long.")
 
@@ -104,8 +115,7 @@ def validate_chat_request(payload: dict[str, Any]) -> ChatRequest:
     safety_category = payload.get("safety_category")
 
     if safety_category is not None and (
-        not isinstance(safety_category, str)
-        or safety_category not in SAFETY_CATEGORIES
+        not isinstance(safety_category, str) or safety_category not in SAFETY_CATEGORIES
     ):
         raise RequestValidationError(400, "Conversation safety state is invalid.")
     if (
@@ -119,21 +129,18 @@ def validate_chat_request(payload: dict[str, Any]) -> ChatRequest:
         or not session_id
         or len(session_id) > 128
         or any(
-            char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+            char
+            not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
             for char in session_id
         )
     ):
-        raise RequestValidationError(
-            400, "A valid session identifier is required."
-        )
+        raise RequestValidationError(400, "A valid session identifier is required.")
     if not isinstance(history, list):
         raise RequestValidationError(400, "Conversation history is invalid.")
     try:
         history = validate_history(history)
     except HistoryIntegrityError as exc:
-        raise RequestValidationError(
-            400, "Conversation history is invalid."
-        ) from exc
+        raise RequestValidationError(400, "Conversation history is invalid.") from exc
     if not session_id:
         raise RequestValidationError(
             400,
@@ -147,9 +154,7 @@ def validate_chat_request(payload: dict[str, Any]) -> ChatRequest:
         and safety_category is None
     )
     if not session_id or (not signature and not bootstrap_session):
-        raise RequestValidationError(
-            400, "Signed conversation history is required."
-        )
+        raise RequestValidationError(400, "Signed conversation history is required.")
 
     return ChatRequest(
         message=message,

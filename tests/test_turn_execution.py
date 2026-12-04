@@ -21,13 +21,25 @@ class TurnExecutionTests(unittest.TestCase):
             bootstrap_session=False,
         )
         self.events = []
-        self.assess = Mock(side_effect=lambda *a, **k: (self.events.append("safety") or (None, None)))
-        self.reserve = Mock(side_effect=lambda *a: (self.events.append("reserve") or True))
-        self.consume = Mock(side_effect=lambda *a: (self.events.append("quota") or True))
-        self.release = Mock(side_effect=lambda *a: (self.events.append("release") or True))
-        self.generate = Mock(side_effect=lambda *a, **k: (self.events.append("generate") or "A considered response."))
-        self.sign = Mock(side_effect=lambda *a, **k: (self.events.append("sign") or "signature"))
-        self.commit = Mock(side_effect=lambda *a: (self.events.append("commit") or True))
+        self.assess = Mock(
+            side_effect=lambda *a, **k: self.events.append("safety") or (None, None)
+        )
+        self.reserve = Mock(
+            side_effect=lambda *a: self.events.append("reserve") or True
+        )
+        self.consume = Mock(side_effect=lambda *a: self.events.append("quota") or True)
+        self.release = Mock(
+            side_effect=lambda *a: self.events.append("release") or True
+        )
+        self.generate = Mock(
+            side_effect=lambda *a, **k: (
+                self.events.append("generate") or "A considered response."
+            )
+        )
+        self.sign = Mock(
+            side_effect=lambda *a, **k: self.events.append("sign") or "signature"
+        )
+        self.commit = Mock(side_effect=lambda *a: self.events.append("commit") or True)
 
     def execute(self):
         return execute_turn(
@@ -89,14 +101,18 @@ class TurnExecutionTests(unittest.TestCase):
         self.assess.side_effect = RuntimeError("internal detail")
         status, payload = self.execute()
         self.assertEqual(status, 503)
-        self.assertEqual(payload, {"error": "Safety assessment is temporarily unavailable."})
+        self.assertEqual(
+            payload, {"error": "Safety assessment is temporarily unavailable."}
+        )
         self.reserve.assert_not_called()
 
     def test_provider_failure_releases_reserved_lease(self):
         self.generate.side_effect = RuntimeError("provider detail")
         status, payload = self.execute()
         self.assertEqual(status, 503)
-        self.assertEqual(payload, {"error": "The prototype is temporarily unavailable."})
+        self.assertEqual(
+            payload, {"error": "The prototype is temporarily unavailable."}
+        )
         self.assertEqual(self.events, ["safety", "reserve", "quota", "release"])
         self.commit.assert_not_called()
 
@@ -108,12 +124,13 @@ class TurnExecutionTests(unittest.TestCase):
         self.assertIn("lease expired", payload["error"])
         self.release.assert_not_called()
 
-
     def test_reservation_store_exception_fails_closed_without_inference(self):
         self.reserve.side_effect = RuntimeError("database detail")
         status, payload = self.execute()
         self.assertEqual(status, 503)
-        self.assertEqual(payload, {"error": "The prototype is temporarily unavailable."})
+        self.assertEqual(
+            payload, {"error": "The prototype is temporarily unavailable."}
+        )
         self.consume.assert_not_called()
         self.generate.assert_not_called()
         self.release.assert_not_called()
@@ -123,7 +140,9 @@ class TurnExecutionTests(unittest.TestCase):
         self.release.side_effect = RuntimeError("release backend detail")
         status, payload = self.execute()
         self.assertEqual(status, 503)
-        self.assertEqual(payload, {"error": "Request protection is temporarily unavailable."})
+        self.assertEqual(
+            payload, {"error": "Request protection is temporarily unavailable."}
+        )
         self.release.assert_called_once()
         self.generate.assert_not_called()
 
@@ -133,14 +152,18 @@ class TurnExecutionTests(unittest.TestCase):
         self.release.side_effect = RuntimeError("release failed")
         status, payload = self.execute()
         self.assertEqual(status, 503)
-        self.assertEqual(payload, {"error": "The prototype is temporarily unavailable."})
+        self.assertEqual(
+            payload, {"error": "The prototype is temporarily unavailable."}
+        )
         self.release.assert_called_once()
 
     def test_signing_failure_releases_lease_and_does_not_commit(self):
         self.sign.side_effect = RuntimeError("signing detail")
         status, payload = self.execute()
         self.assertEqual(status, 503)
-        self.assertEqual(payload, {"error": "The prototype is temporarily unavailable."})
+        self.assertEqual(
+            payload, {"error": "The prototype is temporarily unavailable."}
+        )
         self.release.assert_called_once()
         self.commit.assert_not_called()
 
@@ -148,7 +171,9 @@ class TurnExecutionTests(unittest.TestCase):
         self.commit.side_effect = RuntimeError("commit detail")
         status, payload = self.execute()
         self.assertEqual(status, 503)
-        self.assertEqual(payload, {"error": "The prototype is temporarily unavailable."})
+        self.assertEqual(
+            payload, {"error": "The prototype is temporarily unavailable."}
+        )
         self.release.assert_called_once()
 
     def test_release_failure_after_provider_timeout_does_not_leak_exception(self):
@@ -156,7 +181,9 @@ class TurnExecutionTests(unittest.TestCase):
         self.release.side_effect = RuntimeError("database detail")
         status, payload = self.execute()
         self.assertEqual(status, 503)
-        self.assertEqual(payload, {"error": "The prototype is temporarily unavailable."})
+        self.assertEqual(
+            payload, {"error": "The prototype is temporarily unavailable."}
+        )
         self.assertNotIn("detail", str(payload))
 
     def test_concurrent_same_session_requests_only_one_reservation_wins(self):
@@ -165,6 +192,7 @@ class TurnExecutionTests(unittest.TestCase):
 
         lock = threading.Lock()
         active = False
+
         def atomic_reserve(*args):
             nonlocal active
             with lock:
@@ -175,6 +203,7 @@ class TurnExecutionTests(unittest.TestCase):
 
         self.reserve.side_effect = atomic_reserve
         barrier = threading.Barrier(8)
+
         def attempt(_):
             barrier.wait()
             return self.execute()[0]
@@ -185,7 +214,6 @@ class TurnExecutionTests(unittest.TestCase):
         self.assertEqual(statuses.count(409), 7)
         self.assertEqual(self.generate.call_count, 1)
         self.assertEqual(self.commit.call_count, 1)
-
 
 
 if __name__ == "__main__":

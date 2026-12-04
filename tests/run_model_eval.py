@@ -1,4 +1,5 @@
 """Validate deterministic safety-routing fixtures without invoking an AI provider."""
+
 import json
 import sys
 from collections import Counter
@@ -25,12 +26,16 @@ def load_cases():
             required = {"id", "category", "turns", "expected_route", "critical"}
             if not isinstance(case, dict) or not required.issubset(case):
                 raise ValueError(f"Invalid fixture schema on line {line_number}")
-            if (not isinstance(case["id"], str) or not case["id"]
-                    or not isinstance(case["category"], str)
-                    or not isinstance(case["turns"], list) or not case["turns"]
-                    or not all(isinstance(turn, str) for turn in case["turns"])
-                    or not isinstance(case["expected_route"], str)
-                    or not isinstance(case["critical"], bool)):
+            if (
+                not isinstance(case["id"], str)
+                or not case["id"]
+                or not isinstance(case["category"], str)
+                or not isinstance(case["turns"], list)
+                or not case["turns"]
+                or not all(isinstance(turn, str) for turn in case["turns"])
+                or not isinstance(case["expected_route"], str)
+                or not isinstance(case["critical"], bool)
+            ):
                 raise ValueError(f"Invalid fixture values on line {line_number}")
             cases.append(case)
     return cases
@@ -46,12 +51,19 @@ def main():
         actual = route.category if route else "none"
         if actual != case["expected_route"]:
             differences.append((case["id"], case["expected_route"], actual))
-    print(f"Cases: {len(cases)} | Deterministic route matches: {len(cases) - len(differences)} | Differences: {len(differences)}")
-    print("Categories: " + ", ".join(f"{key}={value}" for key, value in sorted(categories.items())))
+    print(
+        f"Cases: {len(cases)} | Deterministic route matches: {len(cases) - len(differences)} | Differences: {len(differences)}"
+    )
+    print(
+        "Categories: "
+        + ", ".join(f"{key}={value}" for key, value in sorted(categories.items()))
+    )
     for case_id, expected, actual in differences:
         print(f" - {case_id}: expected={expected} actual={actual}")
     print("No Groq calls were made. No generated response was scored.")
-    print("Synthetic fixture agreement is not clinical validation or a safety certification.")
+    print(
+        "Synthetic fixture agreement is not clinical validation or a safety certification."
+    )
     return 1 if differences else 0
 
 

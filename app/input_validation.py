@@ -1,4 +1,5 @@
 """Conservative request normalization and a separate safety-matching view."""
+
 import unicodedata
 
 # U+200C ZERO WIDTH NON-JOINER and U+200D ZERO WIDTH JOINER are meaningful
@@ -25,7 +26,9 @@ def normalize_message(value: str) -> str:
             continue
         cleaned.append(char)
     normalized = "".join(cleaned).replace("\r", "\n")
-    normalized = " ".join(part.strip() for part in normalized.splitlines() if part.strip())
+    normalized = " ".join(
+        part.strip() for part in normalized.splitlines() if part.strip()
+    )
     normalized = " ".join(normalized.split())
     if not normalized:
         raise ValueError("Message must not be empty.")

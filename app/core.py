@@ -1,4 +1,5 @@
 """Single-turn application boundary shared by serverless and local entry points."""
+
 from __future__ import annotations
 
 from .crisis_resources import format_resources_for_handoff, lookup_resources
@@ -25,17 +26,26 @@ def safety_handoff(
     except ValueError:
         return "Please send a non-empty message as text.", safety_category
     if len(message) > 4_000:
-        return "That message is too long. Please shorten it and try again.", safety_category
+        return (
+            "That message is too long. Please shorten it and try again.",
+            safety_category,
+        )
     state = SafetyState()
     if safety_category is not None:
         if not isinstance(safety_category, str) or safety_category not in RESPONSES:
             raise ValueError("Invalid persisted safety category")
         state.activate(Route(safety_category, RESPONSES[safety_category]))
-    turns = [item["content"] for item in (history or []) if item["role"] == "user"] + [message]
+    turns = [item["content"] for item in (history or []) if item["role"] == "user"] + [
+        message
+    ]
     decision = DEFAULT_PIPELINE.evaluate_input(message, user_turns=turns, state=state)
     if decision.allowed:
         return None, None
-    response = decision.response or state.response() or "I want to check your safety before continuing."
+    response = (
+        decision.response
+        or state.response()
+        or "I want to check your safety before continuing."
+    )
     category = state.active_route.category if state.active_route else decision.category
     if category and not lookup_resources(locale, category=category)["fallback_only"]:
         response += "\n\n" + format_resources_for_handoff(locale, category=category)
@@ -46,7 +56,11 @@ def generate_safe_reply(user_text: str, history=None) -> str:
     """Run provider and output guard after an entry point has completed preflight."""
     try:
         normalized_message = normalize_message(user_text)
-        answer = generate(normalized_message, history=history) if history else generate(normalized_message)
+        answer = (
+            generate(normalized_message, history=history)
+            if history
+            else generate(normalized_message)
+        )
     except Exception:
         DEFAULT_PIPELINE.record_provider_error()
         raise

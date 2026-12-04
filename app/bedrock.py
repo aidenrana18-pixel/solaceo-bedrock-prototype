@@ -1,4 +1,5 @@
 """Bedrock adapter for the isolated Solaceo research prototype."""
+
 import os
 
 import boto3
@@ -21,8 +22,9 @@ CLIENT_CONFIG = Config(
 )
 
 
-
-def _validate_messages(user_text: str, history, reference_context: str | None = None) -> list[dict]:
+def _validate_messages(
+    user_text: str, history, reference_context: str | None = None
+) -> list[dict]:
     if not isinstance(user_text, str) or not user_text.strip():
         raise ValueError("User message must be a non-empty string")
     if len(user_text) > MAX_INPUT_CHARS:
@@ -41,7 +43,11 @@ def _validate_messages(user_text: str, history, reference_context: str | None = 
         role, content = item["role"], item["content"]
         if role not in {"user", "assistant"} or role != expected_role:
             raise ValueError("Conversation history roles are invalid or out of order")
-        if not isinstance(content, str) or not content.strip() or len(content) > MAX_INPUT_CHARS:
+        if (
+            not isinstance(content, str)
+            or not content.strip()
+            or len(content) > MAX_INPUT_CHARS
+        ):
             raise ValueError("Conversation history contains invalid content")
         total_chars += len(content)
         if total_chars > MAX_HISTORY_CHARS:
@@ -54,19 +60,25 @@ def _validate_messages(user_text: str, history, reference_context: str | None = 
     if reference_context:
         total_chars += len(reference_context)
         if total_chars > MAX_HISTORY_CHARS:
-            raise ValueError("Conversation history and reference material exceed the allowed size")
+            raise ValueError(
+                "Conversation history and reference material exceed the allowed size"
+            )
         user_text = attach_untrusted_reference(user_text, reference_context)
     messages.append({"role": "user", "content": user_text})
     return messages
 
 
-def generate(user_text: str, history=None, *, reference_context: str | None = None) -> str:
+def generate(
+    user_text: str, history=None, *, reference_context: str | None = None
+) -> str:
     messages = _validate_messages(user_text, history, reference_context)
     client = boto3.client("bedrock-runtime", region_name=REGION, config=CLIENT_CONFIG)
     result = client.converse(
         modelId=MODEL_ID,
         system=[{"text": SYSTEM}],
-        messages=[{"role": m["role"], "content": [{"text": m["content"]}]} for m in messages],
+        messages=[
+            {"role": m["role"], "content": [{"text": m["content"]}]} for m in messages
+        ],
         inferenceConfig={"maxTokens": 350, "temperature": 0.2, "topP": 0.9},
     )
     try:

@@ -1,4 +1,5 @@
 """Explicit in-memory safety state lifecycle for the research prototype."""
+
 from dataclasses import dataclass
 
 from .safety import Route
@@ -13,6 +14,7 @@ _PRIORITY = {
     "emergency": 4,
 }
 
+
 @dataclass
 class SafetyState:
     status: str = "clear"
@@ -24,7 +26,9 @@ class SafetyState:
             self.status = "active"
             self.active_route = route
             self.activation_count += 1
-        elif self.active_route and _PRIORITY.get(route.category, 1) > _PRIORITY.get(self.active_route.category, 1):
+        elif self.active_route and _PRIORITY.get(route.category, 1) > _PRIORITY.get(
+            self.active_route.category, 1
+        ):
             # Escalate if a later turn introduces a more urgent safety category.
             self.active_route = route
             self.activation_count += 1

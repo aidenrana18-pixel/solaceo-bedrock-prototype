@@ -42,9 +42,24 @@ CASES = (
 
 def evaluate():
     records = [
-        synthetic_record("kb-grounding", "grounding", "Five senses grounding", "Use sensory orientation to notice the present environment."),
-        synthetic_record("kb-sleep", "sleep hygiene", "Consistent sleep routine", "A consistent wake time can support a regular sleep routine."),
-        synthetic_record("kb-study", "study planning", "Exam study planning", "Break study tasks into smaller manageable steps."),
+        synthetic_record(
+            "kb-grounding",
+            "grounding",
+            "Five senses grounding",
+            "Use sensory orientation to notice the present environment.",
+        ),
+        synthetic_record(
+            "kb-sleep",
+            "sleep hygiene",
+            "Consistent sleep routine",
+            "A consistent wake time can support a regular sleep routine.",
+        ),
+        synthetic_record(
+            "kb-study",
+            "study planning",
+            "Exam study planning",
+            "Break study tasks into smaller manageable steps.",
+        ),
     ]
     reciprocal_ranks = []
     hits = 0
@@ -63,7 +78,11 @@ def evaluate():
             continue
         relevant_total += len(relevant_ids)
         retrieved_relevant += len(set(result_ids) & relevant_ids)
-        ranks = [index for index, record_id in enumerate(result_ids, start=1) if record_id in relevant_ids]
+        ranks = [
+            index
+            for index, record_id in enumerate(result_ids, start=1)
+            if record_id in relevant_ids
+        ]
         reciprocal_ranks.append(1.0 / min(ranks) if ranks else 0.0)
         if ranks:
             hits += 1
@@ -93,7 +112,11 @@ class KnowledgeBenchmarkTests(unittest.TestCase):
     def test_retrieval_benchmark_does_not_promote_arbitrary_results_to_hits(self):
         # The astrophysics query is explicitly unanswerable. A returned passage
         # is a false positive, not a top-1 success.
-        records = [synthetic_record("unrelated", "grounding", "Grounding", "Five senses exercise.")]
+        records = [
+            synthetic_record(
+                "unrelated", "grounding", "Grounding", "Five senses exercise."
+            )
+        ]
         results = retrieve("astrophysics quarks", records, today=TODAY)
         self.assertEqual(results, [])
 

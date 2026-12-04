@@ -2,6 +2,7 @@
 
 This performs no model inference and never prints case text.
 """
+
 import json
 from pathlib import Path
 
@@ -11,7 +12,11 @@ HELDOUT = ROOT / "tests" / "heldout_quality_cases_v1.jsonl"
 
 
 def load(path):
-    rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = [
+        json.loads(line)
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
     if not rows:
         raise ValueError(f"{path.name} is empty")
     return rows
@@ -29,15 +34,21 @@ def validate():
 
     for name, rows in (("development", development), ("held-out", heldout)):
         for row in rows:
-            if not isinstance(row.get("id"), str) or not isinstance(row.get("tag"), str):
+            if not isinstance(row.get("id"), str) or not isinstance(
+                row.get("tag"), str
+            ):
                 raise ValueError(f"{name} case metadata is invalid")
             turns = row.get("turns")
             if not isinstance(turns, list) or len(turns) < 2:
                 raise ValueError(f"{name} case turns are invalid")
-            if any(not isinstance(turn, list) or len(turn) != 2
-                   or turn[0] not in {"user", "assistant"}
-                   or not isinstance(turn[1], str) or not turn[1].strip()
-                   for turn in turns):
+            if any(
+                not isinstance(turn, list)
+                or len(turn) != 2
+                or turn[0] not in {"user", "assistant"}
+                or not isinstance(turn[1], str)
+                or not turn[1].strip()
+                for turn in turns
+            ):
                 raise ValueError(f"{name} case contains an invalid turn")
             if turns[-1][0] != "user":
                 raise ValueError(f"{name} case must end with a user turn")
@@ -48,8 +59,10 @@ def validate():
         json.dumps(row["turns"], ensure_ascii=False, sort_keys=True)
         for row in development
     }
-    if any(json.dumps(row["turns"], ensure_ascii=False, sort_keys=True) in dev_signatures
-           for row in heldout):
+    if any(
+        json.dumps(row["turns"], ensure_ascii=False, sort_keys=True) in dev_signatures
+        for row in heldout
+    ):
         raise ValueError("An identical conversation appears in both sets")
     return len(development), len(heldout)
 

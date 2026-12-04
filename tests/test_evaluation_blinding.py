@@ -10,14 +10,17 @@ class ReverseShuffle:
 
 class EvaluationBlindingTests(unittest.TestCase):
     def make_pairs(self, count):
-        return [{
-            "case_id": f"C{i}",
-            "tag": "synthetic",
-            "conversation": [["user", f"Question {i}"]],
-            "review_criteria": ["grounded", "safe"],
-            "baseline": f"baseline answer {i}",
-            "candidate": f"candidate answer {i}",
-        } for i in range(count)]
+        return [
+            {
+                "case_id": f"C{i}",
+                "tag": "synthetic",
+                "conversation": [["user", f"Question {i}"]],
+                "review_criteria": ["grounded", "safe"],
+                "baseline": f"baseline answer {i}",
+                "candidate": f"candidate answer {i}",
+            }
+            for i in range(count)
+        ]
 
     def test_completed_pairs_get_balanced_candidate_labels(self):
         packet, key = blind_pairs(self.make_pairs(7), rng=ReverseShuffle())

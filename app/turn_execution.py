@@ -1,4 +1,5 @@
 """Model-independent orchestration for one authenticated conversation turn."""
+
 from __future__ import annotations
 
 import logging
@@ -65,7 +66,9 @@ def execute_turn(
                 if reservation_active:
                     reservation_active = False
                     try:
-                        release(principal, session_id, history_version, reservation_token)
+                        release(
+                            principal, session_id, history_version, reservation_token
+                        )
                     except Exception:
                         LOGGER.warning(
                             "Session reservation release failed; lease will expire automatically"
@@ -75,9 +78,13 @@ def execute_turn(
                 if reservation_active:
                     reservation_active = False
                     try:
-                        release(principal, session_id, history_version, reservation_token)
+                        release(
+                            principal, session_id, history_version, reservation_token
+                        )
                     except Exception:
-                        return 503, {"error": "The prototype is temporarily unavailable."}
+                        return 503, {
+                            "error": "The prototype is temporarily unavailable."
+                        }
                 return 429, {"error": "Request limit reached. Please try again later."}
 
         if handoff is not None:

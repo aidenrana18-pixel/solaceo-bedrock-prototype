@@ -1,4 +1,5 @@
 """Tests for deterministic local configuration loading."""
+
 import os
 import tempfile
 import unittest
@@ -18,7 +19,9 @@ class LocalEnvironmentLoadingTests(unittest.TestCase):
                 "SOLACEO_CONFIG_QUOTED='quoted value'\n",
                 encoding="utf-8",
             )
-            with patch.dict(os.environ, {"SOLACEO_CONFIG_TEST": "from-shell"}, clear=False):
+            with patch.dict(
+                os.environ, {"SOLACEO_CONFIG_TEST": "from-shell"}, clear=False
+            ):
                 for key in ("SOLACEO_CONFIG_EQUALS", "SOLACEO_CONFIG_QUOTED"):
                     os.environ.pop(key, None)
                 load_local_env(path)

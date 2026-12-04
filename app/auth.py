@@ -1,4 +1,5 @@
 """Trust boundary for API Gateway HTTP API JWT authorizer claims."""
+
 import os
 import time
 
@@ -7,8 +8,10 @@ from .consumer_identity import IdentityError, resolve_consumer_key
 EXPECTED_ISSUER = os.getenv("OIDC_ISSUER", "")
 EXPECTED_AUDIENCE = os.getenv("OIDC_AUDIENCE", "")
 
+
 class AuthenticationError(ValueError):
     pass
+
 
 def consumer_key_from_event(event, *, now=None, issuer=None, audience=None):
     """Use claims only from API Gateway's configured JWT authorizer context."""
@@ -22,8 +25,10 @@ def consumer_key_from_event(event, *, now=None, issuer=None, audience=None):
         raise AuthenticationError("OIDC issuer and audience are not configured")
     try:
         return resolve_consumer_key(
-            claims, expected_issuer=expected_issuer,
+            claims,
+            expected_issuer=expected_issuer,
             expected_audience=expected_audience,
-            now=int(time.time() if now is None else now))
+            now=int(time.time() if now is None else now),
+        )
     except IdentityError as exc:
         raise AuthenticationError("Verified identity claims are invalid") from exc

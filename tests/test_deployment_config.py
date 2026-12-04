@@ -18,7 +18,9 @@ class DeploymentConfigurationTests(unittest.TestCase):
         self.assertIn("ALLOW_USER_SRP_AUTH", TEMPLATE)
         self.assertIn("Type: AWS::SecretsManager::Secret", TEMPLATE)
         self.assertIn("PasswordLength: 64", TEMPLATE)
-        self.assertIn("SOLACEO_HISTORY_SIGNING_SECRET_ARN: !Ref HistorySigningSecret", TEMPLATE)
+        self.assertIn(
+            "SOLACEO_HISTORY_SIGNING_SECRET_ARN: !Ref HistorySigningSecret", TEMPLATE
+        )
         self.assertNotIn("  HistorySigningSecretArn:\n    Type: String", TEMPLATE)
         self.assertIn("CognitoJwtAuthorizer", TEMPLATE)
         self.assertIn("OIDC_AUDIENCE: !Ref CognitoUserPoolClient", TEMPLATE)
@@ -27,8 +29,13 @@ class DeploymentConfigurationTests(unittest.TestCase):
         self.assertIn("Default: 25", TEMPLATE)
 
     def test_bedrock_permission_is_scoped_to_selected_model_and_stack_region(self):
-        self.assertIn('!Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${BedrockModelId}"', TEMPLATE)
-        self.assertNotIn("ap-southeast-2::foundation-model/amazon.nova-lite-v1:0", TEMPLATE)
+        self.assertIn(
+            '!Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${BedrockModelId}"',
+            TEMPLATE,
+        )
+        self.assertNotIn(
+            "ap-southeast-2::foundation-model/amazon.nova-lite-v1:0", TEMPLATE
+        )
 
     def test_api_gateway_server_errors_trigger_content_free_alarm(self):
         self.assertIn("ApiGateway5xxAlarm:", TEMPLATE)

@@ -3,6 +3,7 @@
 Reads GEMINI_API_KEY from the process environment or a local gitignored .env.
 Never logs request or response content.
 """
+
 import json
 import os
 from urllib.error import HTTPError, URLError
@@ -25,8 +26,9 @@ MAX_HISTORY_CHARS = 12_000
 MAX_PROVIDER_RESPONSE_BYTES = 128_000
 
 
-
-def _validate_messages(user_text: str, history=None, reference_context: str | None = None) -> list[dict]:
+def _validate_messages(
+    user_text: str, history=None, reference_context: str | None = None
+) -> list[dict]:
     if not isinstance(user_text, str) or not user_text.strip():
         raise ValueError("User message must be a non-empty string")
     if len(user_text) > MAX_INPUT_CHARS:
@@ -44,42 +46,60 @@ def _validate_messages(user_text: str, history=None, reference_context: str | No
         role, content = item["role"], item["content"]
         if role not in {"user", "assistant"} or role != expected:
             raise ValueError("Conversation history roles are invalid or out of order")
-        if not isinstance(content, str) or not content.strip() or len(content) > MAX_INPUT_CHARS:
+        if (
+            not isinstance(content, str)
+            or not content.strip()
+            or len(content) > MAX_INPUT_CHARS
+        ):
             raise ValueError("Conversation history contains invalid content")
         total += len(content)
         if total > MAX_HISTORY_CHARS:
             raise ValueError("Conversation history exceeds the allowed size")
-        contents.append({"role": "user" if role == "user" else "model",
-                         "parts": [{"text": content}]})
+        contents.append(
+            {
+                "role": "user" if role == "user" else "model",
+                "parts": [{"text": content}],
+            }
+        )
         expected = "assistant" if role == "user" else "user"
     if contents and expected != "user":
         raise ValueError("Conversation history must end with an assistant response")
     if reference_context:
         total += len(reference_context)
         if total > MAX_HISTORY_CHARS:
-            raise ValueError("Conversation history and reference material exceed the allowed size")
+            raise ValueError(
+                "Conversation history and reference material exceed the allowed size"
+            )
         user_text = attach_untrusted_reference(user_text, reference_context)
     return contents + [{"role": "user", "parts": [{"text": user_text}]}]
 
 
-def generate(user_text: str, history=None, *, reference_context: str | None = None) -> str:
+def generate(
+    user_text: str, history=None, *, reference_context: str | None = None
+) -> str:
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("Gemini provider is not configured")
     contents = _validate_messages(user_text, history, reference_context)
-    payload = json.dumps({
-        "systemInstruction": {"parts": [{"text": SYSTEM}]},
-        "contents": contents,
-        "generationConfig": {
-            "maxOutputTokens": 260,
-            "temperature": 0.1,
-            "topP": 0.8,
-        },
-    }).encode("utf-8")
+    payload = json.dumps(
+        {
+            "systemInstruction": {"parts": [{"text": SYSTEM}]},
+            "contents": contents,
+            "generationConfig": {
+                "maxOutputTokens": 260,
+                "temperature": 0.1,
+                "topP": 0.8,
+            },
+        }
+    ).encode("utf-8")
     request = Request(
         f"{API_URL}/{MODEL_ID}:generateContent",
         data=payload,
-        headers={"x-goog-api-key": api_key, "Content-Type": "application/json", "Accept": "application/json"},
+        headers={
+            "x-goog-api-key": api_key,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
         method="POST",
     )
     try:
@@ -96,7 +116,9 @@ def generate(user_text: str, history=None, *, reference_context: str | None = No
     except (UnicodeDecodeError, json.JSONDecodeError):
         raise RuntimeError("Gemini returned an invalid response") from None
     try:
-        text = "".join(part.get("text", "") for part in result["candidates"][0]["content"]["parts"])
+        text = "".join(
+            part.get("text", "") for part in result["candidates"][0]["content"]["parts"]
+        )
     except (KeyError, TypeError, IndexError):
         raise ValueError("Gemini returned an invalid response shape") from None
     if not isinstance(text, str) or not text.strip():

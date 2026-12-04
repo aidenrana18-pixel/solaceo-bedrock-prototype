@@ -62,7 +62,9 @@ class KnowledgeStoreTests(unittest.TestCase):
         row = self._row()
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "registry.jsonl"
-            path.write_text("\n".join(json.dumps(row) for _ in range(2)), encoding="utf-8")
+            path.write_text(
+                "\n".join(json.dumps(row) for _ in range(2)), encoding="utf-8"
+            )
             with self.assertRaisesRegex(ValueError, "duplicate"):
                 load_registry(path)
 
@@ -74,7 +76,9 @@ class KnowledgeStoreTests(unittest.TestCase):
                 load_registry(path)
 
     def test_default_registry_is_empty_and_does_not_claim_verified_content(self):
-        with patch("app.knowledge_store._REGISTRY", Path("/nonexistent/solaceo-registry.jsonl")):
+        with patch(
+            "app.knowledge_store._REGISTRY", Path("/nonexistent/solaceo-registry.jsonl")
+        ):
             context, ids = retrieve_reference_context_with_ids("grounding")
         self.assertEqual(context, "")
         self.assertEqual(ids, [])

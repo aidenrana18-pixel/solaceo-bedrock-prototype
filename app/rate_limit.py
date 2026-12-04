@@ -1,4 +1,5 @@
 """Privacy-minimizing, transactional per-AWS-principal request quotas."""
+
 import hashlib
 import os
 import time
@@ -40,26 +41,33 @@ def consume_quota(principal: str, now: int | None = None, table=None) -> bool:
     )
     updates = []
     for bucket, limit, ttl in buckets:
-        updates.append({
-            "Update": {
-                "TableName": table_name,
-                "Key": {"quota_key": bucket},
-                "UpdateExpression": "SET expires_at = :ttl ADD request_count :one",
-                "ConditionExpression": "attribute_not_exists(request_count) OR request_count < :limit",
-                "ExpressionAttributeValues": {":ttl": ttl, ":one": 1, ":limit": limit},
+        updates.append(
+            {
+                "Update": {
+                    "TableName": table_name,
+                    "Key": {"quota_key": bucket},
+                    "UpdateExpression": "SET expires_at = :ttl ADD request_count :one",
+                    "ConditionExpression": "attribute_not_exists(request_count) OR request_count < :limit",
+                    "ExpressionAttributeValues": {
+                        ":ttl": ttl,
+                        ":one": 1,
+                        ":limit": limit,
+                    },
+                }
             }
-        })
+        )
     try:
         client.transact_write_items(TransactItems=updates)
     except ClientError as exc:
         error = exc.response.get("Error", {}).get("Code")
         if error == "TransactionCanceledException":
             reasons = exc.response.get("CancellationReasons") or []
-            if any(reason.get("Code") == "ConditionalCheckFailed" for reason in reasons):
+            if any(
+                reason.get("Code") == "ConditionalCheckFailed" for reason in reasons
+            ):
                 return False
         raise
     return True
-
 
 
 def _session_item_key(principal: str, session_id: str) -> str:
@@ -73,7 +81,11 @@ def _session_item_key(principal: str, session_id: str) -> str:
 
 def _reservation_token_digest(expected_version: int, reservation_token: str) -> str:
     """Validate a lease owner token and return only its storage-safe digest."""
-    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 0:
+    if (
+        isinstance(expected_version, bool)
+        or not isinstance(expected_version, int)
+        or expected_version < 0
+    ):
         raise ValueError("A valid session version is required")
     if not isinstance(reservation_token, str) or len(reservation_token) < 24:
         raise ValueError("A valid reservation token is required")
@@ -96,7 +108,11 @@ def reserve_session_turn(
     crashed invocation; no transcript or model output is persisted.
     """
     token_digest = _reservation_token_digest(expected_version, reservation_token)
-    if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, int) or not 1 <= lease_seconds <= 30:
+    if (
+        isinstance(lease_seconds, bool)
+        or not isinstance(lease_seconds, int)
+        or not 1 <= lease_seconds <= 30
+    ):
         raise ValueError("Session lease must be between 1 and 30 seconds")
     if not TABLE_NAME and table is None:
         raise RuntimeError("Rate-limit table is not configured")
@@ -128,7 +144,10 @@ def reserve_session_turn(
             ExpressionAttributeValues=values,
         )
     except ClientError as exc:
-        if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+        if (
+            exc.response.get("Error", {}).get("Code")
+            == "ConditionalCheckFailedException"
+        ):
             return False
         raise
     return True
@@ -163,7 +182,10 @@ def commit_session_turn(
             },
         )
     except ClientError as exc:
-        if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+        if (
+            exc.response.get("Error", {}).get("Code")
+            == "ConditionalCheckFailedException"
+        ):
             return False
         raise
     return True
@@ -187,10 +209,16 @@ def release_session_turn(
             Key={"quota_key": _session_item_key(principal, session_id)},
             UpdateExpression="REMOVE pending_token, pending_until",
             ConditionExpression="session_version = :expected AND pending_token = :token",
-            ExpressionAttributeValues={":expected": expected_version, ":token": token_digest},
+            ExpressionAttributeValues={
+                ":expected": expected_version,
+                ":token": token_digest,
+            },
         )
     except ClientError as exc:
-        if exc.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+        if (
+            exc.response.get("Error", {}).get("Code")
+            == "ConditionalCheckFailedException"
+        ):
             return False
         raise
     return True

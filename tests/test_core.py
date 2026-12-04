@@ -11,7 +11,10 @@ class CorePolicyBoundaryTests(unittest.TestCase):
         self.assertIn("immediate danger", result)
         generate.assert_not_called()
 
-    @patch("app.core.generate", return_value="That sounds difficult. What feels most pressing?")
+    @patch(
+        "app.core.generate",
+        return_value="That sounds difficult. What feels most pressing?",
+    )
     def test_normal_message_reaches_model(self, generate):
         result = reply("I feel overwhelmed about exams")
         self.assertIn("What feels most pressing", result)
@@ -29,10 +32,10 @@ class CorePolicyBoundaryTests(unittest.TestCase):
         self.assertEqual(generate.call_args_list[0].args[0], "café")
         self.assertEqual(generate.call_args_list[1].args[0], "क्\u200dष")
 
-
     @patch("app.core.generate")
     def test_signed_safety_state_persists_and_escalates(self, generate):
         from app.core import reply_with_state
+
         ordinary, category = reply_with_state(
             "Can we talk about my study schedule?", safety_category="self_harm"
         )
@@ -45,6 +48,7 @@ class CorePolicyBoundaryTests(unittest.TestCase):
         self.assertEqual(escalated, "emergency")
         self.assertIn("could be urgent", urgent)
         generate.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

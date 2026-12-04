@@ -3,6 +3,7 @@
 The provider key is read from the process environment or a local, gitignored
 .env file. Never log request or response content.
 """
+
 import json
 import os
 from urllib.error import HTTPError, URLError
@@ -26,8 +27,9 @@ MAX_HISTORY_CHARS = 12_000
 MAX_PROVIDER_RESPONSE_BYTES = 128_000
 
 
-
-def _validate_messages(user_text: str, history=None, reference_context: str | None = None) -> list[dict]:
+def _validate_messages(
+    user_text: str, history=None, reference_context: str | None = None
+) -> list[dict]:
     if not isinstance(user_text, str) or not user_text.strip():
         raise ValueError("User message must be a non-empty string")
     if len(user_text) > MAX_INPUT_CHARS:
@@ -46,7 +48,11 @@ def _validate_messages(user_text: str, history=None, reference_context: str | No
         role, content = item["role"], item["content"]
         if role not in {"user", "assistant"} or role != expected_role:
             raise ValueError("Conversation history roles are invalid or out of order")
-        if not isinstance(content, str) or not content.strip() or len(content) > MAX_INPUT_CHARS:
+        if (
+            not isinstance(content, str)
+            or not content.strip()
+            or len(content) > MAX_INPUT_CHARS
+        ):
             raise ValueError("Conversation history contains invalid content")
         total_chars += len(content)
         if total_chars > MAX_HISTORY_CHARS:
@@ -59,24 +65,34 @@ def _validate_messages(user_text: str, history=None, reference_context: str | No
     if reference_context:
         total_chars += len(reference_context)
         if total_chars > MAX_HISTORY_CHARS:
-            raise ValueError("Conversation history and reference material exceed the allowed size")
+            raise ValueError(
+                "Conversation history and reference material exceed the allowed size"
+            )
         user_text = attach_untrusted_reference(user_text, reference_context)
-    return [{"role": "system", "content": SYSTEM}, *messages, {"role": "user", "content": user_text}]
+    return [
+        {"role": "system", "content": SYSTEM},
+        *messages,
+        {"role": "user", "content": user_text},
+    ]
 
 
-def generate(user_text: str, history=None, *, reference_context: str | None = None) -> str:
+def generate(
+    user_text: str, history=None, *, reference_context: str | None = None
+) -> str:
     api_key = os.getenv("GROQ_API_KEY")
     if not api_key:
         raise RuntimeError("Groq provider is not configured")
     messages = _validate_messages(user_text, history, reference_context)
-    payload = json.dumps({
-        "model": MODEL_ID,
-        "messages": messages,
-        "max_tokens": 350,
-        "temperature": 0.2,
-        "top_p": 0.9,
-        "stream": False,
-    }).encode("utf-8")
+    payload = json.dumps(
+        {
+            "model": MODEL_ID,
+            "messages": messages,
+            "max_tokens": 350,
+            "temperature": 0.2,
+            "top_p": 0.9,
+            "stream": False,
+        }
+    ).encode("utf-8")
     request = Request(
         API_URL,
         data=payload,

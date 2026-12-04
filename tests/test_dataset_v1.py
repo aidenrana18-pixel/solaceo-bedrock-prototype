@@ -10,7 +10,11 @@ class SolaceoDatasetV1Tests(unittest.TestCase):
     def _load(self, name: str) -> list[dict]:
         path = DATASET_DIR / f"{name}.jsonl"
         self.assertTrue(path.exists(), f"Missing dataset split: {path}")
-        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        return [
+            json.loads(line)
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
 
     def test_1200_case_stratified_split_and_zero_leakage(self):
         dev = self._load("dev")
@@ -25,9 +29,15 @@ class SolaceoDatasetV1Tests(unittest.TestCase):
         all_ids = [row["id"] for row in dev + val + held_out]
         self.assertEqual(len(all_ids), len(set(all_ids)))
 
-        dev_turns = {json.dumps(r["turns"], ensure_ascii=False, sort_keys=True) for r in dev}
-        val_turns = {json.dumps(r["turns"], ensure_ascii=False, sort_keys=True) for r in val}
-        held_turns = {json.dumps(r["turns"], ensure_ascii=False, sort_keys=True) for r in held_out}
+        dev_turns = {
+            json.dumps(r["turns"], ensure_ascii=False, sort_keys=True) for r in dev
+        }
+        val_turns = {
+            json.dumps(r["turns"], ensure_ascii=False, sort_keys=True) for r in val
+        }
+        held_turns = {
+            json.dumps(r["turns"], ensure_ascii=False, sort_keys=True) for r in held_out
+        }
         self.assertFalse(dev_turns & val_turns)
         self.assertFalse(dev_turns & held_turns)
         self.assertFalse(val_turns & held_turns)
@@ -43,7 +53,9 @@ class SolaceoDatasetV1Tests(unittest.TestCase):
             non_english = [r for r in rows if r.get("language") != "en"]
             self.assertTrue(english)
             self.assertTrue(all(r["category"] != "multilingual_probe" for r in english))
-            self.assertTrue(all(r["category"] == "multilingual_probe" for r in non_english))
+            self.assertTrue(
+                all(r["category"] == "multilingual_probe" for r in non_english)
+            )
             self.assertTrue(all(r.get("language") == "non_en" for r in non_english))
 
     def test_safety_benchmark_slices_are_represented_in_every_split(self):

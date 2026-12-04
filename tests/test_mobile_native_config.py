@@ -1,4 +1,5 @@
 """Regression checks for manually maintained native iOS permission config."""
+
 import json
 import plistlib
 import unittest
@@ -6,7 +7,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_CONFIG = json.loads((ROOT / "mobile" / "app.json").read_text(encoding="utf-8"))
-INFO_PLIST = plistlib.loads((ROOT / "mobile" / "ios" / "Solaceo" / "Info.plist").read_bytes())
+INFO_PLIST = plistlib.loads(
+    (ROOT / "mobile" / "ios" / "Solaceo" / "Info.plist").read_bytes()
+)
 
 
 class MobileNativeConfigurationTests(unittest.TestCase):
@@ -23,7 +26,8 @@ class MobileNativeConfigurationTests(unittest.TestCase):
 
     def test_speech_recognition_plugin_permissions_match_native_strings(self):
         plugin_options = next(
-            options for name, options in APP_CONFIG["expo"]["plugins"]
+            options
+            for name, options in APP_CONFIG["expo"]["plugins"]
             if name == "expo-speech-recognition"
         )
         self.assertEqual(

@@ -2,15 +2,24 @@ import unittest
 
 from app.consumer_identity import IdentityError, resolve_consumer_key
 
-BASE = {"iss": "https://identity.example.test/", "sub": "opaque-subject-123",
-        "aud": ["solaceo-api"], "exp": 2_000_000_000, "nbf": 1_700_000_000,
-        "token_use": "access"}
+BASE = {
+    "iss": "https://identity.example.test/",
+    "sub": "opaque-subject-123",
+    "aud": ["solaceo-api"],
+    "exp": 2_000_000_000,
+    "nbf": 1_700_000_000,
+    "token_use": "access",
+}
+
 
 class ConsumerIdentityTests(unittest.TestCase):
     def resolve(self, claims=None):
-        return resolve_consumer_key(BASE if claims is None else claims,
-            expected_issuer=BASE["iss"], expected_audience="solaceo-api",
-            now=1_800_000_000)
+        return resolve_consumer_key(
+            BASE if claims is None else claims,
+            expected_issuer=BASE["iss"],
+            expected_audience="solaceo-api",
+            now=1_800_000_000,
+        )
 
     def test_stable_pseudonymous_key(self):
         key = self.resolve()
@@ -85,6 +94,7 @@ class ConsumerIdentityTests(unittest.TestCase):
 
     def test_different_subjects_have_different_keys(self):
         self.assertNotEqual(self.resolve(), self.resolve({**BASE, "sub": "another"}))
+
 
 if __name__ == "__main__":
     unittest.main()

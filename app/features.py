@@ -3,6 +3,7 @@
 These helpers do not diagnose, score risk, call a model, or persist user input.
 They are product affordances, not treatment or clinical interventions.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -16,11 +17,27 @@ class Feature:
 
 
 FEATURES = (
-    Feature("check_in", "Quick check-in", "Name what is present without scoring or judging it."),
-    Feature("grounding", "Five-senses grounding", "A short optional orientation exercise."),
-    Feature("journal", "Guided reflection", "A single prompt to help organize thoughts."),
-    Feature("intention", "Conversation intention", "Choose what would make this conversation useful."),
-    Feature("wrap_up", "Gentle wrap-up", "Identify one takeaway or next step before leaving."),
+    Feature(
+        "check_in",
+        "Quick check-in",
+        "Name what is present without scoring or judging it.",
+    ),
+    Feature(
+        "grounding", "Five-senses grounding", "A short optional orientation exercise."
+    ),
+    Feature(
+        "journal", "Guided reflection", "A single prompt to help organize thoughts."
+    ),
+    Feature(
+        "intention",
+        "Conversation intention",
+        "Choose what would make this conversation useful.",
+    ),
+    Feature(
+        "wrap_up",
+        "Gentle wrap-up",
+        "Identify one takeaway or next step before leaving.",
+    ),
 )
 
 
@@ -33,7 +50,12 @@ def quick_check_in() -> dict[str, object]:
     """Offer neutral labels; deliberately no mood score or inferred diagnosis."""
     return {
         "prompt": "What would you like to check in about?",
-        "choices": ("What is happening", "What I need right now", "Something practical", "I am not sure yet"),
+        "choices": (
+            "What is happening",
+            "What I need right now",
+            "Something practical",
+            "I am not sure yet",
+        ),
         "skippable": True,
     }
 
@@ -70,7 +92,12 @@ def reflection_prompt(topic: str = "open") -> str:
 def conversation_intention() -> dict[str, object]:
     return {
         "prompt": "What would make this conversation useful?",
-        "choices": ("Be heard", "Sort through a situation", "Explore options", "Work out a practical next step"),
+        "choices": (
+            "Be heard",
+            "Sort through a situation",
+            "Explore options",
+            "Work out a practical next step",
+        ),
         "skippable": True,
     }
 

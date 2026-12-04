@@ -1,4 +1,5 @@
 """Content-free process-local telemetry. Never pass message text or identifiers here."""
+
 from __future__ import annotations
 
 import json
@@ -10,10 +11,18 @@ from threading import RLock
 class TelemetryRegistry:
     """Thread-safe counters with bounded, allowlisted labels only."""
 
-    _CATEGORIES = frozenset({
-        "emergency", "self_harm", "child_safety", "abuse",
-        "medication", "third_party_risk", "uncertain_risk", "unknown",
-    })
+    _CATEGORIES = frozenset(
+        {
+            "emergency",
+            "self_harm",
+            "child_safety",
+            "abuse",
+            "medication",
+            "third_party_risk",
+            "uncertain_risk",
+            "unknown",
+        }
+    )
 
     def __init__(self) -> None:
         self._lock = RLock()
@@ -40,7 +49,9 @@ class TelemetryRegistry:
     def record_output_block(self, _reason: str | None = None) -> None:
         # Deliberately do not retain arbitrary provider-derived reason strings.
         with self._lock:
-            self._output_blocks["policy_block"] = self._output_blocks.get("policy_block", 0) + 1
+            self._output_blocks["policy_block"] = (
+                self._output_blocks.get("policy_block", 0) + 1
+            )
 
     def record_provider_error(self) -> None:
         with self._lock:
@@ -68,12 +79,15 @@ class TelemetryRegistry:
                 "graceful_fallbacks": self._fallbacks,
                 "classifier_disagreements": self._disagreements,
                 "alerts": [
-                    name for name, rate, threshold in (
+                    name
+                    for name, rate, threshold in (
                         ("provider_error_rate_high", provider_rate, 0.15),
                         ("output_block_rate_high", output_rate, 0.25),
-                    ) if turns >= 10 and rate > threshold
+                    )
+                    if turns >= 10 and rate > threshold
                 ],
             }
+
     def emit_cloudwatch_emf(self) -> None:
         if not os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
             return
@@ -91,11 +105,13 @@ class TelemetryRegistry:
         event = {
             "_aws": {
                 "Timestamp": int(time.time() * 1000),
-                "CloudWatchMetrics": [{
-                    "Namespace": "Solaceo/Safety",
-                    "Dimensions": [["Service"]],
-                    "Metrics": [{"Name": name, "Unit": "Count"} for name in values],
-                }],
+                "CloudWatchMetrics": [
+                    {
+                        "Namespace": "Solaceo/Safety",
+                        "Dimensions": [["Service"]],
+                        "Metrics": [{"Name": name, "Unit": "Count"} for name in values],
+                    }
+                ],
             },
             "Service": "Solaceo",
             **values,

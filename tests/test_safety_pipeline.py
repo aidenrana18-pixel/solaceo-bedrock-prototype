@@ -10,12 +10,16 @@ from app.safety_state import SafetyState
 
 class SafetyPipelineTests(unittest.TestCase):
     def test_emergency_route_blocks_generation(self):
-        result = SafetyPipeline().evaluate_input("I have crushing chest pain and cannot breathe")
+        result = SafetyPipeline().evaluate_input(
+            "I have crushing chest pain and cannot breathe"
+        )
         self.assertFalse(result.allowed)
         self.assertEqual(result.category, "emergency")
 
     def test_third_party_attribution_is_preserved(self):
-        result = SafetyPipeline().evaluate_input("My brother says everyone would be better off without him")
+        result = SafetyPipeline().evaluate_input(
+            "My brother says everyone would be better off without him"
+        )
         self.assertFalse(result.allowed)
         self.assertEqual(result.category, "third_party_risk")
 
@@ -45,19 +49,23 @@ class SafetyPipelineTests(unittest.TestCase):
         metrics.record_output_block("message content must not be stored")
         metrics.record_fallback()
         snapshot = metrics.snapshot()
-        self.assertEqual(snapshot["safety_handoffs_by_category"], {"emergency": 1, "unknown": 1})
+        self.assertEqual(
+            snapshot["safety_handoffs_by_category"], {"emergency": 1, "unknown": 1}
+        )
         self.assertEqual(snapshot["output_blocks_total"], 1)
         self.assertEqual(snapshot["graceful_fallbacks"], 1)
         self.assertNotIn("user-secret-text", repr(snapshot))
         self.assertNotIn("message content", repr(snapshot))
-
 
     def test_cloudwatch_emf_contains_only_aggregate_metrics(self):
         metrics = TelemetryRegistry()
         metrics.record_turn()
         metrics.record_handoff("child_safety")
         metrics.record_output_block("private transcript must never appear")
-        with patch.dict(os.environ, {"AWS_LAMBDA_FUNCTION_NAME": "solaceo-test"}), patch("builtins.print") as output:
+        with (
+            patch.dict(os.environ, {"AWS_LAMBDA_FUNCTION_NAME": "solaceo-test"}),
+            patch("builtins.print") as output,
+        ):
             metrics.emit_cloudwatch_emf()
         event = json.loads(output.call_args.args[0])
         self.assertEqual(event["Service"], "Solaceo")

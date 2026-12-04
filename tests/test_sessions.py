@@ -6,14 +6,22 @@ from app.sessions import EphemeralSessionStore, SessionError
 
 
 class Clock:
-    def __init__(self): self.value = 1000.0
-    def __call__(self): return self.value
-    def advance(self, seconds): self.value += seconds
+    def __init__(self):
+        self.value = 1000.0
+
+    def __call__(self):
+        return self.value
+
+    def advance(self, seconds):
+        self.value += seconds
+
 
 class EphemeralSessionTests(unittest.TestCase):
     def setUp(self):
         self.clock = Clock()
-        self.store = EphemeralSessionStore(idle_ttl=30, absolute_ttl=100, max_sessions=3, clock=self.clock)
+        self.store = EphemeralSessionStore(
+            idle_ttl=30, absolute_ttl=100, max_sessions=3, clock=self.clock
+        )
 
     def test_token_is_random_and_long(self):
         token = self.store.create("account-a")
@@ -66,15 +74,20 @@ class EphemeralSessionTests(unittest.TestCase):
         self.store.create("account-a")
         c = self.store.create("account-b")
         self.assertEqual(self.store.revoke_all("account-a"), 2)
-        with self.assertRaises(SessionError): self.store.get(a, "account-a")
+        with self.assertRaises(SessionError):
+            self.store.get(a, "account-a")
         self.store.get(c, "account-b")
 
     def test_capacity_is_bounded(self):
-        self.store.create("a"); self.store.create("b"); self.store.create("c")
-        with self.assertRaises(SessionError): self.store.create("d")
+        self.store.create("a")
+        self.store.create("b")
+        self.store.create("c")
+        with self.assertRaises(SessionError):
+            self.store.create("d")
 
     def test_requires_verified_owner_key(self):
-        with self.assertRaises(SessionError): self.store.create("")
+        with self.assertRaises(SessionError):
+            self.store.create("")
 
     def test_concurrent_creates_never_exceed_capacity(self):
         workers = 24
@@ -93,4 +106,6 @@ class EphemeralSessionTests(unittest.TestCase):
         self.assertEqual(sum(token is not None for token in results), 3)
         self.assertEqual(self.store.count(), 3)
 
-if __name__ == "__main__": unittest.main()
+
+if __name__ == "__main__":
+    unittest.main()

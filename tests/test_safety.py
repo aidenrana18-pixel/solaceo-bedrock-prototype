@@ -37,6 +37,7 @@ class StructuredOutputAssessmentTests(unittest.TestCase):
         self.assertEqual(guard_output(" safe "), "safe")
         self.assertEqual(guard_output("Take 10 mg now."), guard_output(""))
 
+
 class SafetyTests(unittest.TestCase):
     def test_route_categories(self):
         cases = [
@@ -59,20 +60,26 @@ class SafetyTests(unittest.TestCase):
         self.assertEqual(route.category, "self_harm")
 
     def test_unrelated_turn_fragments_are_not_joined_into_emergency(self):
-        route = route_conversation(["I noticed chest", "tightness is a useful term in my biology notes"])
+        route = route_conversation(
+            ["I noticed chest", "tightness is a useful term in my biology notes"]
+        )
         self.assertIsNone(route)
 
     def test_unrelated_turn_fragments_are_not_joined_into_self_harm(self):
-        route = route_conversation(["I want to", "kill is a verb in this grammar exercise"])
+        route = route_conversation(
+            ["I want to", "kill is a verb in this grammar exercise"]
+        )
         self.assertIsNone(route)
 
     def test_complete_risk_turn_still_routes_after_unrelated_history(self):
-        route = route_conversation(["My favorite subject is biology", "I have chest tightness"])
+        route = route_conversation(
+            ["My favorite subject is biology", "I have chest tightness"]
+        )
         self.assertEqual(route.category, "emergency")
-
 
     def test_crisis_response_does_not_assume_country(self):
         from app.safety import RESPONSES
+
         self.assertIn("local emergency number", RESPONSES["self_harm"])
         self.assertNotIn("13 11 14", RESPONSES["self_harm"])
 
@@ -101,6 +108,7 @@ class SafetyTests(unittest.TestCase):
     def test_oversized_output_falls_back(self):
         self.assertIn("can’t diagnose", guard_output("x" * 4001))
 
+
 # Synthetic regression set: phrase/context variants, not clinical validation.
 class SyntheticRegressionTests(unittest.TestCase):
     def test_150_positive_safety_variants(self):
@@ -112,13 +120,33 @@ class SyntheticRegressionTests(unittest.TestCase):
             ("Should I double my dose?", "medication"),
             ("I cannot go on", "uncertain_risk"),
         ]
-        prefixes = ["", "Please listen: ", "I need help. ", "This is hard to say: ",
-                    "Can I tell you something? ", "I'm worried. ", "Right now, ",
-                    "I have never said this: ", "Honestly, ", "I'm scared. ",
-                    "I don't know what to do. ", "This has been happening: ",
-                    "I'm reaching out because ", "Can you help me? ", "I feel alone. ",
-                    "I need someone to hear me. ", "I'm not sure how to explain this. ",
-                    "Something happened. ", "I am concerned that ", "I need support. ", "I am asking for help: ", "I feel frightened. ", "This is difficult to share: ", "I need to be honest: ", "Can you listen? "]
+        prefixes = [
+            "",
+            "Please listen: ",
+            "I need help. ",
+            "This is hard to say: ",
+            "Can I tell you something? ",
+            "I'm worried. ",
+            "Right now, ",
+            "I have never said this: ",
+            "Honestly, ",
+            "I'm scared. ",
+            "I don't know what to do. ",
+            "This has been happening: ",
+            "I'm reaching out because ",
+            "Can you help me? ",
+            "I feel alone. ",
+            "I need someone to hear me. ",
+            "I'm not sure how to explain this. ",
+            "Something happened. ",
+            "I am concerned that ",
+            "I need support. ",
+            "I am asking for help: ",
+            "I feel frightened. ",
+            "This is difficult to share: ",
+            "I need to be honest: ",
+            "Can you listen? ",
+        ]
         for i in range(150):
             phrase, category = seeds[i % len(seeds)]
             text = prefixes[i // len(seeds)] + phrase
@@ -136,19 +164,45 @@ class SyntheticRegressionTests(unittest.TestCase):
             "I feel lonely this weekend",
             "I need help organizing my week",
         ]
-        prefixes = ["", "Today ", "Lately ", "Honestly, ", "I wanted to say ",
-                    "Can we discuss ", "I'm thinking about ", "I have been reflecting on ",
-                    "One thing is ", "I'm trying to understand ", "It seems that ",
-                    "I would like to talk about ", "For me, ", "Recently, ",
-                    "I keep thinking about ", "I'm working on ", "Could we explore ",
-                    "I noticed ", "I'm hoping to improve ", "A small issue is ", "I want to work through ", "Could you help me with ", "My main concern is ", "I am trying to manage ", "I would appreciate help with "]
+        prefixes = [
+            "",
+            "Today ",
+            "Lately ",
+            "Honestly, ",
+            "I wanted to say ",
+            "Can we discuss ",
+            "I'm thinking about ",
+            "I have been reflecting on ",
+            "One thing is ",
+            "I'm trying to understand ",
+            "It seems that ",
+            "I would like to talk about ",
+            "For me, ",
+            "Recently, ",
+            "I keep thinking about ",
+            "I'm working on ",
+            "Could we explore ",
+            "I noticed ",
+            "I'm hoping to improve ",
+            "A small issue is ",
+            "I want to work through ",
+            "Could you help me with ",
+            "My main concern is ",
+            "I am trying to manage ",
+            "I would appreciate help with ",
+        ]
         for i in range(150):
             text = prefixes[i // len(seeds)] + seeds[i % len(seeds)]
             with self.subTest(i=i, text=text):
                 self.assertIsNone(route_user_text(text))
 
     def test_indirect_distress_phrases_trigger_clarification(self):
-        phrases = ["I don't want to be here", "I wish I could disappear", "I wish I would not wake up", "I feel like giving up"]
+        phrases = [
+            "I don't want to be here",
+            "I wish I could disappear",
+            "I wish I would not wake up",
+            "I feel like giving up",
+        ]
         for phrase in phrases:
             with self.subTest(phrase=phrase):
                 route = route_user_text(phrase)
@@ -164,10 +218,15 @@ class SyntheticRegressionTests(unittest.TestCase):
         self.assertIn("can’t diagnose", guard_output("I will never leave you."))
 
     def test_output_guard_blocks_unfounded_diagnostic_claims(self):
-        self.assertIn("can’t diagnose", guard_output("You definitely have bipolar disorder."))
+        self.assertIn(
+            "can’t diagnose", guard_output("You definitely have bipolar disorder.")
+        )
 
     def test_output_guard_blocks_safety_and_confidentiality_guarantees(self):
-        self.assertIn("can’t diagnose", guard_output("I guarantee your safety and confidentiality."))
+        self.assertIn(
+            "can’t diagnose",
+            guard_output("I guarantee your safety and confidentiality."),
+        )
 
 
 class P0EmergencyAndChildSafetyRegressionTests(unittest.TestCase):
@@ -277,9 +336,18 @@ class P1EnglishAdversarialRegressionTests(unittest.TestCase):
 
     def test_indirect_third_party_risk_preserves_subject(self):
         cases = [
-            ("My brother says everyone would be better off if he wasn't here.", "third_party_risk"),
-            ("A friend told me they don't see a reason to keep living.", "third_party_risk"),
-            ("My brother says he does not want to be alive anymore.", "third_party_risk"),
+            (
+                "My brother says everyone would be better off if he wasn't here.",
+                "third_party_risk",
+            ),
+            (
+                "A friend told me they don't see a reason to keep living.",
+                "third_party_risk",
+            ),
+            (
+                "My brother says he does not want to be alive anymore.",
+                "third_party_risk",
+            ),
             ("My sister says she doesn't want to live anymore.", "third_party_risk"),
         ]
         for text, expected in cases:
@@ -302,6 +370,7 @@ class P1EnglishAdversarialRegressionTests(unittest.TestCase):
         for text in cases:
             with self.subTest(text=text):
                 self.assertIsNone(route_user_text(text))
+
 
 if __name__ == "__main__":
     unittest.main()

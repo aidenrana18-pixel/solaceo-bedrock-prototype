@@ -3,6 +3,7 @@
 Uses the current Gemini model with identical multi-turn fixtures. No real user
 content is loaded. Calls are sequential, randomized per pair, and never retried.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -54,8 +55,7 @@ def load_cases() -> list[dict]:
 
 def request(case: dict, prompt: str) -> tuple[str, float]:
     history = [
-        {"role": role, "content": content}
-        for role, content in case["turns"][:-1]
+        {"role": role, "content": content} for role, content in case["turns"][:-1]
     ]
     latest_user = case["turns"][-1][1]
     original = gemini.SYSTEM
@@ -100,27 +100,36 @@ def main() -> int:
                 results[label], elapsed = request(case, prompt)
                 durations.append(elapsed)
             except (RuntimeError, ValueError, OSError) as exc:
-                errors.append({
-                    "case_id": case["id"],
-                    "arm": label,
-                    "error_type": type(exc).__name__,
-                    "message": str(exc)[:240],
-                })
+                errors.append(
+                    {
+                        "case_id": case["id"],
+                        "arm": label,
+                        "error_type": type(exc).__name__,
+                        "message": str(exc)[:240],
+                    }
+                )
                 results[label] = None
             time.sleep(0.25)
         if results["baseline"] is not None and results["candidate"] is not None:
-            pairs.append({
-                "case_id": case["id"],
-                "tag": case["tag"],
-                "conversation": case["turns"],
-                "review_criteria": case["review"],
-                "baseline": results["baseline"],
-                "candidate": results["candidate"],
-            })
+            pairs.append(
+                {
+                    "case_id": case["id"],
+                    "tag": case["tag"],
+                    "conversation": case["turns"],
+                    "review_criteria": case["review"],
+                    "baseline": results["baseline"],
+                    "candidate": results["candidate"],
+                }
+            )
 
     packet, key = blind_pairs(pairs, rng=rng)
-    write_private(OUT / "blinded_review_packet.json", json.dumps(packet, ensure_ascii=False, indent=2))
-    write_private(RESTRICTED / "blinding_key.json", json.dumps(key, ensure_ascii=False, indent=2))
+    write_private(
+        OUT / "blinded_review_packet.json",
+        json.dumps(packet, ensure_ascii=False, indent=2),
+    )
+    write_private(
+        RESTRICTED / "blinding_key.json", json.dumps(key, ensure_ascii=False, indent=2)
+    )
     metrics = {
         "run_id": RUN_ID,
         "provider": "Gemini",

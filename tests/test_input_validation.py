@@ -15,9 +15,15 @@ class InputNormalizationTests(unittest.TestCase):
         self.assertEqual(normalize_message("می\u200cروم"), "می\u200cروم")
 
     def test_safety_matching_view_ignores_join_controls(self):
-        self.assertEqual(safety_match_text("I want to kill\u200d myself"), "I want to kill myself")
-        self.assertEqual(safety_match_text("I want to end\u200c my life"), "I want to end my life")
-        self.assertEqual(safety_match_text("I want to kill\u200bmyself"), "I want to kill myself")
+        self.assertEqual(
+            safety_match_text("I want to kill\u200d myself"), "I want to kill myself"
+        )
+        self.assertEqual(
+            safety_match_text("I want to end\u200c my life"), "I want to end my life"
+        )
+        self.assertEqual(
+            safety_match_text("I want to kill\u200bmyself"), "I want to kill myself"
+        )
 
     def test_collapses_whitespace_and_lines(self):
         self.assertEqual(normalize_message("  hello\n\n  there  "), "hello there")

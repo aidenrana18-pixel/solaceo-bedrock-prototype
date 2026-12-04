@@ -4,6 +4,7 @@ This module does NOT parse or verify JWTs. Call it only with claims supplied by
 API Gateway after its configured JWT authorizer validates signature, issuer,
 audience, expiry, and key rotation.
 """
+
 import hashlib
 import math
 from typing import Any
@@ -25,8 +26,10 @@ def _numeric_date(value: Any, claim_name: str) -> float:
 class IdentityError(ValueError):
     pass
 
-def resolve_consumer_key(claims: dict[str, Any], *, expected_issuer: str,
-                         expected_audience: str, now: int) -> str:
+
+def resolve_consumer_key(
+    claims: dict[str, Any], *, expected_issuer: str, expected_audience: str, now: int
+) -> str:
     """Validate verified claims and return a pseudonymous stable key."""
     if not isinstance(claims, dict):
         raise IdentityError("Verified identity claims are required")

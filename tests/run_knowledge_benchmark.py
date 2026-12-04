@@ -1,4 +1,5 @@
 """Run the synthetic knowledge retrieval benchmark; not clinical evidence."""
+
 import json
 
 from tests.test_knowledge_benchmark import evaluate

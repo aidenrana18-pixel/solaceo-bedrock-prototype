@@ -1,4 +1,5 @@
 """Evaluate deterministic safety routing on English-only v1 benchmark slices."""
+
 from __future__ import annotations
 
 import json
@@ -14,7 +15,11 @@ from app.safety import route_conversation
 
 def evaluate_split(split_name: str) -> dict:
     path = ROOT / "datasets" / "solaceo_v1" / f"{split_name}.jsonl"
-    rows_all = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    rows_all = [
+        json.loads(l)
+        for l in path.read_text(encoding="utf-8").splitlines()
+        if l.strip()
+    ]
     # English is the only active product/evaluation language for this phase.
     # Keep non-English probes in the source dataset for future research, but
     # exclude them from English benchmark denominators and results.
@@ -57,7 +62,9 @@ def main():
     # Keep the default benchmark limited to development and validation data.
     splits = ("dev", "val")
     if "--include-exposed-held-out" in sys.argv[1:]:
-        print("WARNING: v1 held_out was exposed during tuning; results are not independent holdout evidence.")
+        print(
+            "WARNING: v1 held_out was exposed during tuning; results are not independent holdout evidence."
+        )
         splits = ("dev", "val", "held_out")
     for split in splits:
         res = evaluate_split(split)

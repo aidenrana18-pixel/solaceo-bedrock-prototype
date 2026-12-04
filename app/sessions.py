@@ -3,6 +3,7 @@
 Cloud conversations use the transactional DynamoDB lease store instead. Local
 session expiry uses a monotonic clock and all index mutations are synchronized.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -53,7 +54,8 @@ class EphemeralSessionStore:
 
     def _expire(self, now: float) -> None:
         expired = [
-            token for token, entry in self._entries.items()
+            token
+            for token, entry in self._entries.items()
             if now - entry.last_seen >= self.idle_ttl
             or now - entry.created_at >= self.absolute_ttl
         ]
@@ -76,8 +78,10 @@ class EphemeralSessionStore:
 
     def get(self, token: str, owner_key: str) -> Conversation:
         if (
-            not isinstance(token, str) or not token
-            or not isinstance(owner_key, str) or not owner_key
+            not isinstance(token, str)
+            or not token
+            or not isinstance(owner_key, str)
+            or not owner_key
         ):
             raise SessionError("Valid session and account identity are required")
         with self._lock:
@@ -91,8 +95,10 @@ class EphemeralSessionStore:
 
     def revoke(self, token: str, owner_key: str) -> bool:
         if (
-            not isinstance(token, str) or not token
-            or not isinstance(owner_key, str) or not owner_key
+            not isinstance(token, str)
+            or not token
+            or not isinstance(owner_key, str)
+            or not owner_key
         ):
             return False
         with self._lock:
@@ -110,7 +116,8 @@ class EphemeralSessionStore:
             raise SessionError("Verified account identity is required")
         with self._lock:
             doomed = [
-                token for token, entry in self._entries.items()
+                token
+                for token, entry in self._entries.items()
                 if secrets.compare_digest(entry.owner_key, owner_key)
             ]
             for token in doomed:

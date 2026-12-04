@@ -1,4 +1,5 @@
 """Create the minimal, reproducible source tree used by the AWS Lambda build."""
+
 import shutil
 from pathlib import Path
 

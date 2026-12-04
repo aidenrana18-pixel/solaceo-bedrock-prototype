@@ -1,4 +1,5 @@
 """Fail-closed loader for the manually governed knowledge registry."""
+
 from __future__ import annotations
 
 import json
@@ -7,33 +8,78 @@ from pathlib import Path
 
 from .knowledge import KnowledgeRecord, format_reference_context, retrieve
 
-_REGISTRY = Path(__file__).resolve().parent.parent / "datasets" / "knowledge_registry.jsonl"
+_REGISTRY = (
+    Path(__file__).resolve().parent.parent / "datasets" / "knowledge_registry.jsonl"
+)
 _REQUIRED = {
-    "record_id", "topic", "title", "source_organization", "source_url",
-    "license_id", "content", "status", "reviewed_by", "reviewed_at",
-    "review_due", "source_verified", "license_verified",
-    "reviewer_qualification", "review_evidence_id", "source_checked_at",
-    "license_checked_at", "jurisdiction", "intended_use", "limitations", "language",
+    "record_id",
+    "topic",
+    "title",
+    "source_organization",
+    "source_url",
+    "license_id",
+    "content",
+    "status",
+    "reviewed_by",
+    "reviewed_at",
+    "review_due",
+    "source_verified",
+    "license_verified",
+    "reviewer_qualification",
+    "review_evidence_id",
+    "source_checked_at",
+    "license_checked_at",
+    "jurisdiction",
+    "intended_use",
+    "limitations",
+    "language",
 }
 
 
 def _parse_record(row: dict) -> KnowledgeRecord:
     if not isinstance(row, dict) or set(row) != _REQUIRED:
         raise ValueError("Knowledge registry record has an invalid schema")
-    if not all(isinstance(row[key], str) for key in (
-        "record_id", "topic", "title", "source_organization", "source_url",
-        "license_id", "content", "status", "reviewed_by", "reviewed_at",
-        "review_due", "reviewer_qualification", "review_evidence_id",
-        "source_checked_at", "license_checked_at", "jurisdiction",
-        "intended_use", "limitations", "language",
-    )):
+    if not all(
+        isinstance(row[key], str)
+        for key in (
+            "record_id",
+            "topic",
+            "title",
+            "source_organization",
+            "source_url",
+            "license_id",
+            "content",
+            "status",
+            "reviewed_by",
+            "reviewed_at",
+            "review_due",
+            "reviewer_qualification",
+            "review_evidence_id",
+            "source_checked_at",
+            "license_checked_at",
+            "jurisdiction",
+            "intended_use",
+            "limitations",
+            "language",
+        )
+    ):
         raise TypeError("Knowledge registry contains invalid field types")
-    if not isinstance(row["source_verified"], bool) or not isinstance(row["license_verified"], bool):
+    if not isinstance(row["source_verified"], bool) or not isinstance(
+        row["license_verified"], bool
+    ):
         raise TypeError("Knowledge verification flags must be booleans")
     return KnowledgeRecord(
-        **{key: value for key, value in row.items() if key not in {
-            "reviewed_at", "review_due", "source_checked_at", "license_checked_at"
-        }},
+        **{
+            key: value
+            for key, value in row.items()
+            if key
+            not in {
+                "reviewed_at",
+                "review_due",
+                "source_checked_at",
+                "license_checked_at",
+            }
+        },
         reviewed_at=date.fromisoformat(row["reviewed_at"]),
         review_due=date.fromisoformat(row["review_due"]),
         source_checked_at=date.fromisoformat(row["source_checked_at"]),
@@ -55,13 +101,17 @@ def load_registry(path: Path | None = None) -> list[KnowledgeRecord]:
         if not line.strip():
             continue
         if len(line) > 16_000:
-            raise ValueError(f"Knowledge registry line {line_number} exceeds size limit")
+            raise ValueError(
+                f"Knowledge registry line {line_number} exceeds size limit"
+            )
         if len(records) >= 5_000:
             raise ValueError("Knowledge registry exceeds the record limit")
         try:
             records.append(_parse_record(json.loads(line)))
         except (json.JSONDecodeError, TypeError, ValueError) as exc:
-            raise ValueError(f"Knowledge registry line {line_number} is invalid") from exc
+            raise ValueError(
+                f"Knowledge registry line {line_number} is invalid"
+            ) from exc
     ids = [record.record_id for record in records]
     if len(ids) != len(set(ids)):
         raise ValueError("Knowledge registry contains duplicate record IDs")
@@ -83,7 +133,9 @@ def retrieve_reference_context_with_ids(
         jurisdiction=jurisdiction,
         intended_use="education",
     )
-    return format_reference_context(passages), [passage.record_id for passage in passages]
+    return format_reference_context(passages), [
+        passage.record_id for passage in passages
+    ]
 
 
 def retrieve_reference_context(query: str, *, today: date | None = None) -> str:

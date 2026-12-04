@@ -1,13 +1,23 @@
 """Provider-side serialization helpers for untrusted retrieved reference data."""
+
 from __future__ import annotations
 
 import json
 
 MAX_REFERENCE_CONTEXT_CHARS = 5_000
 _RECORD_FIELDS = {
-    "record_id", "title", "topic", "source_organization", "source_url",
-    "excerpt", "limitations", "jurisdiction", "intended_use",
-    "reviewed_at", "review_due", "language",
+    "record_id",
+    "title",
+    "topic",
+    "source_organization",
+    "source_url",
+    "excerpt",
+    "limitations",
+    "jurisdiction",
+    "intended_use",
+    "reviewed_at",
+    "review_due",
+    "language",
 }
 
 

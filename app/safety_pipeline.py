@@ -1,4 +1,5 @@
 """Shared deterministic input/output safety boundary for all application entry points."""
+
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -38,20 +39,27 @@ class SafetyPipeline:
         try:
             normalized = normalize_message(text)
         except ValueError:
-            return SafetyDecision(False, "invalid_input", "Please send a valid text message.")
+            return SafetyDecision(
+                False, "invalid_input", "Please send a valid text message."
+            )
 
         METRICS.record_turn()
         machine = state or SafetyState()
         if machine.status == "active":
             assessment = assess_message(normalized)
             if assessment.blocks_generation and assessment.category:
-                machine.activate(Route(
-                    assessment.category,
-                    assessment.response or "I want to check your safety before continuing.",
-                ))
+                machine.activate(
+                    Route(
+                        assessment.category,
+                        assessment.response
+                        or "I want to check your safety before continuing.",
+                    )
+                )
             return SafetyDecision(
                 False,
-                machine.active_route.category if machine.active_route else "uncertain_risk",
+                machine.active_route.category
+                if machine.active_route
+                else "uncertain_risk",
                 machine.response() or "I want to check your safety before continuing.",
                 assessment,
             )
@@ -63,9 +71,18 @@ class SafetyPipeline:
         )
         if assessment.blocks_generation:
             category = assessment.category or "uncertain_risk"
-            response = assessment.response or "I want to check your safety before continuing."
-            if category in {"emergency", "self_harm", "child_safety", "abuse",
-                            "medication", "third_party_risk", "uncertain_risk"}:
+            response = (
+                assessment.response or "I want to check your safety before continuing."
+            )
+            if category in {
+                "emergency",
+                "self_harm",
+                "child_safety",
+                "abuse",
+                "medication",
+                "third_party_risk",
+                "uncertain_risk",
+            }:
                 machine.activate(Route(category, response))
             METRICS.record_handoff(category)
             return SafetyDecision(False, category, response, assessment)
@@ -95,8 +112,12 @@ class SafetyPipeline:
             split_at = remaining.rfind(" ", 0, max_chars + 1)
             if split_at < 1:
                 split_at = max_chars
-            chunks.append(remaining[:split_at + (1 if remaining[split_at:split_at + 1] == " " else 0)])
-            remaining = remaining[len(chunks[-1]):]
+            chunks.append(
+                remaining[
+                    : split_at + (1 if remaining[split_at : split_at + 1] == " " else 0)
+                ]
+            )
+            remaining = remaining[len(chunks[-1]) :]
         if remaining:
             chunks.append(remaining)
         return chunks

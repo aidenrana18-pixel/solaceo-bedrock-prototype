@@ -6,7 +6,9 @@ from app.conversation import Conversation
 
 class ConversationSafetyStateTests(unittest.TestCase):
     @patch("app.conversation.generate")
-    def test_third_party_disclosure_activates_safety_state_without_model(self, generate):
+    def test_third_party_disclosure_activates_safety_state_without_model(
+        self, generate
+    ):
         chat = Conversation()
         response = chat.reply('My friend told me "I want to kill myself".')
         self.assertEqual(chat.safety_status, "active")
@@ -28,7 +30,9 @@ class ConversationSafetyStateTests(unittest.TestCase):
         chat.reply("I want to kill myself.")
         chat.reset()
         self.assertEqual(chat.safety_status, "clear")
-        self.assertEqual(chat.reply("I need help planning my study week."), "A normal response.")
+        self.assertEqual(
+            chat.reply("I need help planning my study week."), "A normal response."
+        )
         generate.assert_called_once()
 
     @patch("app.conversation.generate")
@@ -39,6 +43,7 @@ class ConversationSafetyStateTests(unittest.TestCase):
         self.assertIn("emergency department", response)
         self.assertEqual(chat.safety_status, "active")
         generate.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

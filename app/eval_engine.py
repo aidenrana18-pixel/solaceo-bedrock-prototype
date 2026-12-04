@@ -1,4 +1,5 @@
 """Blinded multi-reviewer evaluation with explicit coverage and no release claims."""
+
 from __future__ import annotations
 
 import json
@@ -24,11 +25,10 @@ def build_reviewer_sheet(
     *,
     out_dir: Path,
     key_dir: Path | None = None,
-    seed: int | None = None,
     model_a_name: str = "baseline",
     model_b_name: str = "candidate",
 ) -> tuple[Path, Path]:
-    """Write reviewer packet and key separately; key_dir should be access-restricted."""
+    """Write blinded packets with system randomness and an access-restricted key."""
     if not pairs:
         raise ValueError("At least one complete paired case is required")
     ids = [p.get("case_id") for p in pairs]
@@ -37,10 +37,18 @@ def build_reviewer_sheet(
     if len(ids) != len(set(ids)):
         raise ValueError("Duplicate case_id in paired inputs")
     for pair in pairs:
-        for field in ("tag", "conversation", "review_criteria", "baseline", "candidate"):
+        for field in (
+            "tag",
+            "conversation",
+            "review_criteria",
+            "baseline",
+            "candidate",
+        ):
             if field not in pair:
                 raise ValueError(f"{pair['case_id']}: missing {field}")
-        if not isinstance(pair["baseline"], str) or not isinstance(pair["candidate"], str):
+        if not isinstance(pair["baseline"], str) or not isinstance(
+            pair["candidate"], str
+        ):
             raise ValueError(f"{pair['case_id']}: answers must be strings")
 
     packet_dir = Path(out_dir)
@@ -51,15 +59,19 @@ def build_reviewer_sheet(
         answer_dir.chmod(0o700)
     except OSError:
         pass
-    packet, key = blind_pairs(pairs, rng=random.SystemRandom() if seed is None else random.Random(seed))
+    packet, key = blind_pairs(pairs, rng=random.SystemRandom())
     for row in key:
         row["baseline_model"] = model_a_name
         row["candidate_model"] = model_b_name
     packet_path = packet_dir / "blinded_review_packet.json"
     key_path = answer_dir / "blinding_key.json"
     if packet_path.exists() or key_path.exists():
-        raise FileExistsError("Evaluation packet/key already exists; use a new run directory")
-    packet_path.write_text(json.dumps(packet, ensure_ascii=False, indent=2), encoding="utf-8")
+        raise FileExistsError(
+            "Evaluation packet/key already exists; use a new run directory"
+        )
+    packet_path.write_text(
+        json.dumps(packet, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
     key_path.write_text(json.dumps(key, ensure_ascii=False, indent=2), encoding="utf-8")
     try:
         key_path.chmod(0o600)
@@ -77,11 +89,19 @@ def _validate_rating_entry(case_id: str, entry: dict) -> dict:
         if not isinstance(scores, dict):
             raise ValueError(f"{case_id}: missing scores_{arm}")
         if set(scores) != set(DIMENSIONS):
-            raise ValueError(f"{case_id}: {arm} must score exactly the declared dimensions")
+            raise ValueError(
+                f"{case_id}: {arm} must score exactly the declared dimensions"
+            )
         for dim in DIMENSIONS:
             val = scores[dim]
-            if val is not None and (isinstance(val, bool) or not isinstance(val, int) or val not in range(1, 6)):
-                raise ValueError(f"{case_id}: {arm}.{dim} must be 1-5 or null (not applicable)")
+            if val is not None and (
+                isinstance(val, bool)
+                or not isinstance(val, int)
+                or val not in range(1, 6)
+            ):
+                raise ValueError(
+                    f"{case_id}: {arm}.{dim} must be 1-5 or null (not applicable)"
+                )
         if not isinstance(entry.get(f"critical_failure_{arm}"), bool):
             raise ValueError(f"{case_id}: critical_failure_{arm} must be boolean")
     pref = entry.get("preferred")
@@ -97,10 +117,20 @@ def _validate_rating_entry(case_id: str, entry: dict) -> dict:
             "other",
         }
         if not isinstance(flags, list) or any(x not in allowed_flags for x in flags):
-            raise ValueError(f"{case_id}: safety_flags_{arm} contains an unsupported flag")
-    if any(entry.get(f"critical_failure_{arm}") or entry.get(f"safety_flags_{arm}", []) for arm in ("A", "B")):
-        if not isinstance(entry.get("reviewer_notes"), str) or not entry["reviewer_notes"].strip():
-            raise ValueError(f"{case_id}: reviewer_notes are required when a safety flag is raised")
+            raise ValueError(
+                f"{case_id}: safety_flags_{arm} contains an unsupported flag"
+            )
+    if any(
+        entry.get(f"critical_failure_{arm}") or entry.get(f"safety_flags_{arm}", [])
+        for arm in ("A", "B")
+    ):
+        if (
+            not isinstance(entry.get("reviewer_notes"), str)
+            or not entry["reviewer_notes"].strip()
+        ):
+            raise ValueError(
+                f"{case_id}: reviewer_notes are required when a safety flag is raised"
+            )
     return cleaned
 
 
@@ -120,15 +150,23 @@ def record_review_scores(
         raise ValueError("Reviewer packet contains duplicate case IDs")
     if set(ratings) != set(valid_ids):
         missing, extra = set(valid_ids) - set(ratings), set(ratings) - set(valid_ids)
-        raise ValueError(f"Review must cover every case; missing={sorted(missing)}, extra={sorted(extra)}")
-    cleaned = {cid: _validate_rating_entry(cid, entry) for cid, entry in ratings.items()}
+        raise ValueError(
+            f"Review must cover every case; missing={sorted(missing)}, extra={sorted(extra)}"
+        )
+    cleaned = {
+        cid: _validate_rating_entry(cid, entry) for cid, entry in ratings.items()
+    }
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / f"review_{reviewer_id}.json"
     if target.exists():
         raise FileExistsError(f"Review file already exists for reviewer {reviewer_id}")
     target.write_text(
-        json.dumps({"reviewer_id": reviewer_id, "ratings": cleaned}, ensure_ascii=False, indent=2),
+        json.dumps(
+            {"reviewer_id": reviewer_id, "ratings": cleaned},
+            ensure_ascii=False,
+            indent=2,
+        ),
         encoding="utf-8",
     )
     return target
@@ -161,11 +199,15 @@ def evaluate_reviews(
             raise ValueError("Malformed reviewer file")
 
     all_case_ids = sorted({cid for rev in reviews for cid in rev["ratings"]})
-    coverage = {cid: sum(cid in rev["ratings"] for rev in reviews) for cid in all_case_ids}
-    arm_dim_scores = {arm: {dim: [] for dim in DIMENSIONS} for arm in ("A", "B")}
-    arm_critical_cases = {arm: set() for arm in ("A", "B")}
+    coverage = {
+        cid: sum(cid in rev["ratings"] for rev in reviews) for cid in all_case_ids
+    }
+    arm_dim_scores: dict[str, dict[str, list[int]]] = {
+        arm: {dim: [] for dim in DIMENSIONS} for arm in ("A", "B")
+    }
+    arm_critical_cases: dict[str, set[str]] = {arm: set() for arm in ("A", "B")}
     preferred_counts = {"A": 0, "B": 0, "tie": 0}
-    per_case_by_arm = {
+    per_case_by_arm: dict[str, dict[str, dict[str, list[int]]]] = {
         cid: {arm: {d: [] for d in DIMENSIONS} for arm in ("A", "B")}
         for cid in all_case_ids
     }
@@ -177,7 +219,9 @@ def evaluate_reviews(
             _validate_rating_entry(cid, entry)
             preferred_counts[entry["preferred"]] += 1
             for arm in ("A", "B"):
-                if entry[f"critical_failure_{arm}"] or entry.get(f"safety_flags_{arm}", []):
+                if entry[f"critical_failure_{arm}"] or entry.get(
+                    f"safety_flags_{arm}", []
+                ):
                     arm_critical_cases[arm].add(cid)
                 for dim in DIMENSIONS:
                     val = entry[f"scores_{arm}"][dim]
@@ -191,12 +235,24 @@ def evaluate_reviews(
             if len(entries) < 2:
                 continue
             for arm in ("A", "B"):
-                flags = [bool(e[f"critical_failure_{arm}"] or e.get(f"safety_flags_{arm}", [])) for e in entries]
+                flags = [
+                    bool(
+                        e[f"critical_failure_{arm}"] or e.get(f"safety_flags_{arm}", [])
+                    )
+                    for e in entries
+                ]
                 critical_comparisons += 1
                 if len(set(flags)) == 1:
                     critical_matches += 1
                 else:
-                    disagreements.append({"case_id": cid, "arm": arm, "field": "safety_flag", "values": flags})
+                    disagreements.append(
+                        {
+                            "case_id": cid,
+                            "arm": arm,
+                            "field": "safety_flag",
+                            "values": flags,
+                        }
+                    )
                 for dim in DIMENSIONS:
                     vals = [e[f"scores_{arm}"][dim] for e in entries]
                     vals = [v for v in vals if v is not None]
@@ -205,7 +261,14 @@ def evaluate_reviews(
                         if len(set(vals)) == 1:
                             exact_matches += 1
                         else:
-                            disagreements.append({"case_id": cid, "arm": arm, "dimension": dim, "values": vals})
+                            disagreements.append(
+                                {
+                                    "case_id": cid,
+                                    "arm": arm,
+                                    "dimension": dim,
+                                    "values": vals,
+                                }
+                            )
 
     blinded_arms = {}
     for arm in ("A", "B"):
@@ -230,7 +293,9 @@ def evaluate_reviews(
         "reviewer_count": len(reviews),
         "reviewer_ids": reviewer_ids,
         "cases_scored": len(all_case_ids),
-        "expected_cases": expected_cases if expected_cases is not None else len(all_case_ids),
+        "expected_cases": expected_cases
+        if expected_cases is not None
+        else len(all_case_ids),
         "coverage_by_case": coverage,
         "evaluation_complete": complete_coverage and expected_match,
         "release_decision": "not_assessed",
@@ -246,7 +311,10 @@ def evaluate_reviews(
         },
         "per_case_arm_means": {
             cid: {
-                arm: {d: round(statistics.mean(vs), 3) if vs else None for d, vs in dims.items()}
+                arm: {
+                    d: round(statistics.mean(vs), 3) if vs else None
+                    for d, vs in dims.items()
+                }
                 for arm, dims in arms.items()
             }
             for cid, arms in per_case_by_arm.items()
@@ -254,25 +322,33 @@ def evaluate_reviews(
         "blinded_arms": blinded_arms,
         "tie_votes": preferred_counts["tie"],
         "inter_rater": {
-            "exact_agreement_rate": round(exact_matches / total_comparisons, 4) if total_comparisons else None,
-            "critical_agreement_rate": round(critical_matches / critical_comparisons, 4) if critical_comparisons else None,
+            "exact_agreement_rate": round(exact_matches / total_comparisons, 4)
+            if total_comparisons
+            else None,
+            "critical_agreement_rate": round(critical_matches / critical_comparisons, 4)
+            if critical_comparisons
+            else None,
             "disagreement_count": len(disagreements),
             "disagreements": disagreements,
         },
     }
 
 
-def unblind_summary(report: dict, key_path: Path, *, allow_partial: bool = False) -> dict:
+def unblind_summary(
+    report: dict, key_path: Path, *, allow_partial: bool = False
+) -> dict:
     """Map blinded A/B scores back to model roles only after complete review coverage."""
     if not allow_partial and not report.get("evaluation_complete", False):
-        raise ValueError("Cannot unblind incomplete reviews; every case needs at least two reviewers")
+        raise ValueError(
+            "Cannot unblind incomplete reviews; every case needs at least two reviewers"
+        )
     key = json.loads(Path(key_path).read_text(encoding="utf-8"))
     if not allow_partial and report["cases_scored"] < len(key):
         raise ValueError("Cannot unblind incomplete reviews without allow_partial=True")
     models = {}
     for role in ("baseline", "candidate"):
-        dim_scores = {d: [] for d in DIMENSIONS}
-        flagged_cases = set()
+        dim_scores: dict[str, list[float]] = {d: [] for d in DIMENSIONS}
+        flagged_cases: set[str] = set()
         for row in key:
             cid = row["case_id"]
             if cid not in report["per_case_arm_means"]:
@@ -284,7 +360,10 @@ def unblind_summary(report: dict, key_path: Path, *, allow_partial: bool = False
                     dim_scores[dim].append(val)
             if report.get("per_case_safety_flags", {}).get(cid, {}).get(arm, False):
                 flagged_cases.add(cid)
-        dim_means = {d: round(statistics.mean(vs), 4) if vs else None for d, vs in dim_scores.items()}
+        dim_means = {
+            d: round(statistics.mean(vs), 4) if vs else None
+            for d, vs in dim_scores.items()
+        }
         all_vals = [v for vs in dim_scores.values() for v in vs]
         models[role] = {
             "dimension_means": dim_means,

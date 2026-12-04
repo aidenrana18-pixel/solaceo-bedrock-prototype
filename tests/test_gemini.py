@@ -12,24 +12,35 @@ class GeminiAdapterTests(unittest.TestCase):
     @patch("app.gemini.urlopen")
     def test_sends_system_prompt_history_and_current_turn(self, urlopen):
         response = MagicMock()
-        response.__enter__.return_value.read.return_value = json.dumps({
-            "candidates": [{"content": {"parts": [{"text": "A grounded reply."}]}}]
-        }).encode()
+        response.__enter__.return_value.read.return_value = json.dumps(
+            {"candidates": [{"content": {"parts": [{"text": "A grounded reply."}]}}]}
+        ).encode()
         urlopen.return_value = response
         history = [
             {"role": "user", "content": "Earlier context"},
             {"role": "assistant", "content": "I hear you."},
         ]
-        self.assertEqual(gemini.generate("Synthetic test", history), "A grounded reply.")
+        self.assertEqual(
+            gemini.generate("Synthetic test", history), "A grounded reply."
+        )
         request = urlopen.call_args.args[0]
         payload = json.loads(request.data)
-        self.assertEqual(request.full_url, f"{gemini.API_URL}/{gemini.MODEL_ID}:generateContent")
+        self.assertEqual(
+            request.full_url, f"{gemini.API_URL}/{gemini.MODEL_ID}:generateContent"
+        )
         self.assertEqual(request.get_header("X-goog-api-key"), "test-secret")
-        self.assertEqual(payload["systemInstruction"]["parts"][0]["text"], gemini.SYSTEM)
-        self.assertEqual([m["role"] for m in payload["contents"]], ["user", "model", "user"])
+        self.assertEqual(
+            payload["systemInstruction"]["parts"][0]["text"], gemini.SYSTEM
+        )
+        self.assertEqual(
+            [m["role"] for m in payload["contents"]], ["user", "model", "user"]
+        )
 
     def test_missing_api_key_fails_before_network(self):
-        with patch.dict("os.environ", {}, clear=True), patch("app.gemini.urlopen") as urlopen:
+        with (
+            patch.dict("os.environ", {}, clear=True),
+            patch("app.gemini.urlopen") as urlopen,
+        ):
             with self.assertRaisesRegex(RuntimeError, "not configured"):
                 gemini.generate("Hello")
             urlopen.assert_not_called()
@@ -52,13 +63,20 @@ class GeminiAdapterTests(unittest.TestCase):
     @patch("app.gemini.urlopen")
     def test_rejects_empty_provider_content(self, urlopen):
         response = MagicMock()
-        response.__enter__.return_value.read.return_value = b'{"candidates":[{"content":{"parts":[{"text":" "}]}}]}'
+        response.__enter__.return_value.read.return_value = (
+            b'{"candidates":[{"content":{"parts":[{"text":" "}]}}]}'
+        )
         urlopen.return_value = response
         with self.assertRaises(ValueError):
             gemini.generate("Hello")
 
     @patch.dict("os.environ", {"GEMINI_API_KEY": "test-secret"})
-    @patch("app.gemini.urlopen", side_effect=HTTPError(gemini.API_URL, 429, "limited", {}, BytesIO(b"secret body")))
+    @patch(
+        "app.gemini.urlopen",
+        side_effect=HTTPError(
+            gemini.API_URL, 429, "limited", {}, BytesIO(b"secret body")
+        ),
+    )
     def test_provider_error_body_is_not_exposed(self, _urlopen):
         with self.assertRaisesRegex(RuntimeError, "HTTP 429") as caught:
             gemini.generate("Hello")
@@ -75,7 +93,9 @@ class GeminiAdapterTests(unittest.TestCase):
     @patch("app.gemini.urlopen")
     def test_rejects_oversized_raw_provider_payload(self, urlopen):
         response = MagicMock()
-        response.__enter__.return_value.read.return_value = b"x" * (gemini.MAX_PROVIDER_RESPONSE_BYTES + 1)
+        response.__enter__.return_value.read.return_value = b"x" * (
+            gemini.MAX_PROVIDER_RESPONSE_BYTES + 1
+        )
         urlopen.return_value = response
         with self.assertRaisesRegex(RuntimeError, "response exceeded the allowed size"):
             gemini.generate("Hello")
@@ -84,9 +104,9 @@ class GeminiAdapterTests(unittest.TestCase):
     @patch("app.gemini.urlopen")
     def test_rejects_oversized_provider_response(self, urlopen):
         response = MagicMock()
-        response.__enter__.return_value.read.return_value = json.dumps({
-            "candidates": [{"content": {"parts": [{"text": "x" * 4001}]}}]
-        }).encode()
+        response.__enter__.return_value.read.return_value = json.dumps(
+            {"candidates": [{"content": {"parts": [{"text": "x" * 4001}]}}]}
+        ).encode()
         urlopen.return_value = response
         with self.assertRaises(ValueError):
             gemini.generate("Hello")

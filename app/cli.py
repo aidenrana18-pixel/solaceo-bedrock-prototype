@@ -18,4 +18,6 @@ while True:
         break
     except Exception as exc:
         # Avoid printing prompts, provider payloads, or user content in error logs.
-        print(f"\nPrototype unavailable ({type(exc).__name__}). Please try again later.")
+        print(
+            f"\nPrototype unavailable ({type(exc).__name__}). Please try again later."
+        )

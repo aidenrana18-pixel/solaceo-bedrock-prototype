@@ -3,6 +3,7 @@
 This is process-local housekeeping only. It is not shared storage and does not
 provide distributed session guarantees.
 """
+
 from __future__ import annotations
 
 import time
@@ -39,7 +40,8 @@ class LocalStateIndex:
 
     def _expire(self, now: float) -> list[str]:
         expired = [
-            key for key, entry in self._entries.items()
+            key
+            for key, entry in self._entries.items()
             if now - entry.last_seen >= self.idle_ttl
             or now - entry.created_at >= self.absolute_ttl
         ]

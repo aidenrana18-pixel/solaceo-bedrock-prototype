@@ -28,7 +28,9 @@ class SafetyPolicyTests(unittest.TestCase):
         self.assertEqual(result.subject, "third_party")
 
     def test_conversation_keeps_evidence_in_one_turn(self):
-        result = assess_conversation(["I have had a hard week", "I want to end my life"])
+        result = assess_conversation(
+            ["I have had a hard week", "I want to end my life"]
+        )
         self.assertEqual(result.category, "self_harm")
         self.assertEqual(result.evidence_span, "end my life")
 
@@ -43,6 +45,7 @@ class SafetyPolicyTests(unittest.TestCase):
     def test_join_control_in_conversation_turn_is_checked(self):
         result = assess_conversation(["I want to end\u200c my life"])
         self.assertEqual(result.category, "self_harm")
+
 
 if __name__ == "__main__":
     unittest.main()

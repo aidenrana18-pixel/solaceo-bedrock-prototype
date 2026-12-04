@@ -58,9 +58,7 @@ class LocalStateIndexTests(unittest.TestCase):
     def test_rejects_invalid_keys_and_limits(self):
         with self.assertRaises(ValueError):
             self.index.touch("")
-        for kwargs in (
-            {"idle_ttl": 0}, {"absolute_ttl": 0}, {"max_entries": 0}
-        ):
+        for kwargs in ({"idle_ttl": 0}, {"absolute_ttl": 0}, {"max_entries": 0}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 LocalStateIndex(**kwargs)
 

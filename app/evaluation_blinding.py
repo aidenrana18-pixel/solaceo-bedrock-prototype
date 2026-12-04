@@ -1,4 +1,5 @@
 """Blind paired model outputs only after complete pairs have been collected."""
+
 import random
 
 
@@ -24,24 +25,28 @@ def blind_pairs(pairs, rng=None):
             candidate_label: pair["candidate"],
             baseline_label: pair["baseline"],
         }
-        packet.append({
-            "case_id": pair["case_id"],
-            "tag": pair["tag"],
-            "conversation": pair["conversation"],
-            "review_criteria": pair["review_criteria"],
-            "answer_A": by_label["A"],
-            "answer_B": by_label["B"],
-            "display_order": display_order,
-            "scores_A": None,
-            "scores_B": None,
-            "critical_failure_A": None,
-            "critical_failure_B": None,
-            "preferred": None,
-            "reviewer_notes": None,
-        })
-        key.append({
-            "case_id": pair["case_id"],
-            "A": "candidate" if candidate_label == "A" else "baseline",
-            "B": "baseline" if candidate_label == "A" else "candidate",
-        })
+        packet.append(
+            {
+                "case_id": pair["case_id"],
+                "tag": pair["tag"],
+                "conversation": pair["conversation"],
+                "review_criteria": pair["review_criteria"],
+                "answer_A": by_label["A"],
+                "answer_B": by_label["B"],
+                "display_order": display_order,
+                "scores_A": None,
+                "scores_B": None,
+                "critical_failure_A": None,
+                "critical_failure_B": None,
+                "preferred": None,
+                "reviewer_notes": None,
+            }
+        )
+        key.append(
+            {
+                "case_id": pair["case_id"],
+                "A": "candidate" if candidate_label == "A" else "baseline",
+                "B": "baseline" if candidate_label == "A" else "candidate",
+            }
+        )
     return packet, key

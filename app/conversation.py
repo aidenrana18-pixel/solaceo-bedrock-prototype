@@ -1,4 +1,5 @@
 """Ephemeral conversation orchestration. Nothing is written to disk."""
+
 from collections import deque
 from threading import RLock
 
@@ -11,10 +12,14 @@ from .safety_state import SafetyState
 
 class Conversation:
     def __init__(self, max_turns=8):
-        if not isinstance(max_turns, int) or isinstance(max_turns, bool) or max_turns < 1:
+        if (
+            not isinstance(max_turns, int)
+            or isinstance(max_turns, bool)
+            or max_turns < 1
+        ):
             raise ValueError("max_turns must be a positive integer")
         self._max_turns = max_turns
-        self._messages = deque(maxlen=max_turns * 2)
+        self._messages: deque[dict[str, str]] = deque(maxlen=max_turns * 2)
         self._safety = SafetyState()
         # One conversation is a serialized state machine. This lock prevents
         # concurrent turns/reset from interleaving policy, history and writes.
@@ -55,16 +60,24 @@ class Conversation:
         if len(text) > 4_000:
             raise ValueError("Message is too long.")
         with self._lock:
-            prior_turns = [item["content"] for item in self._messages if item["role"] == "user"]
+            prior_turns = [
+                item["content"] for item in self._messages if item["role"] == "user"
+            ]
             decision = DEFAULT_PIPELINE.evaluate_input(
                 text, user_turns=prior_turns + [text], state=self._safety
             )
             if not decision.allowed:
-                response = decision.response or self._safety.response() or "I want to check your safety before continuing."
-                self._messages.extend([
-                    {"role": "user", "content": text},
-                    {"role": "assistant", "content": response},
-                ])
+                response = (
+                    decision.response
+                    or self._safety.response()
+                    or "I want to check your safety before continuing."
+                )
+                self._messages.extend(
+                    [
+                        {"role": "user", "content": text},
+                        {"role": "assistant", "content": response},
+                    ]
+                )
             return decision
 
     def reply(self, user_text: str) -> str:
@@ -86,17 +99,27 @@ class Conversation:
             state=self._safety,
         )
         if not decision.allowed:
-            return decision.response or self._safety.response() or "I want to check your safety before continuing."
+            return (
+                decision.response
+                or self._safety.response()
+                or "I want to check your safety before continuing."
+            )
         # Treat each model-backed turn as a small transaction. If provider
         # inference fails, roll back the just-added user turn so the in-memory
         # transcript remains a valid alternating sequence for a later retry.
         try:
             try:
-                reference_context, _knowledge_ids = retrieve_reference_context_with_ids(text)
+                reference_context, _knowledge_ids = retrieve_reference_context_with_ids(
+                    text
+                )
             except (OSError, ValueError):
                 reference_context = ""
             if reference_context:
-                answer = generate(text, history=self._provider_history(), reference_context=reference_context)
+                answer = generate(
+                    text,
+                    history=self._provider_history(),
+                    reference_context=reference_context,
+                )
             else:
                 answer = generate(text, history=self._provider_history())
         except Exception:

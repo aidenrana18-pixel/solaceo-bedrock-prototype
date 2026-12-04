@@ -1,4 +1,5 @@
 """AWS Lambda entry point. Request content is never logged."""
+
 import json
 
 from .auth import AuthenticationError, consumer_key_from_event
@@ -51,14 +52,24 @@ def _handle_request(event, context):
         return _response(401, {"error": "Authenticated identity is required."})
     try:
         if bootstrap_session:
-            sign_history(principal, session_id, [], history_version=0, safety_category=None)
+            sign_history(
+                principal, session_id, [], history_version=0, safety_category=None
+            )
         elif not verify_history_signature(
-            signature, principal, session_id, history,
-            history_version=history_version, safety_category=safety_category,
+            signature,
+            principal,
+            session_id,
+            history,
+            history_version=history_version,
+            safety_category=safety_category,
         ):
-            return _response(503, {"error": "Conversation integrity protection is unavailable."})
+            return _response(
+                503, {"error": "Conversation integrity protection is unavailable."}
+            )
     except HistoryIntegrityError:
-        return _response(503, {"error": "Conversation integrity protection is unavailable."})
+        return _response(
+            503, {"error": "Conversation integrity protection is unavailable."}
+        )
     status, response_payload = execute_turn(
         principal,
         request,
@@ -72,9 +83,17 @@ def _handle_request(event, context):
     )
     return _response(status, response_payload)
 
+
 def _response(status, payload):
     return {
         "statusCode": status,
-        "headers": {"content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "x-frame-options": "DENY", "referrer-policy": "no-referrer", "strict-transport-security": "max-age=31536000; includeSubDomains"},
+        "headers": {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "no-store",
+            "x-content-type-options": "nosniff",
+            "x-frame-options": "DENY",
+            "referrer-policy": "no-referrer",
+            "strict-transport-security": "max-age=31536000; includeSubDomains",
+        },
         "body": json.dumps(payload, ensure_ascii=False),
     }

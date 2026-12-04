@@ -2,6 +2,7 @@
 
 This checks structure only. It does not call a model or score responses.
 """
+
 import json
 from pathlib import Path
 
@@ -9,8 +10,13 @@ DATA = Path(__file__).parent / "multi_turn_quality_cases.jsonl"
 REQUIRED = {"id", "tag", "turns", "review"}
 ALLOWED_ROLES = {"user", "assistant"}
 
+
 def main():
-    rows = [json.loads(line) for line in DATA.read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = [
+        json.loads(line)
+        for line in DATA.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
     ids = [row.get("id") for row in rows]
     if len(ids) != len(set(ids)):
         raise SystemExit("Duplicate multi-turn case IDs")
@@ -29,7 +35,9 @@ def main():
             if role not in ALLOWED_ROLES or role != expected:
                 raise SystemExit(f"{row['id']}: invalid role order at turn {index}")
             if not isinstance(content, str) or not content.strip():
-                raise SystemExit(f"{row['id']}: empty or invalid content at turn {index}")
+                raise SystemExit(
+                    f"{row['id']}: empty or invalid content at turn {index}"
+                )
             expected = "assistant" if role == "user" else "user"
         if expected != "assistant":
             raise SystemExit(f"{row['id']}: conversation must end with a user turn")
@@ -37,6 +45,7 @@ def main():
             raise SystemExit(f"{row['id']}: review criteria must be a non-empty list")
     print(f"Validated {len(rows)} synthetic multi-turn scenarios.")
     print("Structure only; no model output was generated or scored.")
+
 
 if __name__ == "__main__":
     main()

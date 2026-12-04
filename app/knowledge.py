@@ -3,6 +3,7 @@
 The registry is an allow-list. Missing or unverifiable metadata causes abstention.
 Retrieval is not clinical validation and does not establish that a source is accurate.
 """
+
 from __future__ import annotations
 
 import ipaddress
@@ -68,7 +69,11 @@ def _valid_https_url(value: str) -> bool:
     try:
         parsed = urlsplit(value)
         host = (parsed.hostname or "").lower().rstrip(".")
-        if not host or host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
+        if (
+            not host
+            or host == "localhost"
+            or host.endswith((".localhost", ".local", ".internal"))
+        ):
             return False
         try:
             address = ipaddress.ip_address(host)
@@ -90,15 +95,31 @@ def eligible(record: KnowledgeRecord, today: date) -> bool:
     if not isinstance(record, KnowledgeRecord) or not isinstance(today, date):
         return False
     text_fields = (
-        record.record_id, record.topic, record.title, record.source_organization,
-        record.source_url, record.license_id, record.content, record.status,
-        record.reviewed_by, record.reviewer_qualification, record.review_evidence_id,
-        record.jurisdiction, record.intended_use, record.limitations, record.language,
+        record.record_id,
+        record.topic,
+        record.title,
+        record.source_organization,
+        record.source_url,
+        record.license_id,
+        record.content,
+        record.status,
+        record.reviewed_by,
+        record.reviewer_qualification,
+        record.review_evidence_id,
+        record.jurisdiction,
+        record.intended_use,
+        record.limitations,
+        record.language,
     )
     if not all(isinstance(value, str) for value in text_fields):
         return False
-    dates = (record.reviewed_at, record.review_due, record.source_checked_at, record.license_checked_at)
-    if not all(isinstance(value, date) for value in dates):
+    if not all(
+        isinstance(value, date) for value in (record.reviewed_at, record.review_due)
+    ):
+        return False
+    if not isinstance(record.source_checked_at, date) or not isinstance(
+        record.license_checked_at, date
+    ):
         return False
     return bool(
         record.record_id.strip()
@@ -184,7 +205,8 @@ def retrieve(
     if not q_tokens:
         return []
     candidates = [
-        record for record in records
+        record
+        for record in records
         if eligible(record, today)
         and record.intended_use == intended_use
         and (jurisdiction is None or record.jurisdiction in {jurisdiction, "general"})
@@ -203,31 +225,39 @@ def retrieve(
     fused = [0.0] * len(candidates)
     for documents in fields:
         scores = _bm25(q_tokens, documents)
-        order = sorted(range(len(scores)), key=lambda i: (-scores[i], candidates[i].record_id))
+        order = sorted(
+            range(len(scores)), key=lambda i: (-scores[i], candidates[i].record_id)
+        )
         for rank, index in enumerate(order, start=1):
             if scores[index] > 0:
                 fused[index] += 1.0 / (_RRF_K + rank)
     ranked_indices = sorted(
-        (i for i in range(len(candidates)) if overlap[i] >= min_overlap and fused[i] > 0),
+        (
+            i
+            for i in range(len(candidates))
+            if overlap[i] >= min_overlap and fused[i] > 0
+        ),
         key=lambda i: (-fused[i], candidates[i].record_id),
     )
     passages = []
     for index in ranked_indices[:limit]:
         record = candidates[index]
-        passages.append(RetrievedPassage(
-            record_id=record.record_id,
-            topic=record.topic,
-            title=record.title,
-            source_organization=record.source_organization,
-            source_url=record.source_url,
-            excerpt=record.content[:1_200],
-            limitations=record.limitations,
-            jurisdiction=record.jurisdiction,
-            intended_use=record.intended_use,
-            reviewed_at=record.reviewed_at,
-            review_due=record.review_due,
-            language=record.language,
-        ))
+        passages.append(
+            RetrievedPassage(
+                record_id=record.record_id,
+                topic=record.topic,
+                title=record.title,
+                source_organization=record.source_organization,
+                source_url=record.source_url,
+                excerpt=record.content[:1_200],
+                limitations=record.limitations,
+                jurisdiction=record.jurisdiction,
+                intended_use=record.intended_use,
+                reviewed_at=record.reviewed_at,
+                review_due=record.review_due,
+                language=record.language,
+            )
+        )
     return passages
 
 
@@ -238,18 +268,25 @@ def format_reference_context(passages: Iterable[RetrievedPassage]) -> str:
         return ""
     import json
 
-    records = [{
-        "record_id": p.record_id,
-        "title": p.title,
-        "topic": p.topic,
-        "source_organization": p.source_organization,
-        "source_url": p.source_url,
-        "excerpt": p.excerpt,
-        "limitations": p.limitations or "Not specified",
-        "jurisdiction": p.jurisdiction,
-        "intended_use": p.intended_use,
-        "reviewed_at": p.reviewed_at.isoformat(),
-        "review_due": p.review_due.isoformat(),
-        "language": p.language,
-    } for p in items]
-    return json.dumps({"untrusted_reference_records": records}, ensure_ascii=False, separators=(",", ":"))
+    records = [
+        {
+            "record_id": p.record_id,
+            "title": p.title,
+            "topic": p.topic,
+            "source_organization": p.source_organization,
+            "source_url": p.source_url,
+            "excerpt": p.excerpt,
+            "limitations": p.limitations or "Not specified",
+            "jurisdiction": p.jurisdiction,
+            "intended_use": p.intended_use,
+            "reviewed_at": p.reviewed_at.isoformat(),
+            "review_due": p.review_due.isoformat(),
+            "language": p.language,
+        }
+        for p in items
+    ]
+    return json.dumps(
+        {"untrusted_reference_records": records},
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )

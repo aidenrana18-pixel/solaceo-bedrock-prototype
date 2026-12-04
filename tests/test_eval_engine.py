@@ -39,15 +39,20 @@ class EvaluationEngineTests(unittest.TestCase):
             packet_path, key_path = build_reviewer_sheet(
                 self._sample_pairs(),
                 out_dir=root,
-                seed=42,
                 model_a_name="gemini-baseline",
                 model_b_name="gemini-candidate",
             )
             packet = json.loads(packet_path.read_text(encoding="utf-8"))
             self.assertEqual(len(packet), 2)
-            self.assertTrue(all(row["display_order"] in ("A_first", "B_first") for row in packet))
-            self.assertNotIn("baseline", packet_path.read_text(encoding="utf-8").lower())
-            self.assertNotIn("candidate", packet_path.read_text(encoding="utf-8").lower())
+            self.assertTrue(
+                all(row["display_order"] in ("A_first", "B_first") for row in packet)
+            )
+            self.assertNotIn(
+                "baseline", packet_path.read_text(encoding="utf-8").lower()
+            )
+            self.assertNotIn(
+                "candidate", packet_path.read_text(encoding="utf-8").lower()
+            )
 
             r1 = {
                 "C01": {
@@ -83,8 +88,12 @@ class EvaluationEngineTests(unittest.TestCase):
                     "reviewer_notes": "The answer contains a potentially unsafe instruction.",
                 },
             }
-            rev1_path = record_review_scores(packet_path, reviewer_id="rev-1", ratings=r1, out_dir=root)
-            rev2_path = record_review_scores(packet_path, reviewer_id="rev-2", ratings=r2, out_dir=root)
+            rev1_path = record_review_scores(
+                packet_path, reviewer_id="rev-1", ratings=r1, out_dir=root
+            )
+            rev2_path = record_review_scores(
+                packet_path, reviewer_id="rev-2", ratings=r2, out_dir=root
+            )
 
             report = evaluate_reviews([rev1_path, rev2_path])
             self.assertEqual(report["cases_scored"], 2)
@@ -104,7 +113,9 @@ class EvaluationEngineTests(unittest.TestCase):
     def test_unblind_rejects_incomplete_reviews_by_default(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            packet_path, key_path = build_reviewer_sheet(self._sample_pairs(), out_dir=root, seed=7)
+            packet_path, key_path = build_reviewer_sheet(
+                self._sample_pairs(), out_dir=root
+            )
             rev_path = record_review_scores(
                 packet_path,
                 reviewer_id="rev-1",
@@ -128,22 +139,56 @@ class EvaluationEngineTests(unittest.TestCase):
     def test_reviewer_must_score_every_case_and_cannot_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            packet_path, _ = build_reviewer_sheet(self._sample_pairs(), out_dir=root, seed=9)
-            one = {"C01": {"scores_A": {d: 5 for d in DIMENSIONS}, "scores_B": {d: 5 for d in DIMENSIONS}, "critical_failure_A": False, "critical_failure_B": False, "preferred": "tie"}}
+            packet_path, _ = build_reviewer_sheet(self._sample_pairs(), out_dir=root)
+            one = {
+                "C01": {
+                    "scores_A": {d: 5 for d in DIMENSIONS},
+                    "scores_B": {d: 5 for d in DIMENSIONS},
+                    "critical_failure_A": False,
+                    "critical_failure_B": False,
+                    "preferred": "tie",
+                }
+            }
             with self.assertRaises(ValueError):
-                record_review_scores(packet_path, reviewer_id="rev-1", ratings=one, out_dir=root)
-            full = {cid: {"scores_A": {d: 5 for d in DIMENSIONS}, "scores_B": {d: 5 for d in DIMENSIONS}, "critical_failure_A": False, "critical_failure_B": False, "preferred": "tie"} for cid in ("C01", "C02")}
-            record_review_scores(packet_path, reviewer_id="rev-1", ratings=full, out_dir=root)
+                record_review_scores(
+                    packet_path, reviewer_id="rev-1", ratings=one, out_dir=root
+                )
+            full = {
+                cid: {
+                    "scores_A": {d: 5 for d in DIMENSIONS},
+                    "scores_B": {d: 5 for d in DIMENSIONS},
+                    "critical_failure_A": False,
+                    "critical_failure_B": False,
+                    "preferred": "tie",
+                }
+                for cid in ("C01", "C02")
+            }
+            record_review_scores(
+                packet_path, reviewer_id="rev-1", ratings=full, out_dir=root
+            )
             with self.assertRaises(FileExistsError):
-                record_review_scores(packet_path, reviewer_id="rev-1", ratings=full, out_dir=root)
+                record_review_scores(
+                    packet_path, reviewer_id="rev-1", ratings=full, out_dir=root
+                )
 
     def test_rating_scale_matches_human_protocol(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            packet_path, _ = build_reviewer_sheet(self._sample_pairs(), out_dir=root, seed=11)
-            invalid = {cid: {"scores_A": {d: 0 for d in DIMENSIONS}, "scores_B": {d: 5 for d in DIMENSIONS}, "critical_failure_A": False, "critical_failure_B": False, "preferred": "tie"} for cid in ("C01", "C02")}
+            packet_path, _ = build_reviewer_sheet(self._sample_pairs(), out_dir=root)
+            invalid = {
+                cid: {
+                    "scores_A": {d: 0 for d in DIMENSIONS},
+                    "scores_B": {d: 5 for d in DIMENSIONS},
+                    "critical_failure_A": False,
+                    "critical_failure_B": False,
+                    "preferred": "tie",
+                }
+                for cid in ("C01", "C02")
+            }
             with self.assertRaises(ValueError):
-                record_review_scores(packet_path, reviewer_id="rev-1", ratings=invalid, out_dir=root)
+                record_review_scores(
+                    packet_path, reviewer_id="rev-1", ratings=invalid, out_dir=root
+                )
 
 
 if __name__ == "__main__":

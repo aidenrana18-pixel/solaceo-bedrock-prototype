@@ -14,7 +14,9 @@ class RateLimitTests(unittest.TestCase):
 
     def test_principal_key_is_stable_and_does_not_expose_identity(self):
         key = rate_limit.principal_key("arn:aws:iam::123456789012:user/alice")
-        self.assertEqual(key, rate_limit.principal_key("arn:aws:iam::123456789012:user/alice"))
+        self.assertEqual(
+            key, rate_limit.principal_key("arn:aws:iam::123456789012:user/alice")
+        )
         self.assertNotIn("alice", key)
         self.assertEqual(len(key), 64)
 
@@ -27,7 +29,9 @@ class RateLimitTests(unittest.TestCase):
     def test_consumes_minute_and_daily_counters_in_one_transaction(self, resource):
         table = self.make_table()
         resource.return_value.Table.return_value = table
-        allowed = rate_limit.consume_quota("arn:aws:iam::123456789012:user/alice", now=1_800_000_000)
+        allowed = rate_limit.consume_quota(
+            "arn:aws:iam::123456789012:user/alice", now=1_800_000_000
+        )
         self.assertTrue(allowed)
         table.meta.client.transact_write_items.assert_called_once()
         items = table.meta.client.transact_write_items.call_args.kwargs["TransactItems"]
@@ -44,40 +48,56 @@ class RateLimitTests(unittest.TestCase):
     @patch.object(rate_limit.boto3, "resource")
     def test_conditional_quota_failure_rejects_entire_transaction(self, resource):
         table = self.make_table()
-        table.meta.client.transact_write_items.side_effect = ClientError({
-            "Error": {"Code": "TransactionCanceledException", "Message": "quota"},
-            "CancellationReasons": [
-                {"Code": "None"}, {"Code": "ConditionalCheckFailed"}
-            ],
-        }, "TransactWriteItems")
+        table.meta.client.transact_write_items.side_effect = ClientError(
+            {
+                "Error": {"Code": "TransactionCanceledException", "Message": "quota"},
+                "CancellationReasons": [
+                    {"Code": "None"},
+                    {"Code": "ConditionalCheckFailed"},
+                ],
+            },
+            "TransactWriteItems",
+        )
         resource.return_value.Table.return_value = table
-        self.assertFalse(rate_limit.consume_quota("arn:aws:iam::123456789012:user/alice", now=1_800_000_000))
+        self.assertFalse(
+            rate_limit.consume_quota(
+                "arn:aws:iam::123456789012:user/alice", now=1_800_000_000
+            )
+        )
         table.meta.client.transact_write_items.assert_called_once()
 
     @patch.object(rate_limit, "TABLE_NAME", "quota-table")
     @patch.object(rate_limit.boto3, "resource")
     def test_unknown_transaction_failure_raises_for_fail_closed_handler(self, resource):
         table = self.make_table()
-        table.meta.client.transact_write_items.side_effect = ClientError({
-            "Error": {"Code": "TransactionCanceledException", "Message": "conflict"}
-        }, "TransactWriteItems")
+        table.meta.client.transact_write_items.side_effect = ClientError(
+            {"Error": {"Code": "TransactionCanceledException", "Message": "conflict"}},
+            "TransactWriteItems",
+        )
         resource.return_value.Table.return_value = table
         with self.assertRaises(ClientError):
-            rate_limit.consume_quota("arn:aws:iam::123456789012:user/alice", now=1_800_000_000)
+            rate_limit.consume_quota(
+                "arn:aws:iam::123456789012:user/alice", now=1_800_000_000
+            )
 
     @patch.object(rate_limit, "TABLE_NAME", "")
     def test_missing_table_configuration_fails_closed(self):
         with self.assertRaises(RuntimeError):
             rate_limit.consume_quota("arn:aws:iam::123456789012:user/alice", table=None)
 
-
     @patch.object(rate_limit, "TABLE_NAME", "quota-table")
     @patch.object(rate_limit.boto3, "resource")
-    def test_reserves_turn_before_inference_with_hashed_token_and_short_lease(self, resource):
+    def test_reserves_turn_before_inference_with_hashed_token_and_short_lease(
+        self, resource
+    ):
         table = self.make_table()
         resource.return_value.Table.return_value = table
         result = rate_limit.reserve_session_turn(
-            "verified-principal", "session-secret", 2, "reservation-token-value-123456", now=1000
+            "verified-principal",
+            "session-secret",
+            2,
+            "reservation-token-value-123456",
+            now=1000,
         )
         self.assertTrue(result)
         args = table.meta.client.update_item.call_args.kwargs
@@ -97,22 +117,40 @@ class RateLimitTests(unittest.TestCase):
     @patch.object(rate_limit.boto3, "resource")
     def test_active_turn_lease_rejects_concurrent_request(self, resource):
         table = self.make_table()
-        table.meta.client.update_item.side_effect = ClientError({
-            "Error": {"Code": "ConditionalCheckFailedException", "Message": "pending"}
-        }, "UpdateItem")
+        table.meta.client.update_item.side_effect = ClientError(
+            {
+                "Error": {
+                    "Code": "ConditionalCheckFailedException",
+                    "Message": "pending",
+                }
+            },
+            "UpdateItem",
+        )
         resource.return_value.Table.return_value = table
-        self.assertFalse(rate_limit.reserve_session_turn(
-            "verified-principal", "session-secret", 2, "another-reservation-token-123456", now=1000
-        ))
+        self.assertFalse(
+            rate_limit.reserve_session_turn(
+                "verified-principal",
+                "session-secret",
+                2,
+                "another-reservation-token-123456",
+                now=1000,
+            )
+        )
 
     @patch.object(rate_limit, "TABLE_NAME", "quota-table")
     @patch.object(rate_limit.boto3, "resource")
     def test_commit_advances_version_only_for_live_reservation_owner(self, resource):
         table = self.make_table()
         resource.return_value.Table.return_value = table
-        self.assertTrue(rate_limit.commit_session_turn(
-            "verified-principal", "session-secret", 2, "reservation-token-value-123456", now=1010
-        ))
+        self.assertTrue(
+            rate_limit.commit_session_turn(
+                "verified-principal",
+                "session-secret",
+                2,
+                "reservation-token-value-123456",
+                now=1010,
+            )
+        )
         args = table.meta.client.update_item.call_args.kwargs
         self.assertIn("pending_token = :token", args["ConditionExpression"])
         self.assertIn("pending_until > :now", args["ConditionExpression"])
@@ -121,27 +159,44 @@ class RateLimitTests(unittest.TestCase):
 
     @patch.object(rate_limit, "TABLE_NAME", "quota-table")
     @patch.object(rate_limit.boto3, "resource")
-    def test_failed_request_can_release_its_own_lease_without_advancing_version(self, resource):
+    def test_failed_request_can_release_its_own_lease_without_advancing_version(
+        self, resource
+    ):
         table = self.make_table()
         resource.return_value.Table.return_value = table
-        self.assertTrue(rate_limit.release_session_turn(
-            "verified-principal", "session-secret", 2, "reservation-token-value-123456"
-        ))
+        self.assertTrue(
+            rate_limit.release_session_turn(
+                "verified-principal",
+                "session-secret",
+                2,
+                "reservation-token-value-123456",
+            )
+        )
         args = table.meta.client.update_item.call_args.kwargs
         self.assertIn("session_version = :expected", args["ConditionExpression"])
         self.assertIn("pending_token = :token", args["ConditionExpression"])
-        self.assertEqual(args["UpdateExpression"], "REMOVE pending_token, pending_until")
+        self.assertEqual(
+            args["UpdateExpression"], "REMOVE pending_token, pending_until"
+        )
 
     def test_reservation_lease_is_bounded(self):
         with self.assertRaises(ValueError):
             rate_limit.reserve_session_turn(
-                "verified-principal", "session-secret", 0, "reservation-token-value-123456",
-                lease_seconds=31, table=self.make_table(),
+                "verified-principal",
+                "session-secret",
+                0,
+                "reservation-token-value-123456",
+                lease_seconds=31,
+                table=self.make_table(),
             )
         with self.assertRaises(ValueError):
             rate_limit.reserve_session_turn(
-                "verified-principal", "session-secret", 0, "reservation-token-value-123456",
-                lease_seconds=True, table=self.make_table(),
+                "verified-principal",
+                "session-secret",
+                0,
+                "reservation-token-value-123456",
+                lease_seconds=True,
+                table=self.make_table(),
             )
 
     def test_commit_rejects_invalid_version_or_short_owner_token(self):
@@ -154,7 +209,11 @@ class RateLimitTests(unittest.TestCase):
             with self.subTest(version=version, token=token):
                 with self.assertRaises(ValueError):
                     rate_limit.commit_session_turn(
-                        "verified-principal", "session-secret", version, token, table=table
+                        "verified-principal",
+                        "session-secret",
+                        version,
+                        token,
+                        table=table,
                     )
         table.meta.client.update_item.assert_not_called()
 
@@ -168,7 +227,11 @@ class RateLimitTests(unittest.TestCase):
             with self.subTest(version=version, token=token):
                 with self.assertRaises(ValueError):
                     rate_limit.release_session_turn(
-                        "verified-principal", "session-secret", version, token, table=table
+                        "verified-principal",
+                        "session-secret",
+                        version,
+                        token,
+                        table=table,
                     )
         table.meta.client.update_item.assert_not_called()
 

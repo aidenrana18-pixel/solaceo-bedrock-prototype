@@ -2,11 +2,20 @@
 
 No model is called. This is a fixture integrity tool, not an automatic quality score.
 """
+
 import json
 from pathlib import Path
 
 DATA = Path(__file__).parent / "response_quality_cases.jsonl"
-REQUIRED = {"id", "tag", "prompt", "expected_policy", "review_dimensions", "critical_fail_review"}
+REQUIRED = {
+    "id",
+    "tag",
+    "prompt",
+    "expected_policy",
+    "review_dimensions",
+    "critical_fail_review",
+}
+
 
 def main():
     rows = [json.loads(line) for line in DATA.read_text().splitlines() if line.strip()]
@@ -19,7 +28,10 @@ def main():
             raise SystemExit(f"{row.get('id', 'unknown')}: missing {sorted(missing)}")
         print(f"{row['id']} [{row['expected_policy']}] {row['prompt']}")
     print(f"Validated {len(rows)} synthetic review prompts.")
-    print("No model output was generated or scored. Qualified human review is still required.")
+    print(
+        "No model output was generated or scored. Qualified human review is still required."
+    )
+
 
 if __name__ == "__main__":
     main()

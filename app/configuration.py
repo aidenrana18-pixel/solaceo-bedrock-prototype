@@ -1,4 +1,5 @@
 """Centralized loading of optional local development configuration."""
+
 from __future__ import annotations
 
 import os
