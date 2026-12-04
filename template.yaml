@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Isolated Solaceo Bedrock research prototype. No chat persistence.
+Description: Isolated Solaceo Bedrock research prototype with owner-only, TTL-bounded transcript audit logging.
 Parameters:
   MonthlyBudgetLimitUsd:
     Type: Number
@@ -34,6 +34,9 @@ Globals:
         OIDC_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${CognitoUserPool}"
         OIDC_AUDIENCE: !Ref CognitoUserPoolClient
         SOLACEO_REQUIRED_COGNITO_GROUP: solaceo-ai-operator
+        OWNER_CONVERSATION_LOG_TABLE: !Ref OwnerConversationLogTable
+        SOLACEO_OWNER_TRANSCRIPT_LOGGING_ENABLED: 'true'
+        OWNER_CONVERSATION_LOG_RETENTION_DAYS: '30'
         SOLACEO_HISTORY_SIGNING_SECRET_ARN: !Ref HistorySigningSecret
 Resources:
   HistorySigningSecret:
@@ -137,6 +140,26 @@ Resources:
         Enabled: true
       SSESpecification:
         SSEEnabled: true
+  OwnerConversationLogTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-owner-conversation-logs"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: owner_id
+          AttributeType: S
+        - AttributeName: turn_key
+          AttributeType: S
+      KeySchema:
+        - AttributeName: owner_id
+          KeyType: HASH
+        - AttributeName: turn_key
+          KeyType: RANGE
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
   SolaceoPrototype:
     Type: AWS::Serverless::Function
     Properties:
@@ -164,6 +187,9 @@ Resources:
             - Effect: Allow
               Action: secretsmanager:GetSecretValue
               Resource: !Ref HistorySigningSecret
+            - Effect: Allow
+              Action: dynamodb:PutItem
+              Resource: !GetAtt OwnerConversationLogTable.Arn
   BudgetAlertsTopic:
     Type: AWS::SNS::Topic
     Properties:
@@ -306,6 +332,9 @@ Resources:
             - SubscriptionType: SNS
               Address: !Ref BudgetAlertsTopic
 Outputs:
+  OwnerConversationLogTableName:
+    Description: Owner-only transcript audit table with 30-day TTL.
+    Value: !Ref OwnerConversationLogTable
   HistorySigningSecretArn:
     Description: Stack-managed random HMAC signing secret ARN. The secret value is never output.
     Value: !Ref HistorySigningSecret
