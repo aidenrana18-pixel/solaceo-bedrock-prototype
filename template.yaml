@@ -33,6 +33,7 @@ Globals:
         RATE_LIMIT_PER_DAY: '100'
         OIDC_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${CognitoUserPool}"
         OIDC_AUDIENCE: !Ref CognitoUserPoolClient
+        SOLACEO_REQUIRED_COGNITO_GROUP: solaceo-ai-operator
         SOLACEO_HISTORY_SIGNING_SECRET_ARN: !Ref HistorySigningSecret
 Resources:
   HistorySigningSecret:
@@ -66,6 +67,17 @@ Resources:
       MfaConfiguration: OPTIONAL
       EnabledMfas:
         - SOFTWARE_TOKEN_MFA
+  CognitoUserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: solaceo-owner-475763379175
+      UserPoolId: !Ref CognitoUserPool
+  SolaceoAiOperatorGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: solaceo-ai-operator
+      Description: Sole owner allowlist for the private Solaceo AI research page.
+      UserPoolId: !Ref CognitoUserPool
   CognitoUserPoolClient:
     Type: AWS::Cognito::UserPoolClient
     Properties:
@@ -73,6 +85,12 @@ Resources:
       UserPoolId: !Ref CognitoUserPool
       GenerateSecret: false
       EnableTokenRevocation: true
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs: [https://solaceo.com.au/ai]
+      LogoutURLs: [https://solaceo.com.au/ai]
       PreventUserExistenceErrors: ENABLED
       ExplicitAuthFlows:
         - ALLOW_USER_SRP_AUTH
@@ -88,6 +106,11 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: Prod
+      CorsConfiguration:
+        AllowOrigins: [https://solaceo.com.au]
+        AllowHeaders: [authorization,content-type]
+        AllowMethods: [POST,OPTIONS]
+        MaxAge: 600
       DefaultRouteSettings:
         ThrottlingRateLimit: 2
         ThrottlingBurstLimit: 4

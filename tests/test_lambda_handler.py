@@ -12,11 +12,50 @@ CLAIMS = {
     "exp": 4102444800,
     "nbf": 900,
     "token_use": "access",
+    "cognito:groups": ["solaceo-ai-operator"],
 }
 AUTH = {"requestContext": {"authorizer": {"jwt": {"claims": CLAIMS}}}}
 
 
 class LambdaHandlerTests(unittest.TestCase):
+    def test_rejects_authenticated_user_outside_owner_group(self):
+        event = {
+            **self.auth,
+            "requestContext": {
+                "authorizer": {
+                    "jwt": {"claims": {**CLAIMS, "cognito:groups": ["ordinary-user"]}}
+                }
+            },
+            "body": json.dumps(
+                {
+                    "message": "hello",
+                    "session_id": "valid-session",
+                    "adult_confirmed": True,
+                }
+            ),
+        }
+        result = handler(event, None)
+        self.assertEqual(result["statusCode"], 403)
+        self.assertIn("not authorized", result["body"])
+
+    def test_rejects_missing_owner_group_claim(self):
+        claims = {
+            key: value for key, value in CLAIMS.items() if key != "cognito:groups"
+        }
+        event = {
+            **self.auth,
+            "requestContext": {"authorizer": {"jwt": {"claims": claims}}},
+            "body": json.dumps(
+                {
+                    "message": "hello",
+                    "session_id": "valid-session",
+                    "adult_confirmed": True,
+                }
+            ),
+        }
+        result = handler(event, None)
+        self.assertEqual(result["statusCode"], 403)
+
     def setUp(self):
         import os
         from unittest.mock import patch
