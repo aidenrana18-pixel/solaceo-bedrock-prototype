@@ -1,42 +1,18 @@
 """AWS Lambda entry point. Request content is never logged."""
-import base64
 import json
 import secrets
 
 from .auth import AuthenticationError, consumer_key_from_event
 from .core import generate_safe_reply, safety_handoff
-from .history_signing import (
-    HistoryIntegrityError,
-    sign_history,
-    validate_history,
-    verify_history_signature,
-)
-from .input_validation import normalize_message
+from .history_signing import HistoryIntegrityError, sign_history, verify_history_signature
 from .observability import METRICS
+from .request_validation import RequestValidationError, decode_request_body, validate_chat_request
 from .rate_limit import (
     commit_session_turn,
     consume_quota,
     release_session_turn,
     reserve_session_turn,
 )
-
-MAX_BODY_BYTES = 60_000
-MAX_MESSAGE_CHARS = 4_000
-
-
-def _unique_json_object(pairs):
-    """Reject duplicate object keys instead of accepting parser ambiguity."""
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError("Duplicate JSON object key")
-        result[key] = value
-    return result
-
-
-def _reject_nonstandard_json_constant(_value):
-    """Reject NaN and Infinity, which are not valid JSON values."""
-    raise ValueError("Non-standard JSON numeric constant")
 
 
 def handler(event, context):
@@ -48,66 +24,21 @@ def handler(event, context):
 
 def _handle_request(event, context):
     event = event if isinstance(event, dict) else {}
-    body = event.get("body")
-    if body is None:
-        return _response(400, {"error": "A JSON request body is required."})
-    if not isinstance(body, (str, bytes)):
-        return _response(400, {"error": "The request body must be JSON text."})
     try:
-        if event.get("isBase64Encoded") is True:
-            raw = base64.b64decode(body, validate=True)
-        else:
-            raw = body.encode("utf-8") if isinstance(body, str) else body
-        if len(raw) > MAX_BODY_BYTES:
-            return _response(413, {"error": "The request body is too large."})
-        payload = json.loads(
-            raw.decode("utf-8"),
-            object_pairs_hook=_unique_json_object,
-            parse_constant=_reject_nonstandard_json_constant,
-        )
-    except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
-        return _response(400, {"error": "The request body must contain valid JSON."})
-    if not isinstance(payload, dict):
-        return _response(400, {"error": "The JSON body must be an object."})
-    message = payload.get("message")
-    if not isinstance(message, str) or not message.strip():
-        return _response(400, {"error": "Provide a non-empty message."})
-    try:
-        message = normalize_message(message)
-    except ValueError:
-        return _response(400, {"error": "Provide a valid text message."})
-    if len(message) > MAX_MESSAGE_CHARS:
-        return _response(413, {"error": "The message is too long."})
-    history = payload.get("history", [])
-    session_id = payload.get("session_id")
-    signature = payload.get("history_signature")
-    history_version = payload.get("history_version", 0)
-    safety_category = payload.get("safety_category")
-    if safety_category is not None and (not isinstance(safety_category, str) or safety_category not in {
-        "emergency", "self_harm", "child_safety", "abuse",
-        "medication", "third_party_risk", "uncertain_risk",
-    }):
-        return _response(400, {"error": "Conversation safety state is invalid."})
-    if isinstance(history_version, bool) or not isinstance(history_version, int) or history_version < 0:
-        return _response(400, {"error": "Conversation version is invalid."})
-    if session_id is not None and (
-        not isinstance(session_id, str) or not session_id
-        or len(session_id) > 128
-        or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" for char in session_id)
-    ):
-        return _response(400, {"error": "A valid session identifier is required."})
-    if not isinstance(history, list):
-        return _response(400, {"error": "Conversation history is invalid."})
-    try:
-        history = validate_history(history)
-    except HistoryIntegrityError:
-        return _response(400, {"error": "Conversation history is invalid."})
-    if not session_id:
-        return _response(400, {"error": "A session identifier is required for protected cloud conversations."})
+        payload = decode_request_body(event)
+        request = validate_chat_request(payload)
+    except RequestValidationError as exc:
+        return _response(exc.status_code, {"error": exc.public_message})
+
+    message = request.message
+    history = request.history
+    session_id = request.session_id
+    signature = request.signature
+    history_version = request.history_version
+    safety_category = request.safety_category
+    locale = request.locale
+    bootstrap_session = request.bootstrap_session
     has_history_context = True
-    bootstrap_session = bool(not history and not signature and history_version == 0 and safety_category is None)
-    if has_history_context and (not session_id or (not signature and not bootstrap_session)):
-        return _response(400, {"error": "Signed conversation history is required."})
     # Trust only claims supplied by the API Gateway JWT authorizer.
     try:
         principal = consumer_key_from_event(event)
@@ -131,7 +62,7 @@ def _handle_request(event, context):
         handoff, handoff_category = safety_handoff(
             message,
             history=history,
-            locale=payload.get("locale"),
+            locale=locale,
             safety_category=safety_category,
         )
     except Exception:

@@ -8,10 +8,13 @@
 - Kept the documented boundary explicit: this store is for local preview only. Cloud sessions continue to use the DynamoDB conditional lease/version mechanism.
 - Added a 24-worker concurrency regression test proving a store configured for three sessions never exceeds that capacity under simultaneous creates.
 
-### Request parsing
+### Request boundary and Lambda architecture
+- Extracted bounded API Gateway body decoding and pure chat-payload validation into `app/request_validation.py`, returning an immutable `ChatRequest` value object.
+- The Lambda entry point now delegates decoding and validation before identity verification, safety assessment, quota checks or session mutations. This isolates the HTTP trust boundary from request orchestration without changing safety or quota ordering.
 - Strictly reject duplicate JSON object keys, including nested objects, to avoid ambiguous parser behavior where different components might interpret the same request differently.
 - Reject non-standard JSON numeric constants such as `NaN` and `Infinity`.
-- Added malformed-request regression cases for duplicate top-level keys, nested duplicate keys and non-standard numeric constants. These are rejected before authentication, safety routing or inference.
+- Added focused unit tests for plain/base64 decoding, size limits, malformed UTF-8/base64, duplicate keys, non-standard constants, session/version/history validation and signed-session bootstrap.
+- Malformed requests are rejected before authentication, safety routing or inference.
 
 ### Cloud session lease validation
 - Centralized validation of the expected session version and reservation owner token before commit/release operations.
@@ -31,16 +34,16 @@
 
 ## Verification performed
 
-- `python -m pytest -q`: 340 passed, 5 skipped, 451 subtests passed.
-- `python -m unittest discover -s tests`: 341 tests ran, 5 skipped, all others passed.
+- `python -m pytest -q`: 353 passed, 5 skipped, 474 subtests passed.
+- `python -m unittest discover -s tests`: 354 tests ran, 5 skipped, all others passed.
+- DynamoDB Local integration: 5/5 transactional lease, ownership, expiry and concurrency tests passed; disposable table deleted.
+- Safety regression: English development 666/666 and validation 222/222 exact route matches; 32/32 English adversarial cases matched. These are synthetic routing fixtures, not clinical validation.
+- Evaluation engine: 36 synthetic cases passed structural dry-run; no live model outputs were scored.
 - Repository-wide Ruff core checks: passed.
 - Existing stricter Ruff checks for safety pipeline, history signing, observability, crisis resources and API/conversation modules: passed.
 - `pip-audit -r requirements.txt`: no known vulnerabilities found in the declared runtime dependency set.
 - `sam validate --lint --template-file template.yaml`: valid SAM template.
 - Python compileall and `git diff --check`: passed.
-- Deterministic safety benchmark: English development 666/666 and validation 222/222 exact route matches, zero missed critical fixtures and zero false positives in those synthetic fixtures.
-- English adversarial regression: 32/32 exact matches.
-- Evaluation engine structural dry-run: 36 synthetic cases validated. This is not live model scoring.
 - Evaluation set integrity check: schema and overlap checks passed; this does not establish an untouched, independently validated holdout.
 
 ## Limitations and release gates

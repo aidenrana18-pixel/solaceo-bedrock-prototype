@@ -760,3 +760,14 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Follow-up monitoring improvement: added an API Gateway HTTP API 5xx CloudWatch alarm scoped to the Solaceo API/Prod stage and wired to the existing content-free SNS alert topic. Added a template regression test; `sam validate --lint` passed.
 - Final post-alarm pytest run: 339 passed, 5 skipped, 448 subtests. The separate DynamoDB Local integration run passed all 5 concurrency/ownership/expiry tests and deleted its disposable table.
 - Request-boundary hardening: Lambda JSON parsing now rejects duplicate keys at every nesting level and non-standard numeric constants (`NaN`, `Infinity`). Added regression tests to ensure malformed bodies are rejected before auth, safety routing or model calls. Latest suite: pytest 340 passed / 5 skipped / 451 subtests; unittest 341 ran / 5 skipped.
+
+
+## 2026-12-04 Lambda request-boundary refactor
+
+- Extracted API Gateway body decoding and chat-payload validation into `app/request_validation.py` with a frozen `ChatRequest` object and typed, client-safe validation errors.
+- Lambda orchestration now invokes the pure request boundary before JWT identity checks, history signature verification, safety routing, quota decisions or session lease mutations. Safety/quota ordering and response semantics were preserved.
+- Added focused tests for plain/base64 decoding, malformed UTF-8/base64, body/message bounds, duplicate JSON keys, nested duplicate keys, NaN/Infinity, session IDs, versions, history shape, safety category and signed-session bootstrap.
+- Verification: pytest 353 passed / 5 skipped / 474 subtests; unittest 354 ran / 5 skipped; Ruff core checks, compileall and diff checks passed. SAM template validation passed. pip-audit found no known vulnerabilities in declared runtime requirements.
+- DynamoDB Local integration: all 5 lease ownership, expiry, principal isolation and concurrency tests passed; disposable table deleted.
+- Synthetic safety regression: 666/666 development and 222/222 validation exact route matches, plus 32/32 English adversarial cases. Evaluation engine structural dry-run: 36 cases. None of these are live model-quality or clinical validation.
+- No deployment or live inference was performed.
