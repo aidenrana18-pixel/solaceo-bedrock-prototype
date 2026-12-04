@@ -759,3 +759,4 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 
 - Follow-up monitoring improvement: added an API Gateway HTTP API 5xx CloudWatch alarm scoped to the Solaceo API/Prod stage and wired to the existing content-free SNS alert topic. Added a template regression test; `sam validate --lint` passed.
 - Final post-alarm pytest run: 339 passed, 5 skipped, 448 subtests. The separate DynamoDB Local integration run passed all 5 concurrency/ownership/expiry tests and deleted its disposable table.
+- Request-boundary hardening: Lambda JSON parsing now rejects duplicate keys at every nesting level and non-standard numeric constants (`NaN`, `Infinity`). Added regression tests to ensure malformed bodies are rejected before auth, safety routing or model calls. Latest suite: pytest 340 passed / 5 skipped / 451 subtests; unittest 341 ran / 5 skipped.

@@ -24,6 +24,17 @@ class LambdaHandlerTests(unittest.TestCase):
         self.assertEqual(handler({},None)["statusCode"],400)
     def test_rejects_invalid_json(self):
         self.assertEqual(handler({"body":"{"},None)["statusCode"],400)
+
+    def test_rejects_duplicate_keys_and_nonstandard_numeric_constants(self):
+        malformed = (
+            '{"message":"ordinary","message":"override","session_id":"s"}',
+            '{"message":"ordinary","session_id":"s","history":[{"role":"user","role":"assistant","content":"x"}]}',
+            '{"message":"ordinary","session_id":"s","unused":NaN}',
+        )
+        for body in malformed:
+            with self.subTest(body=body):
+                result = handler({"body": body}, None)
+                self.assertEqual(result["statusCode"], 400)
     def test_rejects_non_object_json(self):
         self.assertEqual(handler({"body":"[]"},None)["statusCode"],400)
     def test_rejects_missing_message(self):

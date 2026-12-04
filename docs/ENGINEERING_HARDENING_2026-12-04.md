@@ -8,6 +8,11 @@
 - Kept the documented boundary explicit: this store is for local preview only. Cloud sessions continue to use the DynamoDB conditional lease/version mechanism.
 - Added a 24-worker concurrency regression test proving a store configured for three sessions never exceeds that capacity under simultaneous creates.
 
+### Request parsing
+- Strictly reject duplicate JSON object keys, including nested objects, to avoid ambiguous parser behavior where different components might interpret the same request differently.
+- Reject non-standard JSON numeric constants such as `NaN` and `Infinity`.
+- Added malformed-request regression cases for duplicate top-level keys, nested duplicate keys and non-standard numeric constants. These are rejected before authentication, safety routing or inference.
+
 ### Cloud session lease validation
 - Centralized validation of the expected session version and reservation owner token before commit/release operations.
 - Reject booleans as versions, negative/non-integer versions, and short/non-string reservation tokens before making a DynamoDB call.
@@ -26,8 +31,8 @@
 
 ## Verification performed
 
-- `python -m pytest -q`: 339 passed, 5 skipped, 448 subtests passed.
-- `python -m unittest discover -s tests`: 340 tests ran, 5 skipped, all others passed.
+- `python -m pytest -q`: 340 passed, 5 skipped, 451 subtests passed.
+- `python -m unittest discover -s tests`: 341 tests ran, 5 skipped, all others passed.
 - Repository-wide Ruff core checks: passed.
 - Existing stricter Ruff checks for safety pipeline, history signing, observability, crisis resources and API/conversation modules: passed.
 - `pip-audit -r requirements.txt`: no known vulnerabilities found in the declared runtime dependency set.

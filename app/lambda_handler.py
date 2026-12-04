@@ -23,6 +23,22 @@ from .rate_limit import (
 MAX_BODY_BYTES = 60_000
 MAX_MESSAGE_CHARS = 4_000
 
+
+def _unique_json_object(pairs):
+    """Reject duplicate object keys instead of accepting parser ambiguity."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON object key")
+        result[key] = value
+    return result
+
+
+def _reject_nonstandard_json_constant(_value):
+    """Reject NaN and Infinity, which are not valid JSON values."""
+    raise ValueError("Non-standard JSON numeric constant")
+
+
 def handler(event, context):
     try:
         return _handle_request(event, context)
@@ -44,7 +60,11 @@ def _handle_request(event, context):
             raw = body.encode("utf-8") if isinstance(body, str) else body
         if len(raw) > MAX_BODY_BYTES:
             return _response(413, {"error": "The request body is too large."})
-        payload = json.loads(raw.decode("utf-8"))
+        payload = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_nonstandard_json_constant,
+        )
     except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
         return _response(400, {"error": "The request body must contain valid JSON."})
     if not isinstance(payload, dict):
