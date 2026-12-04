@@ -33,6 +33,7 @@ Globals:
         RATE_LIMIT_PER_DAY: '100'
         OIDC_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${CognitoUserPool}"
         OIDC_AUDIENCE: !Ref CognitoUserPoolClient
+        SOLACEO_REQUIRED_COGNITO_GROUP: solaceo-ai-operator
         SOLACEO_HISTORY_SIGNING_SECRET_ARN: !Ref HistorySigningSecret
 Resources:
   HistorySigningSecret:
@@ -66,6 +67,12 @@ Resources:
       MfaConfiguration: OPTIONAL
       EnabledMfas:
         - SOFTWARE_TOKEN_MFA
+  SolaceoAiOperatorGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: solaceo-ai-operator
+      Description: Sole owner allowlist for the private Solaceo AI research page.
+      UserPoolId: !Ref CognitoUserPool
   CognitoUserPoolClient:
     Type: AWS::Cognito::UserPoolClient
     Properties:

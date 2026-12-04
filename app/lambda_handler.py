@@ -1,6 +1,7 @@
 """AWS Lambda entry point. Request content is never logged."""
 
 import json
+import os
 from typing import Any
 
 from .auth import AuthenticationError, consumer_key_from_event
@@ -39,6 +40,25 @@ def _handle_request(event: Any, context: Any) -> dict[str, Any]:
         request = validate_chat_request(payload)
     except RequestValidationError as exc:
         return _response(exc.status_code, {"error": exc.public_message})
+
+    # Authentication alone is insufficient: only members of the dedicated
+    # Cognito owner group may use this research endpoint. API Gateway supplies
+    # these claims after validating the JWT signature and issuer.
+    try:
+        claims = event["requestContext"]["authorizer"]["jwt"]["claims"]
+        raw_groups = claims.get("cognito:groups", [])
+        if isinstance(raw_groups, str):
+            try:
+                raw_groups = json.loads(raw_groups)
+            except (TypeError, json.JSONDecodeError):
+                raw_groups = [raw_groups]
+        if not isinstance(raw_groups, list):
+            raw_groups = []
+        required_group = os.environ.get("SOLACEO_REQUIRED_COGNITO_GROUP", "solaceo-ai-operator")
+        if required_group not in raw_groups:
+            return _response(403, {"error": "This account is not authorized to use Solaceo AI."})
+    except (TypeError, KeyError, AttributeError):
+        return _response(401, {"error": "Authenticated identity is required."})
 
     history = request.history
     session_id = request.session_id

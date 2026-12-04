@@ -12,6 +12,7 @@ CLAIMS = {
     "exp": 4102444800,
     "nbf": 900,
     "token_use": "access",
+    "cognito:groups": ["solaceo-ai-operator"],
 }
 AUTH = {"requestContext": {"authorizer": {"jwt": {"claims": CLAIMS}}}}
 
@@ -37,6 +38,28 @@ class LambdaHandlerTests(unittest.TestCase):
         except (ValueError, TypeError, json.JSONDecodeError):
             pass
         return lambda_handler(event, context)
+
+    def test_rejects_authenticated_user_outside_owner_group(self):
+        event = {
+            **self.auth,
+            "requestContext": {"authorizer": {"jwt": {"claims": {
+                **CLAIMS, "cognito:groups": ["ordinary-user"]
+            }}}},
+            "body": json.dumps({"message": "hello", "session_id": "valid-session", "adult_confirmed": True}),
+        }
+        result = lambda_handler(event, None)
+        self.assertEqual(result["statusCode"], 403)
+        self.assertIn("not authorized", result["body"])
+
+    def test_rejects_missing_owner_group_claim(self):
+        claims = {key: value for key, value in CLAIMS.items() if key != "cognito:groups"}
+        event = {
+            **self.auth,
+            "requestContext": {"authorizer": {"jwt": {"claims": claims}}},
+            "body": json.dumps({"message": "hello", "session_id": "valid-session", "adult_confirmed": True}),
+        }
+        result = lambda_handler(event, None)
+        self.assertEqual(result["statusCode"], 403)
 
     def test_api_rejects_request_without_adult_confirmation(self):
         result = lambda_handler(
