@@ -1,6 +1,7 @@
 """AWS Lambda entry point. Request content is never logged."""
 
 import json
+from typing import Any
 
 from .auth import AuthenticationError, consumer_key_from_event
 from .core import generate_safe_reply, safety_handoff
@@ -24,14 +25,14 @@ from .request_validation import (
 from .turn_execution import execute_turn
 
 
-def handler(event, context):
+def handler(event: Any, context: Any) -> dict[str, Any]:
     try:
         return _handle_request(event, context)
     finally:
         METRICS.emit_cloudwatch_emf()
 
 
-def _handle_request(event, context):
+def _handle_request(event: Any, context: Any) -> dict[str, Any]:
     event = event if isinstance(event, dict) else {}
     try:
         payload = decode_request_body(event)
@@ -84,7 +85,7 @@ def _handle_request(event, context):
     return _response(status, response_payload)
 
 
-def _response(status, payload):
+def _response(status: int, payload: dict[str, Any]) -> dict[str, Any]:
     return {
         "statusCode": status,
         "headers": {

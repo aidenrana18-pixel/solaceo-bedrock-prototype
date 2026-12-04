@@ -10,7 +10,7 @@ Solaceo is an experimental mental-health support LLM prototype. It is not a clin
 - Mobile voice is turn-based: supported devices perform on-device speech recognition, the user reviews and confirms the transcript, the confirmed text is sent to the configured service, and the checked text reply is spoken using device text-to-speech. The current client does not expose Gemini Live or generated-audio streaming.
 - Browser speech recognition may process microphone audio through a browser/vendor service. Do not assume browser audio remains on-device.
 - No chat transcript or audio persistence is implemented in the local preview. Local session state is process memory and is lost on reset, expiry or process exit. Cloud conversation history is client-held and server-signed; it is not a persistent chat database.
-- The system has not completed independent blinded human evaluation, clinical validation, crisis-service validation, production load testing or physical-device voice testing.
+- The system has not completed independent blinded human evaluation, clinical validation, crisis-service validation, production load testing or physical-device voice testing. Synthetic local HTTP concurrency and failure-recovery tests are regression checks, not production load testing.
 
 The current implementation is an engineering and model-evaluation research environment, not a service for people seeking mental-health care.
 
@@ -96,8 +96,7 @@ python -m unittest discover -s tests -v
 ruff format --check app tests scripts datasets
 ruff check app tests scripts datasets --select E4,E7,E9,F,I,B --ignore E402,E701,E702,E731,E741
 ruff check app --select C901 --config 'lint.mccabe.max-complexity=15'
-mypy --ignore-missing-imports --check-untyped-defs app
-mypy --strict --ignore-missing-imports app/history_signing.py app/turn_execution.py app/request_validation.py app/configuration.py app/provider.py app/core.py app/safety.py app/safety_state.py app/safety_pipeline.py app/knowledge.py app/knowledge_store.py app/rate_limit.py app/eval_engine.py app/conversation.py app/context.py app/evaluation_blinding.py app/safety_policy.py
+mypy --strict --ignore-missing-imports app
 bandit -r app
 pip-audit -r requirements-dev.txt
 python -m compileall -q app tests
@@ -105,7 +104,7 @@ python -m compileall -q app tests
 
 The application branch-coverage CI floor is 90%. Runtime and development requirements are pinned with hashes; CI installs in hash-checking mode and regenerates both locks to detect drift. The workflow also validates/builds the SAM template from a generated clean Lambda source tree, checks the mobile web build and dependencies, scans for secrets, and runs DynamoDB Local concurrency tests.
 
-The CI workflow has been authored and the main Python, mobile, SAM and iOS build checks have been exercised locally. The GitHub Actions workflow itself has not yet been run remotely; the Gitleaks action and GitHub runner environment remain unverified. A successful GitHub Actions run is required before treating remote CI as a release gate.
+The CI workflow has been authored and the main Python, mobile, SAM and iOS build checks have been exercised locally. The local prototype repository currently has no Git remote configured, so the GitHub Actions workflow has not been run on a hosted runner. The connected GitHub account exposes a separate solaceo-web repository, which has not been assumed to be the source for this working tree. The Gitleaks action, GitHub runner environment and DynamoDB Local service job therefore remain unverified. A successful hosted GitHub Actions run is required before treating remote CI as a release gate.
 
 ## Safety and evaluation limitations
 

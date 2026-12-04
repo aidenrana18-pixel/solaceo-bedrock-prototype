@@ -1,6 +1,7 @@
 """Bedrock adapter for the isolated Solaceo research prototype."""
 
 import os
+from typing import Any
 
 import boto3
 from botocore.config import Config
@@ -23,8 +24,8 @@ CLIENT_CONFIG = Config(
 
 
 def _validate_messages(
-    user_text: str, history, reference_context: str | None = None
-) -> list[dict]:
+    user_text: str, history: Any = None, reference_context: str | None = None
+) -> list[dict[str, Any]]:
     if not isinstance(user_text, str) or not user_text.strip():
         raise ValueError("User message must be a non-empty string")
     if len(user_text) > MAX_INPUT_CHARS:
@@ -34,7 +35,7 @@ def _validate_messages(
     if not isinstance(history, (list, tuple)) or len(history) > MAX_HISTORY_MESSAGES:
         raise ValueError("Conversation history is invalid or too long")
 
-    messages = []
+    messages: list[dict[str, Any]] = []
     total_chars = len(user_text)
     expected_role = "user"
     for item in history:
@@ -69,7 +70,7 @@ def _validate_messages(
 
 
 def generate(
-    user_text: str, history=None, *, reference_context: str | None = None
+    user_text: str, history: Any = None, *, reference_context: str | None = None
 ) -> str:
     messages = _validate_messages(user_text, history, reference_context)
     client = boto3.client("bedrock-runtime", region_name=REGION, config=CLIENT_CONFIG)

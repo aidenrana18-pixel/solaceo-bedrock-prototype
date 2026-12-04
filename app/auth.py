@@ -2,6 +2,7 @@
 
 import os
 import time
+from typing import Any
 
 from .consumer_identity import IdentityError, resolve_consumer_key
 
@@ -13,7 +14,13 @@ class AuthenticationError(ValueError):
     pass
 
 
-def consumer_key_from_event(event, *, now=None, issuer=None, audience=None):
+def consumer_key_from_event(
+    event: Any,
+    *,
+    now: int | None = None,
+    issuer: str | None = None,
+    audience: str | None = None,
+) -> str:
     """Use claims only from API Gateway's configured JWT authorizer context."""
     try:
         claims = event["requestContext"]["authorizer"]["jwt"]["claims"]

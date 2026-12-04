@@ -16,6 +16,7 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import RLock
+from typing import Any
 from urllib.parse import urlparse
 
 from .conversation import Conversation
@@ -155,14 +156,22 @@ def _session(token: str) -> Conversation:
         return _sessions[token]
 
 
+class SolaceoHTTPServer(ThreadingHTTPServer):
+    """Threaded local server with a bounded burst-accept backlog."""
+
+    request_queue_size = 64
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "SolaceoLocal/0.1"
 
-    def log_message(self, *_args):
+    def log_message(self, *_args: Any) -> None:
         # Never write request content, identifiers, or headers to terminal logs.
         return
 
-    def _send(self, status: int, payload: dict, token: str | None = None):
+    def _send(
+        self, status: int, payload: dict[str, Any], token: str | None = None
+    ) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -184,7 +193,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self):
+    def do_GET(self) -> None:
         if self.client_address[0] not in ("127.0.0.1", "::1"):
             self._send(403, {"error": "Loopback access only."})
             return
@@ -220,7 +229,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def do_OPTIONS(self):
+    def do_OPTIONS(self) -> None:
         origin = self.headers.get("Origin") or ""
         if not _allowed_browser_origin(origin):
             self._send(403, {"error": "Origin not allowed."})
@@ -274,7 +283,7 @@ class Handler(BaseHTTPRequestHandler):
                 return False
         return True
 
-    def _read_json_payload(self) -> dict | None:
+    def _read_json_payload(self) -> dict[str, Any] | None:
         content_lengths = self.headers.get_all("Content-Length", [])
         if (
             len(content_lengths) != 1
@@ -309,7 +318,7 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return token or secrets.token_urlsafe(32)
 
-    def _mobile_voice_session_token(self, payload: dict) -> str | None:
+    def _mobile_voice_session_token(self, payload: dict[str, Any]) -> str | None:
         session_id = payload.get("session_id")
         if (
             not isinstance(session_id, str)
@@ -327,7 +336,9 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, {"ok": True})
         return True
 
-    def _send_sse(self, answer: str, safety_state: str, token: str | None = None):
+    def _send_sse(
+        self, answer: str, safety_state: str, token: str | None = None
+    ) -> None:
         frame = _safe_sse_frames(answer, safety_state)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
@@ -367,7 +378,7 @@ class Handler(BaseHTTPRequestHandler):
                 _mobile_sessions[session_id] = Conversation()
             return _mobile_sessions[session_id]
 
-    def _mobile_message(self, payload: dict) -> str | None:
+    def _mobile_message(self, payload: dict[str, Any]) -> str | None:
         message = payload.get("message")
         if not isinstance(message, str) or not message.strip():
             self._send(400, {"error": "Please enter a test message."})
@@ -396,13 +407,13 @@ class Handler(BaseHTTPRequestHandler):
             payload["category"] = category
         self._send(200, payload)
 
-    def _dispatch_mobile_chat(self, path: str, payload: dict) -> bool:
+    def _dispatch_mobile_chat(self, path: str, payload: dict[str, Any]) -> bool:
         if path not in MOBILE_CHAT_PATHS:
             return False
         self._handle_mobile_chat(path, payload)
         return True
 
-    def _handle_mobile_chat(self, path: str, payload: dict) -> None:
+    def _handle_mobile_chat(self, path: str, payload: dict[str, Any]) -> None:
         session_id = payload.get("session_id")
         if (
             not isinstance(session_id, str)
@@ -445,7 +456,7 @@ class Handler(BaseHTTPRequestHandler):
         answer = conversation.reply(message)
         self._send_mobile_reply(path, answer, conversation.safety_status)
 
-    def _handle_voice_precheck(self, payload: dict, token: str) -> None:
+    def _handle_voice_precheck(self, payload: dict[str, Any], token: str) -> None:
         message = payload.get("message")
         if (
             not isinstance(message, str)
@@ -483,7 +494,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._send(200, {"allowed": True, "safety_state": state.status}, token)
 
-    def _handle_voice_output_check(self, payload: dict, token: str) -> None:
+    def _handle_voice_output_check(self, payload: dict[str, Any], token: str) -> None:
         candidate = payload.get("text")
         if not isinstance(candidate, str) or not candidate.strip():
             self._send(400, {"error": "A valid text response is required."}, token)
@@ -502,7 +513,7 @@ class Handler(BaseHTTPRequestHandler):
         )
 
     def _handle_voice_routes(
-        self, path: str, payload: dict, token: str, conversation: Conversation
+        self, path: str, payload: dict[str, Any], token: str, conversation: Conversation
     ) -> bool:
         if path in VOICE_PRECHECK_PATHS:
             self._handle_voice_precheck(payload, token)
@@ -519,7 +530,7 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def _handle_browser_chat(
-        self, path: str, payload: dict, token: str, conversation: Conversation
+        self, path: str, payload: dict[str, Any], token: str, conversation: Conversation
     ) -> None:
         message = payload.get("message")
         if not isinstance(message, str) or not message.strip():
@@ -574,7 +585,9 @@ class Handler(BaseHTTPRequestHandler):
                 token,
             )
 
-    def _dispatch_post(self, path: str, payload: dict, token: str | None) -> None:
+    def _dispatch_post(
+        self, path: str, payload: dict[str, Any], token: str | None
+    ) -> None:
         if path in MOBILE_VOICE_PATHS:
             token = self._mobile_voice_session_token(payload)
             if token is None or self._handle_mobile_voice_reset(path, token):
@@ -617,13 +630,13 @@ class Handler(BaseHTTPRequestHandler):
             )
 
 
-def main():
+def main() -> None:
     bind_host = os.getenv("SOLACEO_MOBILE_BIND", "127.0.0.1").strip()
     print(f"Solaceo local preview: http://{bind_host}:{PORT}")
     print(
         "Private LAN device route enabled only with preview token. Synthetic test content only. Press Ctrl+C to stop."
     )
-    ThreadingHTTPServer((bind_host, PORT), Handler).serve_forever()
+    SolaceoHTTPServer((bind_host, PORT), Handler).serve_forever()
 
 
 if __name__ == "__main__":

@@ -797,3 +797,15 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Converted runtime and development dependencies to exact-version SHA-256 hash locks. CI installs with `--require-hashes`, verifies lock regeneration and audits requirements-dev.txt. Pinned the CI SAM CLI to 1.174.1, all GitHub Actions to immutable commit SHAs, and DynamoDB Local to an OCI manifest digest.
 - Verification: 412 pytest tests passed, 5 skipped, 546 subtests passed; unittest discovery ran 413 tests with 5 skipped; 92% application branch coverage, local server 85%, history signing 98%, rate limit 96%, knowledge store 100%, core 100%, evaluation engine 95%, context extraction 100%, turn execution 98%; Ruff formatting/lint/complexity gates passed across 102 files; mypy clean across 35 app modules with strict typing on 17 core/security modules; Bandit zero findings; hash-locked Python dependencies passed pip-audit; Python 3.12 tests passed; mobile TypeScript, 19 active Expo Doctor checks, web export, full npm audit and native permission-config contract tests passed; SAM validation and clean-source SAM build passed; unsigned iOS Simulator build passed with Xcode 27.2. No physical-device runtime test.
 - No deployment, live inference, public exposure or real-user data processing. Engineering tests do not establish clinical safety or model response quality.
+
+
+## 2026-12-04 strict typing, provider coverage and load regression
+
+- Expanded strict mypy to all 35 app modules. Strict type checking now passes for the entire application package.
+- Added focused provider-adapter validation and transport failure tests. Bedrock, Gemini and Groq each reach 98% focused coverage.
+- Added local-server boundary tests and synthetic HTTP load/recovery tests: 80 concurrent unique sessions, 32 concurrent requests on one shared session, and provider failure followed by successful same-session recovery.
+- Added a bounded 64-connection accept backlog to the threaded local preview server after the concurrent burst test exposed resets with the default backlog.
+- Focused local HTTP server coverage is 97%; total application branch coverage is 96%.
+- Verification: pytest 437 passed, 5 skipped, 586 subtests; unittest discovery 438 ran, 5 skipped; Ruff, strict mypy, Bandit, pip-audit, compileall, SAM validation/build, Expo Doctor 19/19, TypeScript, web export and npm audit passed.
+- GitHub-hosted Actions could not be run: the local prototype has no Git remote configured, and the only connected GitHub repository is a separate solaceo-web repository. That repository was not modified. Hosted runner, Gitleaks and DynamoDB Local service-job behavior remain unverified.
+- No physical-device tests, live provider calls, production deployment or user data were used.

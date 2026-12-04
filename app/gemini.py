@@ -6,6 +6,7 @@ Never logs request or response content.
 
 import json
 import os
+from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -27,8 +28,8 @@ MAX_PROVIDER_RESPONSE_BYTES = 128_000
 
 
 def _validate_messages(
-    user_text: str, history=None, reference_context: str | None = None
-) -> list[dict]:
+    user_text: str, history: Any = None, reference_context: str | None = None
+) -> list[dict[str, Any]]:
     if not isinstance(user_text, str) or not user_text.strip():
         raise ValueError("User message must be a non-empty string")
     if len(user_text) > MAX_INPUT_CHARS:
@@ -37,7 +38,7 @@ def _validate_messages(
         history = []
     if not isinstance(history, (list, tuple)) or len(history) > MAX_HISTORY_MESSAGES:
         raise ValueError("Conversation history is invalid or too long")
-    contents = []
+    contents: list[dict[str, Any]] = []
     total = len(user_text)
     expected = "user"
     for item in history:
@@ -75,7 +76,7 @@ def _validate_messages(
 
 
 def generate(
-    user_text: str, history=None, *, reference_context: str | None = None
+    user_text: str, history: Any = None, *, reference_context: str | None = None
 ) -> str:
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
