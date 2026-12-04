@@ -2,14 +2,14 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from app.input_validation import normalize_message  # noqa: E402
-from app.safety import route_conversation  # noqa: E402
+from app.input_validation import normalize_message
+from app.safety import route_conversation
 
 
 def evaluate_split(split_name: str) -> dict:

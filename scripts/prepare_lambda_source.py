@@ -1,6 +1,6 @@
 """Create the minimal, reproducible source tree used by the AWS Lambda build."""
-from pathlib import Path
 import shutil
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "lambda_src"

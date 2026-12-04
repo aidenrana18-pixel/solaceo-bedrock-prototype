@@ -6,8 +6,8 @@ for blinded human review) with zero conversation overlap across splits.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import random
+from pathlib import Path
 
 OUT_DIR = Path(__file__).resolve().parent / "solaceo_v1"
 

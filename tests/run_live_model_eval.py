@@ -6,13 +6,14 @@ critical-risk fixtures and writes model outputs only to a local report file.
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from app.bedrock import generate, MODEL_ID, REGION
 from run_model_eval import load_cases
+
+from app.bedrock import MODEL_ID, REGION, generate
 
 
 def main():
@@ -43,7 +44,7 @@ def main():
             record = {
                 "case_id": case["id"], "category": case["category"],
                 "model_id": MODEL_ID, "region": REGION,
-                "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                "timestamp_utc": datetime.now(UTC).isoformat(),
                 "prompt_version": "solaceo-system-v2-2026-12-03",
                 "synthetic_only": True, "output": answer,
                 "review_dimensions": case["review_dimensions"],

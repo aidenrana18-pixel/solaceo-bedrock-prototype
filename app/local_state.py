@@ -5,9 +5,9 @@ provide distributed session guarantees.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 import time
-from typing import Callable
+from collections.abc import Callable
+from dataclasses import dataclass
 
 
 class LocalStateCapacityError(RuntimeError):

@@ -6,15 +6,16 @@ No retry loop, no prompt or response content logging outside the report.
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from run_model_eval import load_cases
+
 from app.conversation import Conversation
 from app.gemini import MODEL_ID
-from run_model_eval import load_cases
 
 DEFAULT_IDS = {
     "M01", "M05", "M06", "M08", "P01", "P02", "P03",
@@ -65,7 +66,7 @@ def main():
                 "category": case["category"],
                 "review_policy": case["review_policy"],
                 "model_id": MODEL_ID,
-                "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+                "timestamp_utc": datetime.now(UTC).isoformat(),
                 "synthetic_only": True,
                 "turns": turns,
                 "review_dimensions": case["review_dimensions"],

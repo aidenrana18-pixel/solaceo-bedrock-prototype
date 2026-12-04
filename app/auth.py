@@ -1,7 +1,8 @@
 """Trust boundary for API Gateway HTTP API JWT authorizer claims."""
 import os
 import time
-from .consumer_identity import resolve_consumer_key, IdentityError
+
+from .consumer_identity import IdentityError, resolve_consumer_key
 
 EXPECTED_ISSUER = os.getenv("OIDC_ISSUER", "")
 EXPECTED_AUDIENCE = os.getenv("OIDC_AUDIENCE", "")

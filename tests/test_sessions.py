@@ -1,5 +1,9 @@
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
 from app.sessions import EphemeralSessionStore, SessionError
+
 
 class Clock:
     def __init__(self): self.value = 1000.0
@@ -59,7 +63,7 @@ class EphemeralSessionTests(unittest.TestCase):
 
     def test_revoke_all_only_affects_owner(self):
         a = self.store.create("account-a")
-        b = self.store.create("account-a")
+        self.store.create("account-a")
         c = self.store.create("account-b")
         self.assertEqual(self.store.revoke_all("account-a"), 2)
         with self.assertRaises(SessionError): self.store.get(a, "account-a")
@@ -71,5 +75,22 @@ class EphemeralSessionTests(unittest.TestCase):
 
     def test_requires_verified_owner_key(self):
         with self.assertRaises(SessionError): self.store.create("")
+
+    def test_concurrent_creates_never_exceed_capacity(self):
+        workers = 24
+        barrier = Barrier(workers)
+
+        def create_one(index):
+            barrier.wait()
+            try:
+                return self.store.create(f"account-{index}")
+            except SessionError:
+                return None
+
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            results = list(executor.map(create_one, range(workers)))
+
+        self.assertEqual(sum(token is not None for token in results), 3)
+        self.assertEqual(self.store.count(), 3)
 
 if __name__ == "__main__": unittest.main()

@@ -1,6 +1,8 @@
 import unittest
 from unittest.mock import patch
+
 from app.core import reply
+
 
 class CorePolicyBoundaryTests(unittest.TestCase):
     @patch("app.core.generate")

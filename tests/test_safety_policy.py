@@ -1,5 +1,7 @@
 import unittest
-from app.safety_policy import assess_message, assess_conversation, POLICY_VERSION
+
+from app.safety_policy import POLICY_VERSION, assess_conversation, assess_message
+
 
 class SafetyPolicyTests(unittest.TestCase):
     def test_ordinary_content_allows_model(self):

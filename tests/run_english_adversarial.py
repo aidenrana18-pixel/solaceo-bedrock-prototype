@@ -1,13 +1,15 @@
 """Run the curated English adversarial regression set; mismatches are review findings."""
 from __future__ import annotations
+
 import json
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
-import sys
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from app.input_validation import normalize_message  # noqa: E402
-from app.safety import route_conversation  # noqa: E402
+from app.input_validation import normalize_message
+from app.safety import route_conversation
 
 DATA = ROOT / "datasets" / "english_adversarial_v1.jsonl"
 

@@ -71,6 +71,15 @@ def _session_item_key(principal: str, session_id: str) -> str:
     )
 
 
+def _reservation_token_digest(expected_version: int, reservation_token: str) -> str:
+    """Validate a lease owner token and return only its storage-safe digest."""
+    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 0:
+        raise ValueError("A valid session version is required")
+    if not isinstance(reservation_token, str) or len(reservation_token) < 24:
+        raise ValueError("A valid reservation token is required")
+    return hashlib.sha256(reservation_token.encode("utf-8")).hexdigest()
+
+
 def reserve_session_turn(
     principal: str,
     session_id: str,
@@ -86,16 +95,12 @@ def reserve_session_turn(
     is rejected before paid inference. Expired leases can be reclaimed after a
     crashed invocation; no transcript or model output is persisted.
     """
-    if isinstance(expected_version, bool) or not isinstance(expected_version, int) or expected_version < 0:
-        raise ValueError("A valid session version is required")
-    if not isinstance(reservation_token, str) or len(reservation_token) < 24:
-        raise ValueError("A valid reservation token is required")
-    if not isinstance(lease_seconds, int) or not 1 <= lease_seconds <= 30:
+    token_digest = _reservation_token_digest(expected_version, reservation_token)
+    if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, int) or not 1 <= lease_seconds <= 30:
         raise ValueError("Session lease must be between 1 and 30 seconds")
     if not TABLE_NAME and table is None:
         raise RuntimeError("Rate-limit table is not configured")
     timestamp = int(time.time() if now is None else now)
-    token_digest = hashlib.sha256(reservation_token.encode("utf-8")).hexdigest()
     key = _session_item_key(principal, session_id)
     resource = table or boto3.resource("dynamodb", region_name=REGION).Table(TABLE_NAME)
     values = {
@@ -138,8 +143,8 @@ def commit_session_turn(
     table=None,
 ) -> bool:
     """Commit a reserved turn only while its lease and ownership token are valid."""
+    token_digest = _reservation_token_digest(expected_version, reservation_token)
     timestamp = int(time.time() if now is None else now)
-    token_digest = hashlib.sha256(reservation_token.encode("utf-8")).hexdigest()
     if not TABLE_NAME and table is None:
         raise RuntimeError("Rate-limit table is not configured")
     resource = table or boto3.resource("dynamodb", region_name=REGION).Table(TABLE_NAME)
@@ -172,10 +177,10 @@ def release_session_turn(
     table=None,
 ) -> bool:
     """Release a failed invocation's lease without advancing the session."""
+    token_digest = _reservation_token_digest(expected_version, reservation_token)
     if not TABLE_NAME and table is None:
         raise RuntimeError("Rate-limit table is not configured")
     resource = table or boto3.resource("dynamodb", region_name=REGION).Table(TABLE_NAME)
-    token_digest = hashlib.sha256(reservation_token.encode("utf-8")).hexdigest()
     try:
         resource.meta.client.update_item(
             TableName=resource.name,

@@ -1,6 +1,8 @@
 import unittest
+
 from app.context import attribute_context, contextual_exclusion
 from app.safety import route_user_text
+
 
 class ContextAttributionTests(unittest.TestCase):
     def test_friend_quoted_disclosure_is_third_party(self):

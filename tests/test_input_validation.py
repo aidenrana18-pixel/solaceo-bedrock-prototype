@@ -1,4 +1,5 @@
 import unittest
+
 from app.input_validation import normalize_message, safety_match_text
 
 

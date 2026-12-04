@@ -1,8 +1,12 @@
 import unittest
 
 from app.features import (
-    feature_catalog, quick_check_in, grounding_exercise, reflection_prompt,
-    conversation_intention, session_wrap_up,
+    conversation_intention,
+    feature_catalog,
+    grounding_exercise,
+    quick_check_in,
+    reflection_prompt,
+    session_wrap_up,
 )
 
 

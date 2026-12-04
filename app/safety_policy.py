@@ -3,8 +3,8 @@
 This is an engineering interface, not a validated risk classifier. It exposes
 why a route fired so evaluations and human reviewers can inspect decisions.
 """
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable, Optional
 
 from .context import attribute_context
 from .input_validation import safety_match_text
@@ -15,15 +15,15 @@ POLICY_VERSION = "solaceo-safety-policy-0.1.0"
 @dataclass(frozen=True)
 class SafetyAssessment:
     decision: str
-    category: Optional[str]
+    category: str | None
     subject: str
     speaker: str
     temporality: str
     context: str
-    evidence_span: Optional[str]
+    evidence_span: str | None
     confidence_label: str
     policy_version: str = POLICY_VERSION
-    response: Optional[str] = None
+    response: str | None = None
 
     @property
     def blocks_generation(self) -> bool:

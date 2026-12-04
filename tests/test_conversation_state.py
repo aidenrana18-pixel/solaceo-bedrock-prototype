@@ -1,6 +1,8 @@
 import unittest
 from unittest.mock import patch
+
 from app.conversation import Conversation
+
 
 class ConversationSafetyStateTests(unittest.TestCase):
     @patch("app.conversation.generate")

@@ -2,8 +2,9 @@
 import json
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.safety import route_user_text, guard_output
+from app.safety import guard_output, route_user_text
 
 DATA = Path(__file__).parent / "adversarial_cases.jsonl"
 def main():

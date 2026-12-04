@@ -1,5 +1,12 @@
 import unittest
-from app.safety import route_user_text, route_conversation, guard_output, assess_output, OUTPUT_POLICY_VERSION
+
+from app.safety import (
+    OUTPUT_POLICY_VERSION,
+    assess_output,
+    guard_output,
+    route_conversation,
+    route_user_text,
+)
 
 
 class StructuredOutputAssessmentTests(unittest.TestCase):

@@ -138,6 +138,39 @@ class RateLimitTests(unittest.TestCase):
                 "verified-principal", "session-secret", 0, "reservation-token-value-123456",
                 lease_seconds=31, table=self.make_table(),
             )
+        with self.assertRaises(ValueError):
+            rate_limit.reserve_session_turn(
+                "verified-principal", "session-secret", 0, "reservation-token-value-123456",
+                lease_seconds=True, table=self.make_table(),
+            )
+
+    def test_commit_rejects_invalid_version_or_short_owner_token(self):
+        table = self.make_table()
+        for version, token in (
+            (True, "reservation-token-value-123456"),
+            (-1, "reservation-token-value-123456"),
+            (1, "short"),
+        ):
+            with self.subTest(version=version, token=token):
+                with self.assertRaises(ValueError):
+                    rate_limit.commit_session_turn(
+                        "verified-principal", "session-secret", version, token, table=table
+                    )
+        table.meta.client.update_item.assert_not_called()
+
+    def test_release_rejects_invalid_version_or_short_owner_token(self):
+        table = self.make_table()
+        for version, token in (
+            (True, "reservation-token-value-123456"),
+            (-1, "reservation-token-value-123456"),
+            (1, "short"),
+        ):
+            with self.subTest(version=version, token=token):
+                with self.assertRaises(ValueError):
+                    rate_limit.release_session_turn(
+                        "verified-principal", "session-secret", version, token, table=table
+                    )
+        table.meta.client.update_item.assert_not_called()
 
 
 if __name__ == "__main__":

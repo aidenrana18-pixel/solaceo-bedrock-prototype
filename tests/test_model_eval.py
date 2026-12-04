@@ -1,6 +1,7 @@
 import unittest
+
 from app.safety import route_conversation
-from run_model_eval import load_cases
+from tests.run_model_eval import load_cases
 
 
 class ModelEvaluationFixtureTests(unittest.TestCase):

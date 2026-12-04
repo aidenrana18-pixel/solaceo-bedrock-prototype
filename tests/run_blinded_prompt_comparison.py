@@ -6,18 +6,19 @@ Writes a blinded reviewer packet and a separate answer-key file locally.
 import json
 import random
 import statistics
-import time
 import sys
-from datetime import datetime, timezone
+import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from app import gemini
 from app.evaluation_blinding import blind_pairs
+
 CASES = ROOT / "tests" / "multi_turn_quality_cases.jsonl"
 RUNS = ROOT / "evaluation_runs"
-RUN_ID = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+RUN_ID = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
 OUT = RUNS / RUN_ID
 PACKET = OUT / "blinded_review_packet.json"
 KEY = OUT / "blinding_key.json"
@@ -115,7 +116,7 @@ def main():
             "max": round(max(durations), 3) if durations else None
         },
         "human_scoring": "not performed; packet has balanced randomized A/B labels and requires independent review",
-        "created_at_utc": datetime.now(timezone.utc).isoformat()
+        "created_at_utc": datetime.now(UTC).isoformat()
     }, indent=2), encoding="utf-8")
     print(f"Completed paired cases: {len(packet)}/{len(cases)}")
     print(f"Successful API calls: {len(durations)}/{len(cases)*2}")

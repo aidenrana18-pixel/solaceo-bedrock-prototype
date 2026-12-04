@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import random
 import statistics
-from typing import Iterable
+from collections.abc import Iterable
+from pathlib import Path
 
 from .evaluation_blinding import blind_pairs
 

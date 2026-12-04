@@ -744,3 +744,15 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Defaulted monthly budget alert to USD 25; kept CORS closed pending a real HTTPS frontend origin.
 - Verified Nova Lite authorization and a minimal synthetic Converse request.
 - No AWS resources created; awaiting build verification, client login integration, alert email and reviewed deployment change set.
+
+
+## 2026-12-04 engineering hardening pass
+
+- Fixed root-level pytest collection and added pytest to backend CI alongside unittest discovery.
+- Applied safe Ruff cleanup and expanded repository-wide core lint enforcement across app, tests, scripts and datasets.
+- Hardened local preview session storage with monotonic expiry and synchronized index mutations. Added a 24-worker bounded-capacity concurrency test.
+- Centralized cloud reservation version/token validation for reserve, commit and release. Boolean versions/lease values and malformed owner tokens are rejected before DynamoDB calls.
+- Verification: pytest 338 passed / 5 skipped / 448 subtests; unittest 339 ran / 5 skipped; Ruff CI checks passed; pip-audit reported no known runtime dependency vulnerabilities; SAM validation, compileall and diff checks passed.
+- Deterministic synthetic checks: safety benchmark 666 dev + 222 validation exact matches; 32/32 adversarial regression; 36-case evaluation engine structural dry-run; evaluation set schema/overlap integrity passed. These are regression evidence, not independent safety or model-quality validation.
+- Five DynamoDB integration tests were skipped locally without a disposable integration table; CI includes a DynamoDB Local service job.
+- No deployment or live inference was performed. Details and limitations: `docs/ENGINEERING_HARDENING_2026-12-04.md`.
