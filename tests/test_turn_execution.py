@@ -109,5 +109,84 @@ class TurnExecutionTests(unittest.TestCase):
         self.release.assert_not_called()
 
 
+    def test_reservation_store_exception_fails_closed_without_inference(self):
+        self.reserve.side_effect = RuntimeError("database detail")
+        status, payload = self.execute()
+        self.assertEqual(status, 503)
+        self.assertEqual(payload, {"error": "The prototype is temporarily unavailable."})
+        self.consume.assert_not_called()
+        self.generate.assert_not_called()
+        self.release.assert_not_called()
+
+    def test_quota_store_exception_releases_once_and_hides_backend_detail(self):
+        self.consume.side_effect = RuntimeError("quota backend detail")
+        self.release.side_effect = RuntimeError("release backend detail")
+        status, payload = self.execute()
+        self.assertEqual(status, 503)
+        self.assertEqual(payload, {"error": "Request protection is temporarily unavailable."})
+        self.release.assert_called_once()
+        self.generate.assert_not_called()
+
+    def test_quota_rejection_release_failure_is_not_reported_as_429(self):
+        self.consume.side_effect = None
+        self.consume.return_value = False
+        self.release.side_effect = RuntimeError("release failed")
+        status, payload = self.execute()
+        self.assertEqual(status, 503)
+        self.assertEqual(payload, {"error": "The prototype is temporarily unavailable."})
+        self.release.assert_called_once()
+
+    def test_signing_failure_releases_lease_and_does_not_commit(self):
+        self.sign.side_effect = RuntimeError("signing detail")
+        status, payload = self.execute()
+        self.assertEqual(status, 503)
+        self.assertEqual(payload, {"error": "The prototype is temporarily unavailable."})
+        self.release.assert_called_once()
+        self.commit.assert_not_called()
+
+    def test_commit_store_exception_attempts_one_release(self):
+        self.commit.side_effect = RuntimeError("commit detail")
+        status, payload = self.execute()
+        self.assertEqual(status, 503)
+        self.assertEqual(payload, {"error": "The prototype is temporarily unavailable."})
+        self.release.assert_called_once()
+
+    def test_release_failure_after_provider_timeout_does_not_leak_exception(self):
+        self.generate.side_effect = TimeoutError("provider timeout detail")
+        self.release.side_effect = RuntimeError("database detail")
+        status, payload = self.execute()
+        self.assertEqual(status, 503)
+        self.assertEqual(payload, {"error": "The prototype is temporarily unavailable."})
+        self.assertNotIn("detail", str(payload))
+
+    def test_concurrent_same_session_requests_only_one_reservation_wins(self):
+        import threading
+        from concurrent.futures import ThreadPoolExecutor
+
+        lock = threading.Lock()
+        active = False
+        def atomic_reserve(*args):
+            nonlocal active
+            with lock:
+                if active:
+                    return False
+                active = True
+                return True
+
+        self.reserve.side_effect = atomic_reserve
+        barrier = threading.Barrier(8)
+        def attempt(_):
+            barrier.wait()
+            return self.execute()[0]
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            statuses = list(pool.map(attempt, range(8)))
+        self.assertEqual(statuses.count(200), 1)
+        self.assertEqual(statuses.count(409), 7)
+        self.assertEqual(self.generate.call_count, 1)
+        self.assertEqual(self.commit.call_count, 1)
+
+
+
 if __name__ == "__main__":
     unittest.main()

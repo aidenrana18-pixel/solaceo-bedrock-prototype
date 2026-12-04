@@ -60,13 +60,19 @@ def execute_turn(
                 allowed = consume(principal)
             except Exception:
                 if reservation_active:
-                    release(principal, session_id, history_version, reservation_token)
                     reservation_active = False
+                    try:
+                        release(principal, session_id, history_version, reservation_token)
+                    except Exception:
+                        pass
                 return 503, {"error": "Request protection is temporarily unavailable."}
             if not allowed:
                 if reservation_active:
-                    release(principal, session_id, history_version, reservation_token)
                     reservation_active = False
+                    try:
+                        release(principal, session_id, history_version, reservation_token)
+                    except Exception:
+                        return 503, {"error": "The prototype is temporarily unavailable."}
                 return 429, {"error": "Request limit reached. Please try again later."}
 
         if handoff is not None:

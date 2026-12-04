@@ -775,3 +775,12 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Second architecture slice: extracted the safety/quota/inference/signing/commit sequence into `app/turn_execution.py`. Its dependencies are injected explicitly, making it independent of AWS clients, API Gateway events and provider configuration. The Lambda adapter now handles decoding, validation, JWT identity and signature verification before delegating the turn.
 - Added seven focused turn-execution tests covering ordering, crisis handoff quota bypass, failed reservation, quota rejection and lease release, safety failure, provider failure cleanup and commit conflict.
 - Latest verification after extraction: pytest 360 passed / 5 skipped / 474 subtests; unittest 361 ran / 5 skipped; Ruff core checks, compileall and diff checks passed. The earlier same-pass DynamoDB Local 5/5 integration, safety fixture benchmark, adversarial regression and dependency audit also passed.
+
+
+## 2026-12-04 failure-injection and concurrency hardening
+
+- Added turn-orchestration failure injection for reservation, quota, lease release, signing, provider timeout and commit failures. Public error responses remain generic and fail closed.
+- Corrected quota cleanup so a failed release is not retried accidentally and cannot be reported as an ordinary 429.
+- Added eight-way same-session orchestration race coverage, 100 deterministic signed-history mutation cases, signature replay checks, and generated malformed request cases.
+- Verification: pytest 371 passed / 5 skipped / 495 subtests; unittest 372 ran / 5 skipped; DynamoDB Local integration 5/5; English safety development 666/666, validation 222/222 and adversarial 32/32; Ruff, compileall, SAM lint and diff checks passed.
+- No deployment or live inference. Synthetic safety fixtures do not establish clinical safety or model response quality.

@@ -137,5 +137,38 @@ class ChatRequestValidationTests(unittest.TestCase):
                     validate_chat_request(payload)
 
 
+    def test_deterministic_invalid_version_and_session_corpus_is_rejected(self):
+        invalid_versions = [True, -1, 1.0, "0", None, [], {}]
+        invalid_sessions = [" ", "a/b", "a\\b", "a.b", "x" * 129, None, 7]
+        for version in invalid_versions:
+            with self.subTest(version=version):
+                with self.assertRaises(RequestValidationError):
+                    validate_chat_request({
+                        "message": "hello", "session_id": "session-1",
+                        "history_version": version,
+                    })
+        for session_id in invalid_sessions:
+            with self.subTest(session_id=session_id):
+                with self.assertRaises(RequestValidationError):
+                    validate_chat_request({"message": "hello", "session_id": session_id})
+
+    def test_history_boundary_corpus_rejects_oversized_and_incomplete_context(self):
+        for count in (17, 18, 32):
+            history = []
+            for index in range(count):
+                history.append({
+                    "role": "user" if index % 2 == 0 else "assistant",
+                    "content": "x",
+                })
+            payload = {
+                "message": "continue", "session_id": "session-1",
+                "history": history, "history_version": 1,
+                "history_signature": "a" * 64,
+            }
+            with self.subTest(count=count), self.assertRaises(RequestValidationError):
+                validate_chat_request(payload)
+
+
+
 if __name__ == "__main__":
     unittest.main()

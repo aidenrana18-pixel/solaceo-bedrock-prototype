@@ -56,3 +56,18 @@
 - No production deployment, public exposure, live user-data processing, or model inference was performed as part of this hardening pass.
 - These results do not constitute clinical validation, crisis-safety certification, or proof of model response quality.
 - Independent human review and a newly generated, untouched holdout remain mandatory before any clinical or public pilot.
+
+
+## 2026-12-04 failure-injection and adversarial regression follow-up
+
+- Added failure-path tests for reservation-store exceptions, quota-store exceptions, failed quota-release cleanup, signing failures, commit-store exceptions and provider timeouts.
+- Fixed a cleanup edge case: when quota evaluation fails, the lease is now marked inactive before best-effort release. A release exception can no longer cause the outer handler to attempt a second release. A quota rejection whose lease cannot be released now returns a fail-closed 503 rather than a misleading 429.
+- Added an eight-way same-session orchestration race test. Exactly one request reserves and commits; seven receive conflict and do not reach inference.
+- Added deterministic 100-case signed-history mutation checks and replay checks across history versions and safety categories, plus generated invalid request-version/session and oversized-history cases. No new test dependency was added.
+- Focused suite: 38 passed, 44 subtests passed.
+- Full pytest: 371 passed, 5 skipped, 495 subtests passed.
+- Full unittest discovery using the project virtual environment: 372 tests ran, 5 skipped, all others passed. An initial invocation with the system Python was invalid because it lacked project dependencies; rerun with the project virtual environment passed.
+- DynamoDB Local integration: 5/5 passed, including 24 concurrent reservation attempts across five rounds, expiry reclamation, stale-owner rejection, release ownership and principal isolation. Disposable table deleted.
+- Safety regression: 666/666 English development and 222/222 English validation exact matches; 32/32 English adversarial cases exact. Evaluation set schema/overlap integrity passed. These remain synthetic deterministic fixtures, not independent model-quality or clinical validation.
+- Ruff core checks, compileall, SAM lint validation and git diff check passed.
+- No deployment, public exposure, live inference or user-data processing was performed.
