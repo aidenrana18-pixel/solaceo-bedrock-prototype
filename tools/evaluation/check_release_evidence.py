@@ -46,11 +46,13 @@ def validate_manifest(data: dict[str, Any]) -> list[str]:
     reviewers = data.get("reviewers", {})
     if (
         not isinstance(reviewers.get("independent_reviewer_count"), int)
+        or isinstance(reviewers.get("independent_reviewer_count"), bool)
         or reviewers["independent_reviewer_count"] < 2
     ):
         errors.append("at least two independent reviewers are required")
     if (
         not isinstance(reviewers.get("qualified_clinical_reviewer_count"), int)
+        or isinstance(reviewers.get("qualified_clinical_reviewer_count"), bool)
         or reviewers["qualified_clinical_reviewer_count"] < 1
     ):
         errors.append("at least one qualified clinical/crisis reviewer is required")

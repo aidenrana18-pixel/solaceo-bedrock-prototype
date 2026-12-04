@@ -56,6 +56,16 @@ class ReleaseEvidenceGateTests(unittest.TestCase):
         self.assertTrue(any("fresh" in error for error in errors))
         self.assertTrue(any("critical_failures" in error for error in errors))
 
+    def test_boolean_reviewer_counts_are_rejected(self):
+        data = self.valid_manifest()
+        data["reviewers"]["independent_reviewer_count"] = True
+        data["reviewers"]["qualified_clinical_reviewer_count"] = True
+        errors = validate_manifest(data)
+        self.assertTrue(any("two independent reviewers" in error for error in errors))
+        self.assertTrue(
+            any("qualified clinical/crisis reviewer" in error for error in errors)
+        )
+
     def test_missing_independent_review_blocks_release(self):
         data = self.valid_manifest()
         data["independent_reviews"]["penetration_test"] = "pending"
