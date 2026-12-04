@@ -11,6 +11,8 @@
 ### Request boundary and Lambda architecture
 - Extracted bounded API Gateway body decoding and pure chat-payload validation into `app/request_validation.py`, returning an immutable `ChatRequest` value object.
 - The Lambda entry point now delegates decoding and validation before identity verification, safety assessment, quota checks or session mutations. This isolates the HTTP trust boundary from request orchestration without changing safety or quota ordering.
+- Extracted safety assessment, lease reservation, quota enforcement, model invocation, signed-history construction and lease commit into `app/turn_execution.py`. The service receives dependencies explicitly and has no AWS SDK, provider or API Gateway event dependency.
+- Added focused turn-service tests for operation ordering, safety-handoff quota bypass, failed reservation, quota release, safety-assessment failure, provider failure cleanup and stale commit handling.
 - Strictly reject duplicate JSON object keys, including nested objects, to avoid ambiguous parser behavior where different components might interpret the same request differently.
 - Reject non-standard JSON numeric constants such as `NaN` and `Infinity`.
 - Added focused unit tests for plain/base64 decoding, size limits, malformed UTF-8/base64, duplicate keys, non-standard constants, session/version/history validation and signed-session bootstrap.
@@ -34,8 +36,8 @@
 
 ## Verification performed
 
-- `python -m pytest -q`: 353 passed, 5 skipped, 474 subtests passed.
-- `python -m unittest discover -s tests`: 354 tests ran, 5 skipped, all others passed.
+- `python -m pytest -q`: 360 passed, 5 skipped, 474 subtests passed.
+- `python -m unittest discover -s tests`: 361 tests ran, 5 skipped, all others passed.
 - DynamoDB Local integration: 5/5 transactional lease, ownership, expiry and concurrency tests passed; disposable table deleted.
 - Safety regression: English development 666/666 and validation 222/222 exact route matches; 32/32 English adversarial cases matched. These are synthetic routing fixtures, not clinical validation.
 - Evaluation engine: 36 synthetic cases passed structural dry-run; no live model outputs were scored.

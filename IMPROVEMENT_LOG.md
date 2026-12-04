@@ -771,3 +771,7 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - DynamoDB Local integration: all 5 lease ownership, expiry, principal isolation and concurrency tests passed; disposable table deleted.
 - Synthetic safety regression: 666/666 development and 222/222 validation exact route matches, plus 32/32 English adversarial cases. Evaluation engine structural dry-run: 36 cases. None of these are live model-quality or clinical validation.
 - No deployment or live inference was performed.
+
+- Second architecture slice: extracted the safety/quota/inference/signing/commit sequence into `app/turn_execution.py`. Its dependencies are injected explicitly, making it independent of AWS clients, API Gateway events and provider configuration. The Lambda adapter now handles decoding, validation, JWT identity and signature verification before delegating the turn.
+- Added seven focused turn-execution tests covering ordering, crisis handoff quota bypass, failed reservation, quota rejection and lease release, safety failure, provider failure cleanup and commit conflict.
+- Latest verification after extraction: pytest 360 passed / 5 skipped / 474 subtests; unittest 361 ran / 5 skipped; Ruff core checks, compileall and diff checks passed. The earlier same-pass DynamoDB Local 5/5 integration, safety fixture benchmark, adversarial regression and dependency audit also passed.
