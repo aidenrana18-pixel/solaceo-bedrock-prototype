@@ -67,6 +67,11 @@ Resources:
       MfaConfiguration: OPTIONAL
       EnabledMfas:
         - SOFTWARE_TOKEN_MFA
+  CognitoUserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: solaceo-owner-475763379175
+      UserPoolId: !Ref CognitoUserPool
   SolaceoAiOperatorGroup:
     Type: AWS::Cognito::UserPoolGroup
     Properties:
@@ -80,6 +85,11 @@ Resources:
       UserPoolId: !Ref CognitoUserPool
       GenerateSecret: false
       EnableTokenRevocation: true
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email]
+      CallbackURLs: [https://solaceo.com.au/ai]
+      LogoutURLs: [https://solaceo.com.au/ai]
       PreventUserExistenceErrors: ENABLED
       ExplicitAuthFlows:
         - ALLOW_USER_SRP_AUTH
@@ -95,6 +105,11 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: Prod
+      CorsConfiguration:
+        AllowOrigins: [https://solaceo.com.au]
+        AllowHeaders: [authorization,content-type]
+        AllowMethods: [POST,OPTIONS]
+        MaxAge: 600
       DefaultRouteSettings:
         ThrottlingRateLimit: 2
         ThrottlingBurstLimit: 4
