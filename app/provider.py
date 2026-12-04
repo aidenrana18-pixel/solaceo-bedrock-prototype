@@ -29,10 +29,17 @@ SUPPORTED_PROVIDERS = frozenset({"bedrock", "gemini", "groq"})
 
 
 def selected_provider() -> str:
-    value = os.getenv("SOLACEO_PROVIDER", "gemini").strip().lower()
+    value = os.getenv("SOLACEO_PROVIDER", "bedrock").strip().lower()
     if value not in SUPPORTED_PROVIDERS:
         allowed = ", ".join(sorted(SUPPORTED_PROVIDERS))
         raise RuntimeError(f"Unsupported SOLACEO_PROVIDER. Choose one of: {allowed}")
+    if value in {"gemini", "groq"} and os.getenv(
+        "SOLACEO_ALLOW_UNREVIEWED_PROVIDERS", "false"
+    ).strip().lower() not in {"1", "true", "yes"}:
+        raise RuntimeError(
+            f"{value} is disabled pending provider privacy review; "
+            "explicitly enable it only for synthetic evaluation"
+        )
     return value
 
 

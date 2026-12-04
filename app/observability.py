@@ -36,6 +36,7 @@ class TelemetryRegistry:
             self._provider_errors = 0
             self._fallbacks = 0
             self._disagreements = 0
+            self._classifier_errors = 0
 
     def record_turn(self) -> None:
         with self._lock:
@@ -65,6 +66,10 @@ class TelemetryRegistry:
         with self._lock:
             self._disagreements += 1
 
+    def record_classifier_error(self) -> None:
+        with self._lock:
+            self._classifier_errors += 1
+
     def snapshot(self) -> dict[str, object]:
         with self._lock:
             turns = self._turns
@@ -78,6 +83,7 @@ class TelemetryRegistry:
                 "provider_errors_total": self._provider_errors,
                 "graceful_fallbacks": self._fallbacks,
                 "classifier_disagreements": self._disagreements,
+                "classifier_errors_total": self._classifier_errors,
                 "alerts": [
                     name
                     for name, rate, threshold in (
@@ -98,6 +104,7 @@ class TelemetryRegistry:
                 "OutputBlocks": sum(self._output_blocks.values()),
                 "ProviderErrors": self._provider_errors,
                 "Fallbacks": self._fallbacks,
+                "ClassifierErrors": self._classifier_errors,
             }
             for category in self._CATEGORIES:
                 values[f"SafetyHandoff_{category}"] = self._handoffs.get(category, 0)

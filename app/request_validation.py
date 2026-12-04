@@ -156,6 +156,12 @@ def validate_chat_request(payload: dict[str, Any]) -> ChatRequest:
     if not session_id or (not signature and not bootstrap_session):
         raise RequestValidationError(400, "Signed conversation history is required.")
 
+    if payload.get("adult_confirmed") is not True:
+        raise RequestValidationError(
+            403,
+            "This research preview is restricted to adults aged 18 or older.",
+        )
+
     return ChatRequest(
         message=message,
         history=history,

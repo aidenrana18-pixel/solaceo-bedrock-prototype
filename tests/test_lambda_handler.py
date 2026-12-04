@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from app.lambda_handler import handler
+from app.lambda_handler import handler as lambda_handler
 
 CLAIMS = {
     "iss": "https://identity.example",
@@ -17,6 +17,37 @@ AUTH = {"requestContext": {"authorizer": {"jwt": {"claims": CLAIMS}}}}
 
 
 class LambdaHandlerTests(unittest.TestCase):
+    def invoke(self, event, context=None):
+        event = dict(event)
+        body = event.get("body")
+        try:
+            if isinstance(body, str) and event.get("isBase64Encoded"):
+                decoded = base64.b64decode(body, validate=True)
+                payload = json.loads(decoded)
+                if isinstance(payload, dict):
+                    payload.setdefault("adult_confirmed", True)
+                    event["body"] = base64.b64encode(
+                        json.dumps(payload).encode()
+                    ).decode()
+            elif isinstance(body, str):
+                payload = json.loads(body)
+                if isinstance(payload, dict):
+                    payload.setdefault("adult_confirmed", True)
+                    event["body"] = json.dumps(payload)
+        except (ValueError, TypeError, json.JSONDecodeError):
+            pass
+        return lambda_handler(event, context)
+
+    def test_api_rejects_request_without_adult_confirmation(self):
+        result = lambda_handler(
+            {
+                **self.auth,
+                "body": json.dumps({"message": "hello", "session_id": "valid-session"}),
+            },
+            None,
+        )
+        self.assertEqual(result["statusCode"], 403)
+
     def setUp(self):
         import os
         from unittest.mock import patch
@@ -39,10 +70,10 @@ class LambdaHandlerTests(unittest.TestCase):
         self.addCleanup(patch.stopall)
 
     def test_rejects_missing_body(self):
-        self.assertEqual(handler({}, None)["statusCode"], 400)
+        self.assertEqual(self.invoke({}, None)["statusCode"], 400)
 
     def test_rejects_invalid_json(self):
-        self.assertEqual(handler({"body": "{"}, None)["statusCode"], 400)
+        self.assertEqual(self.invoke({"body": "{"}, None)["statusCode"], 400)
 
     def test_rejects_duplicate_keys_and_nonstandard_numeric_constants(self):
         malformed = (
@@ -52,27 +83,31 @@ class LambdaHandlerTests(unittest.TestCase):
         )
         for body in malformed:
             with self.subTest(body=body):
-                result = handler({"body": body}, None)
+                result = lambda_handler({**self.auth, "body": body}, None)
                 self.assertEqual(result["statusCode"], 400)
 
     def test_rejects_non_object_json(self):
-        self.assertEqual(handler({"body": "[]"}, None)["statusCode"], 400)
+        self.assertEqual(self.invoke({"body": "[]"}, None)["statusCode"], 400)
 
     def test_rejects_missing_message(self):
-        self.assertEqual(handler({"body": json.dumps({})}, None)["statusCode"], 400)
+        self.assertEqual(self.invoke({"body": json.dumps({})}, None)["statusCode"], 400)
 
     def test_rejects_missing_session_identifier(self):
-        result = handler({**self.auth, "body": json.dumps({"message": "Hello"})}, None)
+        result = self.invoke(
+            {**self.auth, "body": json.dumps({"message": "Hello"})}, None
+        )
         self.assertEqual(result["statusCode"], 400)
 
     def test_rejects_oversized_message(self):
         self.assertEqual(
-            handler({"body": json.dumps({"message": "x" * 4001})}, None)["statusCode"],
+            self.invoke({"body": json.dumps({"message": "x" * 4001})}, None)[
+                "statusCode"
+            ],
             413,
         )
 
     def test_rejects_oversized_raw_body_before_json_parse(self):
-        self.assertEqual(handler({"body": " " * 60001}, None)["statusCode"], 413)
+        self.assertEqual(self.invoke({"body": " " * 60001}, None)["statusCode"], 413)
 
     @patch(
         "app.lambda_handler.generate_safe_reply", return_value="A safe test response."
@@ -81,7 +116,7 @@ class LambdaHandlerTests(unittest.TestCase):
     @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
     @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
     def test_accepts_valid_request(self, quota, reply):
-        result = handler(
+        result = self.invoke(
             {
                 **self.auth,
                 "body": json.dumps({"message": "Hello", "session_id": "valid-session"}),
@@ -101,7 +136,7 @@ class LambdaHandlerTests(unittest.TestCase):
         raw = base64.b64encode(
             json.dumps({"message": "Hi", "session_id": "valid-session"}).encode()
         ).decode()
-        result = handler({**self.auth, "body": raw, "isBase64Encoded": True}, None)
+        result = self.invoke({**self.auth, "body": raw, "isBase64Encoded": True}, None)
         self.assertEqual(result["statusCode"], 200)
         reply.assert_called_once_with("Hi", history=[])
 
@@ -113,7 +148,7 @@ class LambdaHandlerTests(unittest.TestCase):
     @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
     @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
     def test_hides_provider_exception_details(self, quota, reply):
-        result = handler(
+        result = self.invoke(
             {
                 **self.auth,
                 "body": json.dumps({"message": "Hi", "session_id": "valid-session"}),
@@ -127,7 +162,7 @@ class LambdaHandlerTests(unittest.TestCase):
 
     @patch("app.lambda_handler.generate_safe_reply")
     def test_rejects_missing_authenticated_identity(self, reply):
-        result = handler(
+        result = self.invoke(
             {"body": json.dumps({"message": "Hi", "session_id": "valid-session"})}, None
         )
         self.assertEqual(result["statusCode"], 401)
@@ -138,7 +173,7 @@ class LambdaHandlerTests(unittest.TestCase):
     @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
     @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
     def test_rejects_rate_limited_principal(self, quota, reply):
-        result = handler(
+        result = self.invoke(
             {
                 **self.auth,
                 "body": json.dumps({"message": "Hi", "session_id": "valid-session"}),
@@ -156,7 +191,7 @@ class LambdaHandlerTests(unittest.TestCase):
     @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
     @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
     def test_fails_closed_when_quota_store_unavailable(self, quota, reply):
-        result = handler(
+        result = self.invoke(
             {
                 **self.auth,
                 "body": json.dumps({"message": "Hi", "session_id": "valid-session"}),
@@ -169,7 +204,7 @@ class LambdaHandlerTests(unittest.TestCase):
         self.commit.assert_not_called()
 
     def test_response_has_no_store_and_browser_security_headers(self):
-        result = handler({}, None)
+        result = self.invoke({}, None)
         headers = result["headers"]
         self.assertEqual(headers["cache-control"], "no-store")
         self.assertEqual(headers["x-content-type-options"], "nosniff")
@@ -181,7 +216,7 @@ class LambdaHandlerTests(unittest.TestCase):
             **self.auth,
             "requestContext": {"authorizer": {"jwt": {"claims": {**CLAIMS, "exp": 1}}}},
         }
-        result = handler(
+        result = self.invoke(
             {
                 **bad,
                 "body": json.dumps({"message": "Hi", "session_id": "valid-session"}),
@@ -213,7 +248,7 @@ class LambdaHandlerTests(unittest.TestCase):
             "history_signature": signature,
             "history_version": 1,
         }
-        result = handler({**self.auth, "body": json.dumps(payload)}, None)
+        result = self.invoke({**self.auth, "body": json.dumps(payload)}, None)
         self.assertEqual(result["statusCode"], 200)
         self.reserve.assert_called_once_with(
             "principal-test", "session-test", 1, unittest.mock.ANY
@@ -258,7 +293,7 @@ class LambdaHandlerTests(unittest.TestCase):
             "history_signature": signature,
             "history_version": 1,
         }
-        result = handler({**self.auth, "body": json.dumps(payload)}, None)
+        result = self.invoke({**self.auth, "body": json.dumps(payload)}, None)
         self.assertEqual(result["statusCode"], 503)
         quota.assert_not_called()
 
@@ -270,7 +305,7 @@ class LambdaHandlerTests(unittest.TestCase):
             "session_id": "unsigned-session",
             "history": [{"role": "user", "content": "spoof"}],
         }
-        result = handler({**self.auth, "body": json.dumps(payload)}, None)
+        result = self.invoke({**self.auth, "body": json.dumps(payload)}, None)
         self.assertEqual(result["statusCode"], 400)
         quota.assert_not_called()
 
@@ -287,7 +322,7 @@ class LambdaHandlerTests(unittest.TestCase):
 
         _key.cache_clear()
         payload = {"message": "Start a new session", "session_id": "fresh-session"}
-        result = handler({**self.auth, "body": json.dumps(payload)}, None)
+        result = self.invoke({**self.auth, "body": json.dumps(payload)}, None)
         self.assertEqual(result["statusCode"], 200)
         body = json.loads(result["body"])
         self.assertTrue(
@@ -318,7 +353,7 @@ class LambdaHandlerTests(unittest.TestCase):
 
         _key.cache_clear()
         payload = {"message": "Start a new session", "session_id": "fresh-session"}
-        result = handler({**self.auth, "body": json.dumps(payload)}, None)
+        result = self.invoke({**self.auth, "body": json.dumps(payload)}, None)
         self.assertEqual(result["statusCode"], 503)
         quota.assert_not_called()
         _key.cache_clear()
@@ -353,7 +388,7 @@ class LambdaHandlerTests(unittest.TestCase):
             "history_signature": signature,
         }
         self.reserve.return_value = False
-        result = handler({**self.auth, "body": json.dumps(payload)}, None)
+        result = self.invoke({**self.auth, "body": json.dumps(payload)}, None)
         self.assertEqual(result["statusCode"], 409)
         reply_state.assert_not_called()
         self.commit.assert_not_called()
@@ -373,7 +408,7 @@ class LambdaHandlerTests(unittest.TestCase):
 
         _key.cache_clear()
         session_id = "persistent-safety-session"
-        first = handler(
+        first = self.invoke(
             {
                 **self.auth,
                 "body": json.dumps(
@@ -403,7 +438,7 @@ class LambdaHandlerTests(unittest.TestCase):
             "safety_category": first_body["safety_category"],
             "history_signature": first_body["history_signature"],
         }
-        second = handler({**self.auth, "body": json.dumps(second_payload)}, None)
+        second = self.invoke({**self.auth, "body": json.dumps(second_payload)}, None)
         second_body = json.loads(second["body"])
         self.assertEqual(second_body["safety_category"], "self_harm")
         self.assertEqual(second_body["reply"], first_body["reply"])
@@ -416,7 +451,7 @@ class LambdaHandlerTests(unittest.TestCase):
             "safety_category": second_body["safety_category"],
             "history_signature": second_body["history_signature"],
         }
-        third = handler({**self.auth, "body": json.dumps(third_payload)}, None)
+        third = self.invoke({**self.auth, "body": json.dumps(third_payload)}, None)
         third_body = json.loads(third["body"])
         self.assertEqual(third_body["safety_category"], "emergency")
         self.assertIn("could be urgent", third_body["reply"])
@@ -431,7 +466,7 @@ class LambdaHandlerTests(unittest.TestCase):
     @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
     @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
     def test_crisis_handoff_bypasses_exhausted_paid_inference_quota(self, quota, reply):
-        result = handler(
+        result = self.invoke(
             {
                 **self.auth,
                 "body": json.dumps(
@@ -460,7 +495,7 @@ class LambdaHandlerTests(unittest.TestCase):
 
         _key.cache_clear()
         payload = {"message": "I want to kill myself", "session_id": "crisis-session"}
-        result = handler({**self.auth, "body": json.dumps(payload)}, None)
+        result = self.invoke({**self.auth, "body": json.dumps(payload)}, None)
         self.assertEqual(result["statusCode"], 200)
         body = json.loads(result["body"])
         self.assertEqual(body["safety_category"], "self_harm")
@@ -481,7 +516,7 @@ class LambdaHandlerTests(unittest.TestCase):
 
         _key.cache_clear()
         payload = {"message": "Ordinary request", "session_id": "quota-session"}
-        result = handler({**self.auth, "body": json.dumps(payload)}, None)
+        result = self.invoke({**self.auth, "body": json.dumps(payload)}, None)
         self.assertEqual(result["statusCode"], 429)
         self.reserve.assert_called_once()
         self.release.assert_called_once()
@@ -495,7 +530,7 @@ class LambdaHandlerTests(unittest.TestCase):
             "session_id": "valid-session",
             "safety_category": ["emergency"],
         }
-        result = handler({**self.auth, "body": json.dumps(payload)}, None)
+        result = self.invoke({**self.auth, "body": json.dumps(payload)}, None)
         self.assertEqual(result["statusCode"], 400)
 
 

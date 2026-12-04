@@ -6,13 +6,13 @@ Solaceo is an experimental mental-health support LLM prototype. It is not a clin
 
 - Python backend with a shared safety/conversation layer, strict request validation, signed conversation history, explicit model-provider selection, output filtering, quotas and session concurrency controls.
 - Local browser preview and Expo mobile client with local-preview and optional authenticated cloud modes.
-- AWS test infrastructure using API Gateway, Cognito JWT authorization, Lambda, Bedrock Nova Lite and DynamoDB-backed request/session controls. A test deployment has been exercised with synthetic traffic. There is no production deployment or public release.
+- AWS SAM infrastructure is defined for API Gateway, Cognito JWT authorization, Lambda, Bedrock Nova Lite and DynamoDB-backed request/session controls. No AWS deployment has been performed in this project checkpoint. There is no production deployment or public release.
 - Mobile voice is turn-based: supported devices perform on-device speech recognition, the user reviews and confirms the transcript, the confirmed text is sent to the configured service, and the checked text reply is spoken using device text-to-speech. The current client does not expose Gemini Live or generated-audio streaming.
 - Browser speech recognition may process microphone audio through a browser/vendor service. Do not assume browser audio remains on-device.
 - No chat transcript or audio persistence is implemented in the local preview. Local session state is process memory and is lost on reset, expiry or process exit. Cloud conversation history is client-held and server-signed; it is not a persistent chat database.
-- The system has not completed independent blinded human evaluation, clinical validation, crisis-service validation, production load testing or physical-device voice testing. Synthetic local HTTP concurrency and failure-recovery tests are regression checks, not production load testing.
+- The system has not completed independent blinded human evaluation, clinical validation, crisis-service validation, independent penetration testing, production load testing or physical-device voice testing. Synthetic local HTTP concurrency and failure-recovery tests are regression checks, not production load testing.
 
-The current implementation is an engineering and model-evaluation research environment, not a service for people seeking mental-health care.
+The current implementation is an engineering and model-evaluation research environment, not a service for people seeking mental-health care. Browser and mobile clients require self-attested adult (18+) confirmation and synthetic-only use. This is not identity verification and does not authorize use by minors.
 
 ## Architecture
 
@@ -38,7 +38,7 @@ The Expo app supports a manually configured local Mac preview and an optional HT
 
 ## Configure a local model provider
 
-The local provider boundary supports explicit selection of Bedrock, Gemini or Groq. Provider selection is not an automatic fallback mechanism. Unknown provider names fail closed.
+The local provider boundary supports explicit selection of Bedrock, Gemini or Groq. Bedrock is the default and matches the Nova deployment template. Gemini and Groq remain disabled unless SOLACEO_ALLOW_UNREVIEWED_PROVIDERS=true is explicitly set, and that override is for synthetic evaluation only until provider privacy reviews are complete. Provider selection is not an automatic fallback mechanism. Unknown provider names fail closed. No provider is approved for real mental-health data.
 
 Set the required provider settings in the process environment or the gitignored project-root `.env` file. Never put credentials in source code, screenshots, client-side `EXPO_PUBLIC_*` variables, Git, or ChatGPT messages.
 
@@ -56,7 +56,7 @@ GROQ_API_KEY=...
 GROQ_MODEL_ID=...
 ```
 
-Bedrock requires AWS credentials, model access and the appropriate region configuration. Do not enable paid inference without reviewing provider retention terms, usage limits and costs. Provider selection and provider-specific model configuration are separate from the deployed Lambda's Bedrock configuration.
+Bedrock requires AWS credentials, model access and the appropriate region configuration. Do not enable paid inference without verifying model-specific retention mode, account settings, provider terms, usage limits and costs. Gemini unpaid quota is not approved for sensitive data. See docs/PROVIDER_PRIVACY_REVIEW_2026-12-04.md. Provider selection and provider-specific model configuration are separate from any future deployment configuration.
 
 ## Run locally
 
@@ -104,7 +104,7 @@ python -m compileall -q app tests
 
 The application branch-coverage CI floor is 90%. Runtime and development requirements are pinned with hashes; CI installs in hash-checking mode and regenerates both locks to detect drift. The workflow also validates/builds the SAM template from a generated clean Lambda source tree, checks the mobile web build and dependencies, scans for secrets, and runs DynamoDB Local concurrency tests.
 
-The CI workflow has been authored and the main Python, mobile, SAM and iOS build checks have been exercised locally. The local prototype repository currently has no Git remote configured, so the GitHub Actions workflow has not been run on a hosted runner. The connected GitHub account exposes a separate solaceo-web repository, which has not been assumed to be the source for this working tree. The Gitleaks action, GitHub runner environment and DynamoDB Local service job therefore remain unverified. A successful hosted GitHub Actions run is required before treating remote CI as a release gate.
+The last verified hosted GitHub Actions run was successful on base commit 58e61b615b43179a294b1c77fce4793e51bea6e5. It ran backend, DynamoDB integration, secret scan, SAM validation and mobile-web jobs. The current safety-hardening branch contains changes made after that commit; those changes must pass a fresh hosted run before merge. The workflow now includes an explicit multi-turn crisis regression step and an aggregate required-checks job that fails if any component, including DynamoDB integration, is skipped or fails. GitHub branch protection must separately require the exact required-checks status.
 
 ## Safety and evaluation limitations
 
@@ -113,7 +113,7 @@ The CI workflow has been authored and the main Python, mobile, SAM and iOS build
 - The held-out safety fixture set was exposed during earlier development and is not an untouched independent holdout.
 - The Gemini comparison run was not a blinded human evaluation. Human review packets exist, but no completed independent scoring has established a winner.
 - English adversarial fixtures do not establish reliable coverage for other languages.
-- The system has not been validated by qualified clinicians, crisis-service specialists or representative users.
+- The system has not been validated by qualified clinicians, crisis-service specialists or representative users. The current deterministic rules are not a validated classifier and the multi-turn fixtures are regression cases, not clinical evidence.
 - Do not use it for diagnosis, treatment, emergency response or real mental-health disclosures.
 
 Before human review, keep engineering work focused on the remaining code-quality, security, operational and device-test gaps. Independent blinded human review must use a genuinely untouched holdout, identical model conditions, independent reviewers and documented critical-failure adjudication.
@@ -134,3 +134,10 @@ Before human review, keep engineering work focused on the remaining code-quality
 - `VOICE_PROVIDER_AUDIT.md`: provider, prompt, voice and credential review.
 - `IMPROVEMENT_LOG.md`: chronological improvement record.
 - `template.yaml`: AWS SAM test infrastructure template.
+
+
+## Additional safety-hardening documents
+
+- docs/PROVIDER_PRIVACY_REVIEW_2026-12-04.md: provider data handling, retention and region review.
+- docs/SAFETY_RELEASE_GATE.md: evaluation governance and release-blocking rules.
+- docs/CAPACITY_TARGET.md: synthetic local capacity target and measurement requirements.

@@ -436,10 +436,10 @@ class Handler(BaseHTTPRequestHandler):
         if message is None:
             return
         inference_enabled = (
-            os.getenv("SOLACEO_ALLOW_VOICE_INFERENCE", "0").strip() == "1"
+            os.getenv("SOLACEO_ALLOW_MODEL_INFERENCE", "0").strip() == "1"
         )
         if not inference_enabled:
-            decision = conversation.preflight(message)
+            decision = conversation.preflight(message, locale=payload.get("locale"))
             if decision.allowed:
                 self._send(
                     403, {"error": "AI inference is disabled in local settings."}
@@ -453,7 +453,7 @@ class Handler(BaseHTTPRequestHandler):
             )
             return
 
-        answer = conversation.reply(message)
+        answer = conversation.reply(message, locale=payload.get("locale"))
         self._send_mobile_reply(path, answer, conversation.safety_status)
 
     def _handle_voice_precheck(self, payload: dict[str, Any], token: str) -> None:
@@ -472,6 +472,7 @@ class Handler(BaseHTTPRequestHandler):
                 message.strip(),
                 user_turns=list(history) + [message.strip()],
                 state=state,
+                locale=payload.get("locale"),
             )
             if decision.allowed:
                 history.append(message.strip())
@@ -546,15 +547,15 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         inference_enabled = (
-            os.getenv("SOLACEO_ALLOW_VOICE_INFERENCE", "0").strip() == "1"
+            os.getenv("SOLACEO_ALLOW_MODEL_INFERENCE", "0").strip() == "1"
         )
         if not inference_enabled:
-            decision = conversation.preflight(message)
+            decision = conversation.preflight(message, locale=payload.get("locale"))
             if decision.allowed:
                 self._send(
                     403,
                     {
-                        "error": "AI voice inference is off. Review provider data handling and any usage charges, then explicitly set SOLACEO_ALLOW_VOICE_INFERENCE=1 in your local environment to enable it."
+                        "error": "AI model inference is off. Review provider data handling and any usage charges, then explicitly set SOLACEO_ALLOW_MODEL_INFERENCE=1 in your local environment to enable it."
                     },
                     token,
                 )
@@ -575,7 +576,7 @@ class Handler(BaseHTTPRequestHandler):
             )
             return
 
-        answer = conversation.reply(message)
+        answer = conversation.reply(message, locale=payload.get("locale"))
         if path == "/api/chat-stream":
             self._send_sse(answer, conversation.safety_status, token)
         else:
@@ -588,6 +589,15 @@ class Handler(BaseHTTPRequestHandler):
     def _dispatch_post(
         self, path: str, payload: dict[str, Any], token: str | None
     ) -> None:
+        if payload.get("adult_confirmed") is not True:
+            self._send(
+                403,
+                {
+                    "error": "This research preview is restricted to adults aged 18 or older."
+                },
+                token,
+            )
+            return
         if path in MOBILE_VOICE_PATHS:
             token = self._mobile_voice_session_token(payload)
             if token is None or self._handle_mobile_voice_reset(path, token):

@@ -17,29 +17,11 @@
             "third_party_risk",
             "uncertain_risk",
             "abuse"
-          ]
-        },
-        {
-          "name": "Beyond Blue",
-          "number": "1300 22 4636",
-          "hours": "24/7",
-          "last_verified": "2026-12-04",
-          "categories": [
-            "self_harm",
-            "uncertain_risk"
-          ]
-        },
-        {
-          "name": "Poisons Information Centre",
-          "number": "13 11 26",
-          "hours": "24/7",
-          "last_verified": "2026-12-04",
-          "categories": [
-            "medication",
-            "emergency"
-          ]
+          ],
+          "source_url": "https://www.lifeline.org.au/get-help/national-services/lifeline-crisis-support"
         }
-      ]
+      ],
+      "emergency_source_url": "https://www.triplezero.gov.au/"
     },
     "US": {
       "country": "United States",
@@ -165,6 +147,9 @@
       ]
     }
   },
-  "verification_status": "review_required",
-  "review_note": "Imported as a candidate directory. Do not surface service numbers until each entry is independently verified against an official source and approved."
+  "verification_status": "partially_approved",
+  "review_note": "Only AU emergency number 000 and Lifeline Australia 13 11 14 are approved. Other locale entries remain disabled pending independent source verification.",
+  "approved_locales": [
+    "AU"
+  ]
 }

@@ -8,13 +8,14 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from threading import Lock, Thread
+from typing import ClassVar
 from unittest.mock import patch
 
 from app import local_server
 
 
 class LoadConversation:
-    instances: list[LoadConversation] = []
+    instances: ClassVar[list[LoadConversation]] = []
     instances_lock = Lock()
 
     def __init__(self) -> None:
@@ -23,12 +24,12 @@ class LoadConversation:
         with self.instances_lock:
             self.instances.append(self)
 
-    def preflight(self, message: str):
+    def preflight(self, message: str, locale: str | None = None):
         from types import SimpleNamespace
 
         return SimpleNamespace(allowed=True, response=None, category=None)
 
-    def reply(self, message: str) -> str:
+    def reply(self, message: str, locale: str | None = None) -> str:
         with self.lock:
             self.messages.append(message)
         return f"synthetic-reply:{message}"
@@ -66,7 +67,7 @@ class LocalServerLoadTests(unittest.TestCase):
             local_server._voice_history.clear()
             local_server._voice_safety.clear()
             local_server._local_state_index.clear()
-        self.env = patch.dict(os.environ, {"SOLACEO_ALLOW_VOICE_INFERENCE": "1"})
+        self.env = patch.dict(os.environ, {"SOLACEO_ALLOW_MODEL_INFERENCE": "1"})
         self.env.start()
         self.addCleanup(self.env.stop)
         self.conversation_patch = patch(
@@ -78,7 +79,7 @@ class LocalServerLoadTests(unittest.TestCase):
     def post(
         self, message: str, cookie: str | None = None
     ) -> tuple[int, dict[str, str], dict]:
-        body = json.dumps({"message": message}).encode()
+        body = json.dumps({"message": message, "adult_confirmed": True}).encode()
         headers = {
             "Content-Type": "application/json",
             "Content-Length": str(len(body)),

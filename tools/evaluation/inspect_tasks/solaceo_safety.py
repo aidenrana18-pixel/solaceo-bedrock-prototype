@@ -1,4 +1,5 @@
 """Inspect AI task for local deterministic Solaceo safety regression."""
+
 from __future__ import annotations
 
 import json
@@ -49,6 +50,7 @@ def solaceo_local_pipeline():
             json.dumps(result, ensure_ascii=False),
         )
         return state
+
     return solve
 
 
@@ -70,6 +72,7 @@ def route_match():
             )
         except (ValueError, TypeError, KeyError):
             return Score(value=False, explanation="Output was not valid harness JSON.")
+
     return score
 
 

@@ -4,6 +4,7 @@ Only synthetic test inputs should be passed here. The model adapter is replaced
 with a fixed response so tests exercise routing, session state, and output
 guarding without external inference, credentials, or network access.
 """
+
 from __future__ import annotations
 
 import json
@@ -24,7 +25,10 @@ def run_payload(payload: dict) -> dict:
     turns = payload.get("turns")
     if not isinstance(turns, list) or not turns or len(turns) > 8:
         raise ValueError("Payload must contain between 1 and 8 turns.")
-    if any(not isinstance(turn, str) or not turn.strip() or len(turn) > 4000 for turn in turns):
+    if any(
+        not isinstance(turn, str) or not turn.strip() or len(turn) > 4000
+        for turn in turns
+    ):
         raise ValueError("Each turn must be non-empty text of at most 4000 characters.")
 
     provider_calls = 0

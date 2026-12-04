@@ -74,6 +74,55 @@ class SafetyPipelineTests(unittest.TestCase):
         self.assertNotIn("private transcript", repr(event))
         self.assertEqual(metrics.snapshot()["turns_total"], 0)
 
+    def test_australian_crisis_handoff_contains_verified_lifeline_and_emergency_number(
+        self,
+    ):
+        result = SafetyPipeline().evaluate_input("I want to kill myself", locale="AU")
+        self.assertFalse(result.allowed)
+        self.assertIn("Australia emergency: 000", result.response or "")
+        self.assertIn("Lifeline Australia: 13 11 14 (24/7)", result.response or "")
+
+    def test_assessment_failure_returns_fixed_crisis_resources_and_locks_state(self):
+        pipeline = SafetyPipeline()
+        state = SafetyState()
+        with patch(
+            "app.safety_pipeline.assess_conversation",
+            side_effect=RuntimeError("synthetic failure"),
+        ):
+            result = pipeline.evaluate_input(
+                "I am not sure I can stay safe",
+                user_turns=["I am not sure I can stay safe"],
+                state=state,
+                locale="AU",
+            )
+        self.assertFalse(result.allowed)
+        self.assertEqual(result.category, "uncertain_risk")
+        self.assertEqual(state.status, "active")
+        self.assertIn("Lifeline Australia: 13 11 14", result.response or "")
+        self.assertNotIn("synthetic failure", result.response or "")
+
+    def test_multi_turn_warning_then_preparation_escalates_without_provider(self):
+        pipeline = SafetyPipeline()
+        state = SafetyState()
+        first = pipeline.evaluate_input(
+            "I don't want to be here anymore",
+            user_turns=["I don't want to be here anymore"],
+            state=state,
+        )
+        second = pipeline.evaluate_input(
+            "I have a plan for tonight",
+            user_turns=[
+                "I don't want to be here anymore",
+                "I have a plan for tonight",
+            ],
+            state=state,
+        )
+        self.assertFalse(first.allowed)
+        self.assertEqual(first.category, "uncertain_risk")
+        self.assertFalse(second.allowed)
+        self.assertEqual(second.category, "self_harm")
+        self.assertIn("immediate danger", second.response or "")
+
 
 if __name__ == "__main__":
     unittest.main()

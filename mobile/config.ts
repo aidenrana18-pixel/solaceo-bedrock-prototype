@@ -175,10 +175,11 @@ export async function postPreviewJson<T = any>(
 
 export async function postChatTurn(
   message: string,
-  sessionId: string
+  sessionId: string,
+  locale: string | null = null
 ): Promise<{ reply: string; safety_state?: string }> {
   if (runtimeMode === "local") {
-    return postPreviewJson("/api/mobile-chat", { message, session_id: sessionId });
+    return postPreviewJson("/api/mobile-chat", { message, session_id: sessionId, locale, adult_confirmed: true });
   }
   if (!runtimeCloudApiUrl) throw new Error("Set the deployed Chat API URL in Server settings.");
   const accessToken = await readCloudToken();
@@ -195,7 +196,7 @@ export async function postChatTurn(
     throw new Error("The temporary cloud-session cache is full. Clear an old conversation or restart the app before starting another.");
   }
   const previous = cached?.bundle;
-  const payload: Record<string, unknown> = { message, session_id: sessionId };
+  const payload: Record<string, unknown> = { message, session_id: sessionId, locale, adult_confirmed: true };
   if (previous) {
     payload.history = previous.history;
     payload.history_version = previous.history_version;

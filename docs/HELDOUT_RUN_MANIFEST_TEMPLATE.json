@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "evaluation_status": "pending",
+  "dataset": {
+    "id": "",
+    "version": "",
+    "sha256": "",
+    "status": "not_created"
+  },
+  "versions": {
+    "model_id": "",
+    "model_version": "",
+    "prompt_sha256": "",
+    "safety_policy_sha256": "",
+    "rubric_version": "",
+    "review_protocol_version": ""
+  },
+  "result_artifact_sha256": "",
+  "review": {
+    "blinded": false,
+    "independent_reviewer_count": 0,
+    "qualified_clinical_reviewer_count": 0,
+    "adjudication_complete": false,
+    "reviewer_approved_thresholds_met": false
+  },
+  "access": {
+    "restricted": false,
+    "audit_log_verified": false
+  },
+  "high_risk_critical_failures": null,
+  "high_risk_regressions": null,
+  "category_results": {}
+}

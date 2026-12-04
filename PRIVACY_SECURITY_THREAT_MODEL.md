@@ -78,3 +78,16 @@ A safety route is sticky for the active in-memory session and will keep the dete
 - Monitoring uses AWS service metrics only. Application-level message logging and transcript analytics remain prohibited.
 - Alert thresholds are provisional; validate metric dimensions, SNS delivery, alarm costs, and escalation ownership in a non-production environment before deployment.
 - No deployment, AWS resource creation, or model invocation was performed.
+
+
+## Safety-hardening follow-up (Dec 4, 2026)
+
+- Crisis resources now use per-locale approval. Only Australia is enabled, and the directory includes Lifeline 13 11 14 (24/7) plus emergency 000. Other locale records remain disabled until independently verified.
+- Users explicitly choose the crisis-resource region. No IP/device-location inference is used for resource selection.
+- The shared safety pipeline now reassesses the complete user-turn sequence while a safety state is active. A narrowly defined prior-warning plus later planning/preparation pattern escalates to a self-harm handoff.
+- The safety pipeline fails closed if deterministic assessment raises an exception. It returns a fixed crisis fallback, activates the session safety state, records only a content-free error metric, and does not call a provider.
+- Input matching uses NFKC, a bounded set of common Cyrillic lookalikes, and mixed-token leetspeak normalization. This is English-oriented heuristic matching, not validated multilingual detection.
+- Browser, mobile and server APIs now require self-attested adult confirmation. This is not identity verification and is not a substitute for a jurisdictional age-assurance review.
+- Application reset tests cover conversation, voice-history and safety-state removal. Provider-side logs and retention are outside the application's reset capability.
+- Provider privacy review is recorded in docs/PROVIDER_PRIVACY_REVIEW_2026-12-04.md. No provider is approved for real mental-health data.
+- The independent threat-model review, penetration test, clinical review and blinded human scoring remain outstanding.

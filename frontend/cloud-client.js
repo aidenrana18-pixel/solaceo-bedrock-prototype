@@ -48,14 +48,14 @@
       return sessionId;
     }
 
-    async function send(message) {
+    async function send(message, locale = null) {
       if (!isConnected()) {
         throw new Error("Configure the cloud API URL and a current OIDC access token in Privacy & boundaries first.");
       }
       if (stale) {
         throw new Error("This cloud conversation is out of date. Select New conversation before continuing.");
       }
-      const payload = { message, session_id: sessionId };
+      const payload = { message, session_id: sessionId, locale, adult_confirmed: true };
       if (bundle) {
         payload.history = bundle.history;
         payload.history_version = bundle.history_version;

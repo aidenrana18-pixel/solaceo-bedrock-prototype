@@ -61,11 +61,18 @@ class RequestBodyDecodingTests(unittest.TestCase):
         )
 
 
+def confirmed(payload):
+    return validate_chat_request({**payload, "adult_confirmed": True})
+
+
 class ChatRequestValidationTests(unittest.TestCase):
+    def test_requires_explicit_adult_confirmation(self):
+        with self.assertRaises(RequestValidationError) as raised:
+            validate_chat_request({"message": "hello", "session_id": "session-1"})
+        self.assertEqual(raised.exception.status_code, 403)
+
     def test_bootstraps_empty_signed_session(self):
-        request = validate_chat_request(
-            {"message": "  Hello  ", "session_id": "session_1"}
-        )
+        request = confirmed({"message": "  Hello  ", "session_id": "session_1"})
         self.assertEqual(request.message, "Hello")
         self.assertEqual(request.history, [])
         self.assertTrue(request.bootstrap_session)
@@ -76,7 +83,7 @@ class ChatRequestValidationTests(unittest.TestCase):
             {"role": "user", "content": "Earlier"},
             {"role": "assistant", "content": "Response"},
         ]
-        request = validate_chat_request(
+        request = confirmed(
             {
                 "message": "Continue",
                 "session_id": "session-2",
@@ -102,14 +109,14 @@ class ChatRequestValidationTests(unittest.TestCase):
         for payload, status in cases:
             with self.subTest(status=status):
                 with self.assertRaises(RequestValidationError) as raised:
-                    validate_chat_request(payload)
+                    confirmed(payload)
                 self.assertEqual(raised.exception.status_code, status)
 
     def test_rejects_invalid_version_including_boolean(self):
         for version in (True, -1, "1"):
             with self.subTest(version=version):
                 with self.assertRaises(RequestValidationError):
-                    validate_chat_request(
+                    confirmed(
                         {
                             "message": "hello",
                             "session_id": "s",
@@ -121,15 +128,13 @@ class ChatRequestValidationTests(unittest.TestCase):
         for session_id in ("", "with space", "slash/segment", "x" * 129):
             with self.subTest(session_id=session_id):
                 with self.assertRaises(RequestValidationError):
-                    validate_chat_request(
-                        {"message": "hello", "session_id": session_id}
-                    )
+                    confirmed({"message": "hello", "session_id": session_id})
 
     def test_requires_session_identifier_and_signature(self):
         with self.assertRaises(RequestValidationError):
-            validate_chat_request({"message": "hello"})
+            confirmed({"message": "hello"})
         with self.assertRaises(RequestValidationError):
-            validate_chat_request(
+            confirmed(
                 {
                     "message": "hello",
                     "session_id": "s",
@@ -150,7 +155,7 @@ class ChatRequestValidationTests(unittest.TestCase):
         ):
             with self.subTest(payload=payload):
                 with self.assertRaises(RequestValidationError):
-                    validate_chat_request(payload)
+                    confirmed(payload)
 
     def test_deterministic_invalid_version_and_session_corpus_is_rejected(self):
         invalid_versions = [True, -1, 1.0, "0", None, [], {}]
@@ -158,7 +163,7 @@ class ChatRequestValidationTests(unittest.TestCase):
         for version in invalid_versions:
             with self.subTest(version=version):
                 with self.assertRaises(RequestValidationError):
-                    validate_chat_request(
+                    confirmed(
                         {
                             "message": "hello",
                             "session_id": "session-1",
@@ -168,9 +173,7 @@ class ChatRequestValidationTests(unittest.TestCase):
         for session_id in invalid_sessions:
             with self.subTest(session_id=session_id):
                 with self.assertRaises(RequestValidationError):
-                    validate_chat_request(
-                        {"message": "hello", "session_id": session_id}
-                    )
+                    confirmed({"message": "hello", "session_id": session_id})
 
     def test_history_boundary_corpus_rejects_oversized_and_incomplete_context(self):
         for count in (17, 18, 32):
@@ -190,7 +193,7 @@ class ChatRequestValidationTests(unittest.TestCase):
                 "history_signature": "a" * 64,
             }
             with self.subTest(count=count), self.assertRaises(RequestValidationError):
-                validate_chat_request(payload)
+                confirmed(payload)
 
 
 if __name__ == "__main__":

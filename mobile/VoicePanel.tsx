@@ -6,6 +6,7 @@ import { postChatTurn } from "./config";
 
 type VoicePanelProps = {
   sessionId: string;
+  locale?: string | null;
   safetyLocked: boolean;
   resetSignal: number;
   onMessage: (role: "user" | "assistant", text: string) => void;
@@ -15,6 +16,7 @@ type VoicePanelProps = {
 
 export default function VoicePanel({
   sessionId,
+  locale = null,
   safetyLocked,
   resetSignal,
   onMessage,
@@ -176,7 +178,7 @@ export default function VoicePanel({
     setError("");
     setStatus("Sending only the confirmed transcript to Solaceo…");
     try {
-      const response = await postChatTurn(words, sessionId);
+      const response = await postChatTurn(words, sessionId, locale);
       if (run !== operation.current) return;
       const reply = typeof response.reply === "string" ? response.reply.trim() : "";
       if (!reply) throw new Error("Solaceo returned an empty response.");

@@ -82,6 +82,16 @@ class CrisisResourceTests(unittest.TestCase):
             resources.DIRECTORY_APPROVED = original_approved
             resources.stale_resource_entries = original_stale
 
+    def test_only_explicitly_approved_australian_resources_are_returned(self):
+        australia = resources.lookup_resources("en-AU", category="self_harm")
+        self.assertFalse(australia["fallback_only"])
+        self.assertEqual(australia["emergency_number"], "000")
+        self.assertEqual(
+            [item["number"] for item in australia["services"]], ["13 11 14"]
+        )
+        self.assertTrue(resources.lookup_resources("US")["fallback_only"])
+        self.assertTrue(resources.lookup_resources(None)["fallback_only"])
+
 
 if __name__ == "__main__":
     unittest.main()

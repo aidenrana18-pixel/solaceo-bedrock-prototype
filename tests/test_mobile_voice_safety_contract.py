@@ -26,7 +26,7 @@ class MobileVoiceContractTests(unittest.TestCase):
         self.assertIn("Nothing is sent until you confirm", MOBILE)
 
     def test_mobile_sends_confirmed_text_only_and_speaks_checked_reply(self):
-        self.assertIn("postChatTurn(words, sessionId)", MOBILE)
+        self.assertIn("postChatTurn(words, sessionId, locale)", MOBILE)
         self.assertIn("export async function postChatTurn", CONFIG)
         self.assertIn("Authorization: `Bearer ${accessToken}`", CONFIG)
         self.assertIn("history_signature", CONFIG)
@@ -73,7 +73,7 @@ class MobileVoiceContractTests(unittest.TestCase):
     def test_mobile_text_and_voice_share_one_session(self):
         self.assertIn("useState(() => newSessionId())", APP)
         self.assertIn("sessionId={sessionId}", APP)
-        self.assertIn("postChatTurn(words, sessionId)", MOBILE)
+        self.assertIn("postChatTurn(words, sessionId, locale)", MOBILE)
         self.assertIn("clearCloudSession(sessionId)", APP)
 
 
@@ -125,12 +125,16 @@ class ServerVoiceContractTests(unittest.TestCase):
         self.assertIn('"/api/mobile-chat-stream"', SERVER)
         self.assertIn("def _handle_mobile_chat", SERVER)
         self.assertIn("self._handle_mobile_chat(path, payload)", SERVER)
-        self.assertIn("answer = conversation.reply(message)", SERVER)
+        self.assertIn(
+            'answer = conversation.reply(message, locale=payload.get("locale"))', SERVER
+        )
         self.assertIn("return normalize_message(message)", SERVER)
         self.assertIn("HttpOnly; SameSite=Strict", SERVER)
 
     def test_voice_turn_uses_authoritative_conversation_pipeline(self):
-        self.assertIn("answer = conversation.reply(message)", SERVER)
+        self.assertIn(
+            'answer = conversation.reply(message, locale=payload.get("locale"))', SERVER
+        )
         self.assertIn(
             "DEFAULT_PIPELINE.evaluate_output",
             (ROOT / "app" / "conversation.py").read_text(encoding="utf-8"),

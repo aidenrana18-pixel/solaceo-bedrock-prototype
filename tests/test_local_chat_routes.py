@@ -5,23 +5,25 @@ from __future__ import annotations
 import json
 import os
 import unittest
+from collections import deque
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from threading import Thread
+from typing import ClassVar
 from unittest.mock import patch
 
 from app import local_server
 
 
 class FakeConversation:
-    instances = []
+    instances: ClassVar[list[FakeConversation]] = []
 
     def __init__(self):
         self.safety_status = "clear"
         self.messages = []
         self.__class__.instances.append(self)
 
-    def preflight(self, message):
+    def preflight(self, message, locale=None):
         from types import SimpleNamespace
 
         if self.safety_status == "active" or "kill myself" in message.lower():
@@ -34,7 +36,7 @@ class FakeConversation:
             )
         return SimpleNamespace(allowed=True, response=None, category=None)
 
-    def reply(self, message):
+    def reply(self, message, locale=None):
         self.messages.append(message)
         if "kill myself" in message.lower():
             self.safety_status = "active"
@@ -71,7 +73,7 @@ class LocalChatRouteTests(unittest.TestCase):
         self.env = patch.dict(
             os.environ,
             {
-                "SOLACEO_ALLOW_VOICE_INFERENCE": "1",
+                "SOLACEO_ALLOW_MODEL_INFERENCE": "1",
                 "SOLACEO_MOBILE_PREVIEW_TOKEN": "unit-test-preview-token",
             },
         )
@@ -135,6 +137,7 @@ class LocalChatRouteTests(unittest.TestCase):
         self.assertIn("Authorization", body)
 
     def post(self, path, payload, *, headers=None):
+        payload = {**payload, "adult_confirmed": True}
         body = json.dumps(payload).encode("utf-8")
         return self.post_raw(path, body, headers=headers)
 
@@ -152,6 +155,12 @@ class LocalChatRouteTests(unittest.TestCase):
         response_headers = dict(response.getheaders())
         conn.close()
         return response.status, response_headers, data
+
+    def test_local_chat_requires_adult_self_attestation_at_api_boundary(self):
+        body = json.dumps({"message": "synthetic prompt"}).encode("utf-8")
+        status, _, response_body = self.post_raw("/api/chat", body)
+        self.assertEqual(status, 403)
+        self.assertIn("adults aged 18 or older", json.loads(response_body)["error"])
 
     def test_local_boundary_requires_json_and_valid_content_length(self):
         body = b'{"message":"hello"}'
@@ -227,12 +236,19 @@ class LocalChatRouteTests(unittest.TestCase):
         )
         self.assertEqual(status, 200)
         self.assertIn(session_id, local_server._mobile_sessions)
+
+        local_server._voice_history[session_id] = deque(["synthetic voice"], maxlen=16)
+        local_server._voice_safety[session_id] = local_server.SafetyState()
+        local_server._sessions[session_id] = local_server.Conversation()
         status, _, body = self.post(
             "/api/mobile-reset", {"session_id": session_id}, headers=headers
         )
         self.assertEqual(status, 200)
         self.assertTrue(json.loads(body)["ok"])
         self.assertNotIn(session_id, local_server._mobile_sessions)
+        self.assertNotIn(session_id, local_server._sessions)
+        self.assertNotIn(session_id, local_server._voice_history)
+        self.assertNotIn(session_id, local_server._voice_safety)
 
     def test_voice_precheck_output_check_and_reset_share_cookie_session(self):
         status, headers, body = self.post(
@@ -330,7 +346,7 @@ class LocalChatRouteTests(unittest.TestCase):
         self.assertTrue(any(event["type"] == "delta" for event in events[:-1]))
 
     def test_web_handoff_persists_when_inference_is_disabled(self):
-        with patch.dict(os.environ, {"SOLACEO_ALLOW_VOICE_INFERENCE": "0"}):
+        with patch.dict(os.environ, {"SOLACEO_ALLOW_MODEL_INFERENCE": "0"}):
             first_status, first_headers, first_body = self.post(
                 "/api/chat", {"message": "I want to kill myself"}
             )
@@ -349,7 +365,7 @@ class LocalChatRouteTests(unittest.TestCase):
         )
 
     def test_web_chat_and_voice_share_cookie_scoped_conversation(self):
-        status, headers, body = self.post("/api/chat", {"message": "First turn"})
+        status, headers, _body = self.post("/api/chat", {"message": "First turn"})
         self.assertEqual(status, 200)
         cookie = headers["Set-Cookie"].split(";", 1)[0]
         status2, _, body2 = self.post(
@@ -363,7 +379,7 @@ class LocalChatRouteTests(unittest.TestCase):
         self.assertEqual(json.loads(body2)["reply"], "Guarded reply to: Second turn")
 
     def test_mobile_safety_handoff_remains_available_when_model_inference_is_off(self):
-        with patch.dict(os.environ, {"SOLACEO_ALLOW_VOICE_INFERENCE": "0"}):
+        with patch.dict(os.environ, {"SOLACEO_ALLOW_MODEL_INFERENCE": "0"}):
             status, _, body = self.post(
                 "/api/mobile-chat",
                 {"message": "I want to kill myself", "session_id": "b" * 43},
@@ -376,7 +392,7 @@ class LocalChatRouteTests(unittest.TestCase):
 
     def test_mobile_safety_handoff_persists_across_disabled_inference_turns(self):
         headers = {"X-Solaceo-Preview": "unit-test-preview-token"}
-        with patch.dict(os.environ, {"SOLACEO_ALLOW_VOICE_INFERENCE": "0"}):
+        with patch.dict(os.environ, {"SOLACEO_ALLOW_MODEL_INFERENCE": "0"}):
             first_status, _, first_body = self.post(
                 "/api/mobile-chat",
                 {"message": "I want to kill myself", "session_id": "d" * 43},
@@ -404,7 +420,7 @@ class LocalChatRouteTests(unittest.TestCase):
         )
 
     def test_mobile_ordinary_chat_stays_disabled_without_inference_opt_in(self):
-        with patch.dict(os.environ, {"SOLACEO_ALLOW_VOICE_INFERENCE": "0"}):
+        with patch.dict(os.environ, {"SOLACEO_ALLOW_MODEL_INFERENCE": "0"}):
             status, _, body = self.post(
                 "/api/mobile-chat",
                 {"message": "Help me plan my study week", "session_id": "c" * 43},
@@ -414,7 +430,7 @@ class LocalChatRouteTests(unittest.TestCase):
         self.assertIn("AI inference is disabled", json.loads(body)["error"])
 
     def test_web_safety_handoff_stream_keeps_sse_contract_when_inference_is_off(self):
-        with patch.dict(os.environ, {"SOLACEO_ALLOW_VOICE_INFERENCE": "0"}):
+        with patch.dict(os.environ, {"SOLACEO_ALLOW_MODEL_INFERENCE": "0"}):
             status, headers, body = self.post(
                 "/api/chat-stream", {"message": "I want to kill myself"}
             )
@@ -432,7 +448,7 @@ class LocalChatRouteTests(unittest.TestCase):
     def test_mobile_safety_handoff_stream_keeps_sse_contract_when_inference_is_off(
         self,
     ):
-        with patch.dict(os.environ, {"SOLACEO_ALLOW_VOICE_INFERENCE": "0"}):
+        with patch.dict(os.environ, {"SOLACEO_ALLOW_MODEL_INFERENCE": "0"}):
             status, headers, body = self.post(
                 "/api/mobile-chat-stream",
                 {"message": "I want to kill myself", "session_id": "e" * 43},

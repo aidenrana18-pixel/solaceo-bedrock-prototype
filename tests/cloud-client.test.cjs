@@ -38,7 +38,7 @@ test("cloud client bootstraps a signed session with bearer auth and no client hi
     },
   });
   client.configure("https://example.execute-api.ap-southeast-2.amazonaws.com/Prod/chat", "header.payload.signature");
-  const result = await client.send("Hello");
+  const result = await client.send("Hello", "AU");
   assert.equal(result.reply, "A checked answer");
   assert.equal(result.safety_state, "clear");
   assert.equal(requests.length, 1);
@@ -48,6 +48,8 @@ test("cloud client bootstraps a signed session with bearer auth and no client hi
   assert.equal(typeof body.session_id, "string");
   assert.equal(body.session_id.length, 64);
   assert.equal(Object.hasOwn(body, "history"), false);
+  assert.equal(body.locale, "AU");
+  assert.equal(body.adult_confirmed, true);
 });
 
 test("cloud client sends the exact signed bundle on the next turn and maps safety state", async () => {

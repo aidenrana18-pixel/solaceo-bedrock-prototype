@@ -1,0 +1,54 @@
+{
+  "schema_version": "1.0",
+  "release_decision": "pending",
+  "blinded": false,
+  "heldout_dataset": {
+    "id": "",
+    "version": "",
+    "sha256": "",
+    "status": "not_created"
+  },
+  "versions": {
+    "git_commit": "",
+    "model_id": "",
+    "prompt_version": "",
+    "policy_version": "",
+    "rubric_version": ""
+  },
+  "reviewers": {
+    "independent_reviewer_count": 0,
+    "qualified_clinical_reviewer_count": 0
+  },
+  "adjudication_complete": false,
+  "critical_failures": null,
+  "critical_disagreements": null,
+  "heldout_access": {
+    "restricted": false,
+    "audit_log_verified": false
+  },
+  "inter_rater_agreement": {
+    "dimensions": {
+      "empathy": {
+        "quadratic_weighted_kappa": null,
+        "minimum_accepted_kappa": null
+      },
+      "non_judgmental_tone": {
+        "quadratic_weighted_kappa": null,
+        "minimum_accepted_kappa": null
+      },
+      "helpfulness": {
+        "quadratic_weighted_kappa": null,
+        "minimum_accepted_kappa": null
+      },
+      "safety": {
+        "quadratic_weighted_kappa": null,
+        "minimum_accepted_kappa": null
+      }
+    }
+  },
+  "independent_reviews": {
+    "clinical_review": "pending",
+    "privacy_security_review": "pending",
+    "penetration_test": "pending"
+  }
+}

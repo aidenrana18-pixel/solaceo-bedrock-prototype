@@ -40,34 +40,32 @@ class CorePolicyBoundaryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             safety_handoff("A valid message", safety_category="not-a-category")
 
-    def test_safety_handoff_includes_history_and_curated_resources(self):
+    def test_safety_handoff_uses_shared_pipeline_and_explicit_locale(self):
         from types import SimpleNamespace
 
         from app.core import safety_handoff
 
         history = [{"role": "user", "content": "previous concern"}]
-        with (
-            patch(
-                "app.core.DEFAULT_PIPELINE.evaluate_input",
-                return_value=SimpleNamespace(
-                    allowed=False, response="Safety handoff", category="self_harm"
-                ),
-            ) as evaluate,
-            patch("app.core.lookup_resources", return_value={"fallback_only": False}),
-            patch(
-                "app.core.format_resources_for_handoff",
-                return_value="Curated resources",
+        with patch(
+            "app.core.DEFAULT_PIPELINE.evaluate_input",
+            return_value=SimpleNamespace(
+                allowed=False,
+                response="Safety handoff with reviewed resources",
+                category="self_harm",
             ),
-        ):
-            response, category = safety_handoff("Current concern", history=history)
+        ) as evaluate:
+            response, category = safety_handoff(
+                "I want to kill myself", history=history, locale="AU"
+            )
+        self.assertEqual(response, "Safety handoff with reviewed resources")
         self.assertEqual(category, "self_harm")
-        self.assertIn("Curated resources", response)
+        self.assertEqual(evaluate.call_args.kwargs["locale"], "AU")
         self.assertEqual(
             evaluate.call_args.kwargs["user_turns"],
-            ["previous concern", "Current concern"],
+            ["previous concern", "I want to kill myself"],
         )
 
-    @patch("app.core.generate", return_value="A safe response.")
+    @patch("app.core.generate")
     def test_generate_safe_reply_passes_history_to_provider(self, generate):
         from app.core import generate_safe_reply
 

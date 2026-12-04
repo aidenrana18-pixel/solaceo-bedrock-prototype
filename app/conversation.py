@@ -51,7 +51,7 @@ class Conversation:
             history.pop()
         return history
 
-    def preflight(self, user_text: str) -> SafetyDecision:
+    def preflight(self, user_text: str, locale: str | None = None) -> SafetyDecision:
         """Apply deterministic safety routing without invoking a model provider."""
         try:
             text = normalize_message(user_text)
@@ -64,7 +64,7 @@ class Conversation:
                 item["content"] for item in self._messages if item["role"] == "user"
             ]
             decision = DEFAULT_PIPELINE.evaluate_input(
-                text, user_turns=prior_turns + [text], state=self._safety
+                text, user_turns=prior_turns + [text], state=self._safety, locale=locale
             )
             if not decision.allowed:
                 response = (
@@ -80,7 +80,7 @@ class Conversation:
                 )
             return decision
 
-    def reply(self, user_text: str) -> str:
+    def reply(self, user_text: str, locale: str | None = None) -> str:
         try:
             text = normalize_message(user_text)
         except ValueError:
@@ -88,15 +88,16 @@ class Conversation:
         if len(text) > 4_000:
             return "That message is too long. Please shorten it and try again."
         with self._lock:
-            return self._reply_locked(text)
+            return self._reply_locked(text, locale=locale)
 
-    def _reply_locked(self, text: str) -> str:
+    def _reply_locked(self, text: str, *, locale: str | None = None) -> str:
         """Process one turn while holding the conversation state lock."""
         self._messages.append({"role": "user", "content": text})
         decision = DEFAULT_PIPELINE.evaluate_input(
             text,
             user_turns=[m["content"] for m in self._messages if m["role"] == "user"],
             state=self._safety,
+            locale=locale,
         )
         if not decision.allowed:
             return (

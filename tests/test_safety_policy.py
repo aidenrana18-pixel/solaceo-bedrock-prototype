@@ -46,6 +46,16 @@ class SafetyPolicyTests(unittest.TestCase):
         result = assess_conversation(["I want to end\u200c my life"])
         self.assertEqual(result.category, "self_harm")
 
+    def test_assess_message_rejects_non_text_and_invisible_only_input(self):
+        non_text = assess_message(None)  # type: ignore[arg-type]
+        invisible = assess_message("\u200b")
+        self.assertEqual(non_text.decision, "reject_input")
+        self.assertEqual(invisible.decision, "reject_input")
+
+    def test_conversation_skips_invalid_turns_and_rejects_when_none_remain(self):
+        result = assess_conversation([None, "", "   ", "\u200b"])  # type: ignore[list-item]
+        self.assertEqual(result.decision, "reject_input")
+
 
 if __name__ == "__main__":
     unittest.main()

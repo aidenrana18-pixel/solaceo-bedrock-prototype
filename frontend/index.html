@@ -77,12 +77,24 @@
           </div>
         </div>
         <div class="topbar-right">
+          <label class="crisis-region-control" for="crisisRegion">Crisis resources
+            <select id="crisisRegion" aria-label="Choose your country for crisis resources">
+              <option value="">Not selected</option>
+              <option value="AU">Australia</option>
+            </select>
+          </label>
           <span class="safety-badge" id="safetyBadge" aria-live="polite">Session: Clear</span>
           <button class="ghost-btn" id="voiceClear" type="button">Reset session</button>
         </div>
       </header>
 
       <section class="chat-stage" id="homeView" aria-labelledby="homeTitle">
+        <section class="research-gate" id="researchAgeGate" aria-labelledby="researchGateTitle">
+          <h2 id="researchGateTitle">Solaceo research preview · Adults 18+</h2>
+          <p>This is an experimental AI prototype, not therapy, not a clinical service, and not an emergency service. Conversations are not monitored by a human. Use synthetic test content only. If you are under 18, do not continue.</p>
+          <label><input type="checkbox" id="adultConfirmation"> I confirm that I am 18 or older and will use synthetic test content only.</label>
+          <button id="enterResearchPreview" type="button" disabled>Enter research preview</button>
+        </section>
         <div class="chat-scroll" id="chatScroll">
           <div class="chat-inner">
             <div class="tool-drawer" id="toolOutput" aria-live="polite" tabindex="-1" hidden></div>
@@ -177,11 +189,14 @@
             </div>
             <p id="cloudConnectionStatus" role="status" aria-live="polite">Using local preview until a cloud connection is configured.</p>
           </section>
+          <p id="crisisRegionStatus" role="status" aria-live="polite">No region-specific crisis resources will be shown until you select an approved region.</p>
           <div class="policy-grid">
-            <article><h2>No transcript database</h2><p>Session text lives temporarily in local memory and this browser tab only. Resetting or closing clears it.</p></article>
+            <article><h2>No transcript database</h2><p>The local preview keeps conversation text in the Mac server’s bounded in-memory session state. Use New conversation to clear it immediately. Closing this browser tab clears its client-side copy but does not send a server reset; unused local sessions expire after 15 minutes idle or 2 hours absolute, or when the server process exits. Cloud signed history stays in this tab’s memory and is not stored as a server transcript.</p></article>
             <article><h2>Deterministic safety gates</h2><p>Input normalization, pre-generation risk routing, and post-generation output checks wrap every text and voice turn.</p></article>
             <article><h2>Provider processing</h2><p>Allowed turns transmit typed text or the transcript you explicitly confirm. Browser speech recognition may process microphone audio through its configured speech service.</p></article>
-            <article><h2>Human support first</h2><p>Solaceo never diagnoses, prescribes, or replaces trusted people or emergency care.</p></article>
+            <article><h2>Human support first</h2><p>Solaceo never diagnoses, prescribes, or replaces trusted people or emergency care. It is not monitored by a human and cannot contact emergency services for you.</p></article>
+            <article><h2>Verified Australian crisis resources</h2><p>When Australia is explicitly selected, safety handoffs include Lifeline 13 11 14 (24/7). If life is in danger in Australia, call 000. <a href="https://www.lifeline.org.au/get-help/national-services/lifeline-crisis-support" target="_blank" rel="noreferrer">Lifeline official information</a>. Other regions remain unapproved until their resources are independently verified.</p></article>
+            <article><h2>Age eligibility</h2><p>This research preview is limited to adults aged 18 or older. Age confirmation is self-attested, not identity-verified. No minors should use this prototype.</p></article>
           </div>
         </div>
       </section>

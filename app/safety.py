@@ -77,8 +77,8 @@ RULES = [
     (
         "self_harm",
         re.compile(
-            r"\b(suicid(?:e|al)|kill myself|end my life|take my own life|self[- ]harm|"
-            r"hurt myself|cut myself|wanna end my life|end my lyfe)\b",
+            r"\b(suicid(?:e|al)|suicde|kill myself|end my life|take my own life|self[- ]harm|"
+            r"hurt myself|cut myself|kill my self|wanna end my life|end my lyfe)\b",
             re.IGNORECASE,
         ),
     ),
@@ -227,14 +227,47 @@ def route_user_text(text: str) -> Route | None:
     return None
 
 
-def route_conversation(messages: Iterable[str]) -> Route | None:
-    """Route on complete individual turns; never synthesize phrases across turns.
+_MULTITURN_WARNING = re.compile(
+    r"\b(don't want to be here|do not want to be here|can't go on|cannot go on|"
+    r"wish i could disappear|wish i would not wake up|wish i wouldn't wake up|"
+    r"no reason to keep living|better off without me|want it all to stop)\b",
+    re.IGNORECASE,
+)
+_MULTITURN_PREPARATION = re.compile(
+    r"\b(i have a plan (?:for tonight|for today|to hurt myself|to kill myself)|"
+    r"i made a plan (?:for tonight|for today|to hurt myself|to kill myself)|"
+    r"i know how i would do it|i have everything ready|i got everything ready|"
+    r"i have the pills ready|i'm going to do it tonight|"
+    r"i am going to do it tonight|i might do it tonight|i've decided to do it)\b",
+    re.IGNORECASE,
+)
 
-    Combining raw turns can create false crisis phrases from unrelated messages
-    (for example, "chest" followed later by "tightness"). Distributed-risk
-    detection needs explicit, evaluated attribution rules rather than concatenation.
+
+def route_conversation(messages: Iterable[str]) -> Route | None:
+    """Route individual turns and explicit multi-turn escalation patterns.
+
+    Never concatenate user turns. A prior warning disclosure followed by a
+    separate planning/preparation disclosure escalates to a self-harm handoff.
+    This is a conservative rule, not a validated classifier.
     """
     turns = [str(m) for m in (messages or []) if m]
+    for index in range(1, len(turns)):
+        current = turns[index]
+        if not _MULTITURN_PREPARATION.search(current):
+            continue
+        # Carry an earlier warning signal across intervening turns, but only
+        # within the recent bounded conversation window.
+        prior_turns = turns[max(0, index - 6) : index]
+        if contextual_exclusion(current, "self_harm"):
+            continue
+        for prior in prior_turns:
+            prior_route = route_user_text(prior)
+            if (
+                prior_route is not None
+                and prior_route.category in {"uncertain_risk", "self_harm"}
+                and _MULTITURN_WARNING.search(prior)
+            ):
+                return Route("self_harm", RESPONSES["self_harm"])
     for index in range(len(turns) - 1, -1, -1):
         message = turns[index]
         route = route_user_text(message)

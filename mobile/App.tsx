@@ -39,6 +39,8 @@ const STARTER_CHIPS = [
 export default function App() {
   const initialConfig = getPreviewConfig();
   const [screen, setScreen] = useState<Screen>("home");
+  const [adultConfirmed, setAdultConfirmed] = useState(false);
+  const [crisisLocale, setCrisisLocale] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -116,13 +118,13 @@ export default function App() {
     let streamedIndex = -1;
     try {
       if (getPreviewConfig().mode === "cloud") {
-        const data = await postChatTurn(text, sessionId);
+        const data = await postChatTurn(text, sessionId, crisisLocale);
         setMessages((old) => [...old, { role: "assistant", text: data.reply || "I couldn't prepare a response." }]);
         if (data.safety_state === "active") setSafetyLocked(true);
         return;
       }
       const usedStream = await streamPreviewChat(
-        { message: text, session_id: sessionId },
+        { message: text, session_id: sessionId, locale: crisisLocale, adult_confirmed: true },
         (evt) => {
           if (evt.type === "delta" && evt.text) {
             setMessages((old) => {
@@ -152,7 +154,7 @@ export default function App() {
         }
       );
       if (!usedStream) {
-        const data = await postChatTurn(text, sessionId);
+        const data = await postChatTurn(text, sessionId, crisisLocale);
         setMessages((old) => [...old, { role: "assistant", text: data.reply || "I couldn't prepare a response." }]);
         if (data.safety_state === "active") {
           setSafetyLocked(true);
@@ -172,7 +174,7 @@ export default function App() {
     if (busy) return;
     if (getPreviewConfig().mode === "local") {
       try {
-        await postPreviewJson("/api/mobile-reset", { session_id: sessionId });
+        await postPreviewJson("/api/mobile-reset", { session_id: sessionId, adult_confirmed: true });
       } catch {}
     } else {
       clearCloudSession(sessionId);
@@ -184,6 +186,30 @@ export default function App() {
     setSafetyLocked(false);
     setResetSignal((n) => n + 1);
   };
+
+  if (!adultConfirmed) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <StatusBar barStyle="light-content" />
+        <View style={{ flex: 1, justifyContent: "center", padding: 28, gap: 18 }}>
+          <Text accessibilityRole="header" style={styles.heading}>Solaceo research preview · Adults 18+</Text>
+          <Text style={styles.body}>
+            This is an experimental AI prototype, not therapy, not a clinical service, and not an emergency service. Conversations are not monitored by a human. Use synthetic test content only. If you are under 18, do not continue.
+          </Text>
+          <Text style={styles.cardBody}>
+            Age confirmation is self-attested, not identity-verified. No minors should use this prototype.
+          </Text>
+          <Pressable
+            onPress={() => setAdultConfirmed(true)}
+            accessibilityRole="button"
+            style={styles.serverSave}
+          >
+            <Text style={styles.serverSaveText}>I confirm I am 18 or older and will use synthetic test content only</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -343,6 +369,7 @@ export default function App() {
           {showVoice && (
             <VoicePanel
               sessionId={sessionId}
+              locale={crisisLocale}
               safetyLocked={safetyLocked}
               resetSignal={resetSignal}
               onMessage={(role, text) => setMessages((old) => [...old, { role, text }])}
@@ -415,13 +442,30 @@ export default function App() {
           <Text style={styles.eyebrow}>BOUNDARIES & ARCHITECTURE</Text>
           <Text accessibilityRole="header" style={styles.privacyHeading}>Privacy & safety commitments</Text>
           <Text style={styles.body}>Private research test, using local or optional cloud processing. Not a clinical service or security certification.</Text>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>Crisis resource region</Text>
+            <Text style={styles.cardBody}>Choose your country explicitly. Solaceo does not infer your location. Only Australia is currently approved for in-app crisis-resource display.</Text>
+            <View style={styles.connectionModes}>
+              <Pressable onPress={() => setCrisisLocale("AU")} style={[styles.modeButton, crisisLocale === "AU" && styles.modeButtonActive]}>
+                <Text style={[styles.modeButtonText, crisisLocale === "AU" && styles.modeButtonTextActive]}>Australia</Text>
+              </Pressable>
+              <Pressable onPress={() => setCrisisLocale(null)} style={[styles.modeButton, crisisLocale === null && styles.modeButtonActive]}>
+                <Text style={[styles.modeButtonText, crisisLocale === null && styles.modeButtonTextActive]}>Not selected</Text>
+              </Pressable>
+            </View>
+            {crisisLocale === "AU" ? (
+              <Text style={styles.cardBody}>Australia selected: Lifeline 13 11 14 (24/7). If life is in danger, call 000. Lifeline: https://www.lifeline.org.au/get-help/national-services/lifeline-crisis-support</Text>
+            ) : (
+              <Text style={styles.cardBody}>No region-specific crisis number will be displayed. Other country resources remain disabled pending independent verification.</Text>
+            )}
+          </View>
           {[
-            ["Connection mode", "Local preview connects over private Wi-Fi to your Mac. Optional cloud mode sends confirmed text to your configured authenticated API; signed conversation history remains in device memory."],
+            ["Connection mode and session retention", "Local preview sends text to your Mac, where conversation state remains in bounded server memory until you tap New conversation, the session expires after 15 minutes idle or 2 hours absolute, or the server process exits. Closing the app does not immediately reset the Mac session. Optional cloud mode sends confirmed text to your authenticated API; signed conversation history remains in device memory and is not stored as a server transcript."],
             ["Cloud credentials", "Cloud access tokens are stored in the platform secure store. The current prototype requires manual token refresh and does not yet provide an interactive OIDC sign-in flow."],
             ["Voice processing", "Speech recognition must be available on-device. Review and correct the transcript before sending. Solaceo receives confirmed text only, and device speech reads the checked reply."],
             ["Unified safety gates", "Text and voice share one session and deterministic pre/post safety checks."],
             ["Provider processing", "Allowed turns forward to your configured AI provider when local inference is enabled."],
-            ["Safety limitations", "English-only experimental checks; not clinically validated or monitored."]
+            ["Safety limitations", "English-only experimental checks; not clinically validated or monitored. This is not therapy or an emergency service."]
           ].map(([title, description]) => (
             <View key={title} style={styles.card}>
               <Text style={styles.cardTitle}>{title}</Text>

@@ -110,6 +110,12 @@
   const thinking = document.getElementById('chatThinking');
   const speakReplies = document.getElementById('speakReplies');
   const safetyBadge = document.getElementById('safetyBadge');
+  const crisisRegion = document.getElementById('crisisRegion');
+  const researchAgeGate = document.getElementById('researchAgeGate');
+  const adultConfirmation = document.getElementById('adultConfirmation');
+  const enterResearchPreview = document.getElementById('enterResearchPreview');
+  let adultConfirmed = false;
+  const selectedLocale = () => crisisRegion && crisisRegion.value ? crisisRegion.value : null;
   const reviewPanel = document.getElementById('voiceReviewPanel');
   const reviewInput = document.getElementById('voiceReview');
   const confirmVoice = document.getElementById('voiceConfirm');
@@ -122,6 +128,29 @@
   const cloudConnectionStatus = document.getElementById('cloudConnectionStatus');
 
   const cloudClient = window.SolaceoCloudClient.createCloudClient();
+
+  if (enterResearchPreview && adultConfirmation && researchAgeGate) {
+    adultConfirmation.addEventListener('change', () => {
+      enterResearchPreview.disabled = !adultConfirmation.checked;
+    });
+    enterResearchPreview.addEventListener('click', () => {
+      if (!adultConfirmation.checked) return;
+      adultConfirmed = true;
+      researchAgeGate.hidden = true;
+      syncControls();
+    });
+  }
+
+  if (crisisRegion) {
+    crisisRegion.addEventListener('change', () => {
+      const status = document.getElementById('crisisRegionStatus');
+      if (status) {
+        status.textContent = selectedLocale() === 'AU'
+          ? 'Australia selected. Verified resources: Lifeline 13 11 14 and emergency 000.'
+          : 'No region-specific crisis resources will be shown until you select an approved region.';
+      }
+    });
+  }
 
   function cloudConnected() {
     return cloudClient.isConnected();
@@ -149,7 +178,7 @@
   }
 
   async function postCloudTurn(message) {
-    return cloudClient.send(message);
+    return cloudClient.send(message, selectedLocale());
   }
 
   let recognition = null;
@@ -164,10 +193,10 @@
 
   function syncControls() {
     const hasDraft = Boolean(messageInput && messageInput.value.trim());
-    if (start) start.disabled = busy || listening || safetyLocked;
+    if (start) start.disabled = !adultConfirmed || busy || listening || safetyLocked;
     if (stop) stop.disabled = !listening || captureStopping;
-    if (messageInput) messageInput.disabled = busy || listening || safetyLocked;
-    if (sendBtn) sendBtn.disabled = busy || listening || safetyLocked || !hasDraft;
+    if (messageInput) messageInput.disabled = !adultConfirmed || busy || listening || safetyLocked;
+    if (sendBtn) sendBtn.disabled = !adultConfirmed || busy || listening || safetyLocked || !hasDraft;
     if (thinking) thinking.hidden = !busy;
     if (liveIndicator) liveIndicator.classList.toggle('listening', listening);
     if (safetyBadge) {
@@ -244,14 +273,14 @@
     syncControls();
   }
   async function postJson(path, body) {
-    const response = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin', cache:'no-store', body:JSON.stringify(body)});
+    const response = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, credentials:'same-origin', cache:'no-store', body:JSON.stringify({...body, adult_confirmed: adultConfirmed})});
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'The local service is unavailable.');
     return data;
   }
 
   async function sendTextTurn() {
-    if (!messageInput || busy || listening || safetyLocked) return;
+    if (!adultConfirmed || !messageInput || busy || listening || safetyLocked) return;
     const text = messageInput.value.trim();
     if (!text) return;
     busy = true;
@@ -280,14 +309,14 @@
         headers: {'Content-Type': 'application/json'},
         credentials: 'same-origin',
         cache: 'no-store',
-        body: JSON.stringify({message: text}),
+        body: JSON.stringify({message: text, locale: selectedLocale(), adult_confirmed: adultConfirmed}),
       });
       if (!response.ok) {
         const errData = await response.json();
         throw new Error(errData.error || 'The local service is unavailable.');
       }
       if (!response.body || !response.body.getReader) {
-        const res = await postJson('/api/chat', {message: text});
+        const res = await postJson('/api/chat', {message: text, locale: selectedLocale()});
         if (res.safety_state === 'active') {
           busy = false;
           lockForSafety(res.reply || 'The safety check paused this conversation.');
@@ -348,7 +377,7 @@
   }
 
   document.querySelectorAll('[data-prompt]').forEach(chip => chip.addEventListener('click', () => {
-    if (!messageInput || busy || listening || safetyLocked) return;
+    if (!adultConfirmed || !messageInput || busy || listening || safetyLocked) return;
     messageInput.value = chip.dataset.prompt || '';
     resizeComposer();
     syncControls();
@@ -437,7 +466,7 @@
     try {
       const result = cloudConnected()
         ? await postCloudTurn(words)
-        : await postJson('/api/voice-turn', {message: words});
+        : await postJson('/api/voice-turn', {message: words, locale: selectedLocale()});
       const reply = typeof result.reply === 'string' ? result.reply.trim() : '';
       if (!reply) throw new Error('Solaceo returned an empty response.');
       addMessage('user', words);

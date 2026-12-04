@@ -55,3 +55,10 @@ Report case counts, missing responses, reviewer disagreement, safety flags, lang
 - Approved rubric version:
 - Decision and conditions:
 - Date:
+
+
+## Inter-rater agreement reporting
+
+For each ordinal 1–5 quality dimension, retain both reviewers' original scores and report paired sample size, exact agreement, and quadratic-weighted Cohen's kappa. Use a pre-specified multi-rater statistic if more than two reviewers score the same item. Report critical-failure flag disagreements separately and adjudicate every such disagreement with a qualified reviewer. Do not report kappa for dimensions with insufficient variation or a degenerate expected-agreement denominator; report it as unavailable with the reason. Agreement is descriptive and does not prove clinical validity.
+
+The repository helper tools/evaluation/inter_rater_agreement.py computes descriptive two-reviewer statistics from a restricted JSON export. It does not identify reviewers, determine qualifications, adjudicate disagreements, or decide release readiness.

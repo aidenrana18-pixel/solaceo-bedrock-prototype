@@ -1,0 +1,7 @@
+# Verified non-credential false positives from the 2026-12-03 source-baseline commit.
+# The JSON/Markdown matches are SHA-256 digests of restricted evaluation artifacts, not API keys.
+# The Podfile.lock match is a dependency source revision hash.
+709bc0e171925f2bbc3f60ed0c61eb33c7e6487b:docs/review-drafts/INDEPENDENT_REVIEW_APPROVAL_RECORD_2026-12-04.json:generic-api-key:22
+709bc0e171925f2bbc3f60ed0c61eb33c7e6487b:docs/review-drafts/INDEPENDENT_REVIEW_APPROVAL_RECORD_2026-12-04.md:generic-api-key:14
+709bc0e171925f2bbc3f60ed0c61eb33c7e6487b:docs/review-drafts/CANDIDATE_FREEZE_MANIFEST_2026-12-04.json:generic-api-key:598
+709bc0e171925f2bbc3f60ed0c61eb33c7e6487b:mobile/ios/Podfile.lock:generic-api-key:2162

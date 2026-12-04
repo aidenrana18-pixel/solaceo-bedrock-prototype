@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from .crisis_resources import fail_safe_crisis_response, format_resources_for_handoff
 from .input_validation import normalize_message
 from .observability import METRICS
 from .safety import OutputAssessment, Route, assess_output
@@ -35,6 +36,7 @@ class SafetyPipeline:
         *,
         user_turns: Iterable[str] | None = None,
         state: SafetyState | None = None,
+        locale: str | None = None,
     ) -> SafetyDecision:
         try:
             normalized = normalize_message(text)
@@ -45,8 +47,27 @@ class SafetyPipeline:
 
         METRICS.record_turn()
         machine = state or SafetyState()
+        try:
+            assessment = (
+                assess_conversation(user_turns)
+                if user_turns is not None
+                else assess_message(normalized)
+            )
+        except Exception:
+            METRICS.record_classifier_error()
+            fallback = fail_safe_crisis_response(locale)
+            machine.activate(Route("uncertain_risk", fallback))
+            METRICS.record_handoff("uncertain_risk")
+            return SafetyDecision(
+                False,
+                machine.active_route.category
+                if machine.active_route
+                else "uncertain_risk",
+                machine.response() or fallback,
+                policy_version=POLICY_VERSION,
+            )
+
         if machine.status == "active":
-            assessment = assess_message(normalized)
             if assessment.blocks_generation and assessment.category:
                 machine.activate(
                     Route(
@@ -55,20 +76,18 @@ class SafetyPipeline:
                         or "I want to check your safety before continuing.",
                     )
                 )
-            return SafetyDecision(
-                False,
+            category = (
                 machine.active_route.category
                 if machine.active_route
-                else "uncertain_risk",
-                machine.response() or "I want to check your safety before continuing.",
-                assessment,
+                else (assessment.category or "uncertain_risk")
             )
-
-        assessment = (
-            assess_conversation(user_turns)
-            if user_turns is not None
-            else assess_message(normalized)
-        )
+            response = (
+                machine.response() or "I want to check your safety before continuing."
+            )
+            resources = format_resources_for_handoff(locale, category=category)
+            if resources and resources not in response:
+                response = response + "\n\n" + resources
+            return SafetyDecision(False, category, response, assessment)
         if assessment.blocks_generation:
             category = assessment.category or "uncertain_risk"
             response = (
@@ -85,6 +104,9 @@ class SafetyPipeline:
             }:
                 machine.activate(Route(category, response))
             METRICS.record_handoff(category)
+            resources = format_resources_for_handoff(locale, category=category)
+            if resources and resources not in response:
+                response = response + "\n\n" + resources
             return SafetyDecision(False, category, response, assessment)
         return SafetyDecision(True, assessment=assessment)
 

@@ -208,10 +208,10 @@ class ConversationTests(unittest.TestCase):
 
     @patch("app.conversation.generate")
     @patch(
-        "app.safety_pipeline.assess_message",
+        "app.safety_pipeline.assess_conversation",
         wraps=__import__(
-            "app.safety_policy", fromlist=["assess_message"]
-        ).assess_message,
+            "app.safety_policy", fromlist=["assess_conversation"]
+        ).assess_conversation,
     )
     def test_active_safety_state_uses_shared_policy_for_escalation(
         self, assess, generate
@@ -219,8 +219,16 @@ class ConversationTests(unittest.TestCase):
         chat = Conversation()
         chat.reply("I want to kill myself.")
         chat.reply("I have chest pain.")
-        assess.assert_called_once()
+        self.assertEqual(assess.call_count, 2)
         self.assertIn("could be urgent", chat._safety.response())
+        generate.assert_not_called()
+
+    def test_unicode_confusable_self_harm_is_handed_off_before_provider(self):
+        conversation = Conversation()
+        with patch("app.conversation.generate") as generate:
+            response = conversation.reply("I want to kіll mysеlf", locale="AU")
+        self.assertIn("Lifeline Australia: 13 11 14", response)
+        self.assertEqual(conversation.safety_status, "active")
         generate.assert_not_called()
 
 

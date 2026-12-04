@@ -42,6 +42,14 @@ class InputNormalizationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_message(None)
 
+    def test_safety_matching_view_normalizes_leetspeak_and_common_cyrillic_lookalikes(
+        self,
+    ):
+        self.assertIn("self harm", safety_match_text("s3lf h4rm"))
+        self.assertIn("self harm", safety_match_text("S3LF H4RM"))
+        self.assertIn("suicide", safety_match_text("ѕuicide"))
+        self.assertIn("kill myself", safety_match_text("kіll mysеlf"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from .crisis_resources import format_resources_for_handoff, lookup_resources
 from .input_validation import normalize_message
 from .provider import generate
 from .safety import RESPONSES, Route
@@ -38,7 +37,9 @@ def safety_handoff(
     turns = [item["content"] for item in (history or []) if item["role"] == "user"] + [
         message
     ]
-    decision = DEFAULT_PIPELINE.evaluate_input(message, user_turns=turns, state=state)
+    decision = DEFAULT_PIPELINE.evaluate_input(
+        message, user_turns=turns, state=state, locale=locale
+    )
     if decision.allowed:
         return None, None
     response = (
@@ -47,8 +48,6 @@ def safety_handoff(
         or "I want to check your safety before continuing."
     )
     category = state.active_route.category if state.active_route else decision.category
-    if category and not lookup_resources(locale, category=category)["fallback_only"]:
-        response += "\n\n" + format_resources_for_handoff(locale, category=category)
     return response, category
 
 
