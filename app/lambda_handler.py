@@ -54,9 +54,13 @@ def _handle_request(event: Any, context: Any) -> dict[str, Any]:
                 raw_groups = [raw_groups]
         if not isinstance(raw_groups, list):
             raw_groups = []
-        required_group = os.environ.get("SOLACEO_REQUIRED_COGNITO_GROUP", "solaceo-ai-operator")
+        required_group = os.environ.get(
+            "SOLACEO_REQUIRED_COGNITO_GROUP", "solaceo-ai-operator"
+        )
         if required_group not in raw_groups:
-            return _response(403, {"error": "This account is not authorized to use Solaceo AI."})
+            return _response(
+                403, {"error": "This account is not authorized to use Solaceo AI."}
+            )
     except (TypeError, KeyError, AttributeError):
         return _response(401, {"error": "Authenticated identity is required."})
 

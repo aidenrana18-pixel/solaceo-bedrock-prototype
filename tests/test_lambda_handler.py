@@ -27,7 +27,11 @@ class LambdaHandlerTests(unittest.TestCase):
                 }
             },
             "body": json.dumps(
-                {"message": "hello", "session_id": "valid-session", "adult_confirmed": True}
+                {
+                    "message": "hello",
+                    "session_id": "valid-session",
+                    "adult_confirmed": True,
+                }
             ),
         }
         result = handler(event, None)
@@ -35,12 +39,18 @@ class LambdaHandlerTests(unittest.TestCase):
         self.assertIn("not authorized", result["body"])
 
     def test_rejects_missing_owner_group_claim(self):
-        claims = {key: value for key, value in CLAIMS.items() if key != "cognito:groups"}
+        claims = {
+            key: value for key, value in CLAIMS.items() if key != "cognito:groups"
+        }
         event = {
             **self.auth,
             "requestContext": {"authorizer": {"jwt": {"claims": claims}}},
             "body": json.dumps(
-                {"message": "hello", "session_id": "valid-session", "adult_confirmed": True}
+                {
+                    "message": "hello",
+                    "session_id": "valid-session",
+                    "adult_confirmed": True,
+                }
             ),
         }
         result = handler(event, None)
