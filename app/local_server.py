@@ -19,6 +19,7 @@ from urllib.parse import urlparse
 from .conversation import Conversation
 from .input_validation import normalize_message
 from .local_state import LocalStateCapacityError, LocalStateIndex
+from .request_validation import RequestValidationError, decode_request_body
 from .safety_pipeline import DEFAULT_PIPELINE
 
 HOST = "127.0.0.1"
@@ -204,8 +205,15 @@ class Handler(BaseHTTPRequestHandler):
             if not expected or not secrets.compare_digest(supplied, expected):
                 self._send(403, {"error": "This private device preview is not authorized."})
                 return
+        content_lengths = self.headers.get_all("Content-Length", [])
+        if len(content_lengths) != 1 or self.headers.get("Transfer-Encoding") is not None:
+            self._send(400, {"error": "Invalid request framing."})
+            return
+        if self.headers.get_content_type() != "application/json":
+            self._send(415, {"error": "Content-Type must be application/json."})
+            return
         try:
-            length = int(self.headers.get("Content-Length", "0"))
+            length = int(content_lengths[0])
         except ValueError:
             self._send(400, {"error": "Invalid request."})
             return
@@ -213,12 +221,9 @@ class Handler(BaseHTTPRequestHandler):
             self._send(413, {"error": "Request size is invalid."})
             return
         try:
-            payload = json.loads(self.rfile.read(length).decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
-            self._send(400, {"error": "A valid JSON request is required."})
-            return
-        if not isinstance(payload, dict):
-            self._send(400, {"error": "A JSON object is required."})
+            payload = decode_request_body({"body": self.rfile.read(length)})
+        except RequestValidationError as exc:
+            self._send(exc.status_code, {"error": exc.public_message})
             return
         token = None
         if not mobile_path:

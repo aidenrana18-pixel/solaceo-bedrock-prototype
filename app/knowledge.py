@@ -141,7 +141,7 @@ def _bm25(query_tokens: list[str], documents: list[list[str]]) -> list[float]:
         for token in counts:
             doc_freq[token] = doc_freq.get(token, 0) + 1
     scores: list[float] = []
-    for counts, doc in zip(term_freqs, documents):
+    for counts, doc in zip(term_freqs, documents, strict=True):
         score = 0.0
         length = len(doc)
         for token in set(query_tokens):
@@ -198,7 +198,7 @@ def retrieve(
     ]
     overlap = [
         len(set(q_tokens) & (set(topic) | set(title) | set(body)))
-        for topic, title, body in zip(*fields)
+        for topic, title, body in zip(*fields, strict=True)
     ]
     fused = [0.0] * len(candidates)
     for documents in fields:

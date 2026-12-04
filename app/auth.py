@@ -14,8 +14,8 @@ def consumer_key_from_event(event, *, now=None, issuer=None, audience=None):
     """Use claims only from API Gateway's configured JWT authorizer context."""
     try:
         claims = event["requestContext"]["authorizer"]["jwt"]["claims"]
-    except (TypeError, KeyError):
-        raise AuthenticationError("Verified identity is required")
+    except (TypeError, KeyError) as exc:
+        raise AuthenticationError("Verified identity is required") from exc
     expected_issuer = EXPECTED_ISSUER if issuer is None else issuer
     expected_audience = EXPECTED_AUDIENCE if audience is None else audience
     if not expected_issuer or not expected_audience:

@@ -72,6 +72,29 @@ class LocalChatRouteTests(unittest.TestCase):
         self.conversation_patch.start()
         self.addCleanup(self.conversation_patch.stop)
 
+    def test_get_and_options_routes_enforce_allowlisted_paths_and_origins(self):
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=3)
+        conn.request("GET", "/not-found")
+        response = conn.getresponse()
+        response.read()
+        conn.close()
+        self.assertEqual(response.status, 404)
+
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=3)
+        conn.request("OPTIONS", "/api/chat", headers={"Origin": "http://127.0.0.1:8765"})
+        response = conn.getresponse()
+        response.read()
+        self.assertEqual(response.status, 204)
+        self.assertEqual(response.getheader("Access-Control-Allow-Origin"), "http://127.0.0.1:8765")
+        conn.close()
+
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=3)
+        conn.request("OPTIONS", "/api/chat", headers={"Origin": "https://attacker.example"})
+        response = conn.getresponse()
+        response.read()
+        self.assertEqual(response.status, 403)
+        conn.close()
+
     def test_root_serves_transferred_workspace_ui(self):
         conn = HTTPConnection("127.0.0.1", self.port, timeout=3)
         conn.request("GET", "/")
@@ -96,6 +119,9 @@ class LocalChatRouteTests(unittest.TestCase):
 
     def post(self, path, payload, *, headers=None):
         body = json.dumps(payload).encode("utf-8")
+        return self.post_raw(path, body, headers=headers)
+
+    def post_raw(self, path, body, *, headers=None):
         request_headers = {
             "Content-Type": "application/json",
             "Content-Length": str(len(body)),
@@ -109,6 +135,115 @@ class LocalChatRouteTests(unittest.TestCase):
         response_headers = dict(response.getheaders())
         conn.close()
         return response.status, response_headers, data
+
+    def test_local_boundary_requires_json_and_valid_content_length(self):
+        body = b'{"message":"hello"}'
+        status, _, response_body = self.post_raw(
+            "/api/chat", body, headers={"Content-Type": "text/plain"}
+        )
+        self.assertEqual(status, 415)
+        self.assertIn("application/json", json.loads(response_body)["error"])
+
+        status, _, response_body = self.post_raw(
+            "/api/chat", body, headers={"Content-Length": "not-a-number"}
+        )
+        self.assertEqual(status, 400)
+        self.assertEqual(json.loads(response_body)["error"], "Invalid request.")
+
+    def test_local_boundary_rejects_invalid_json_shapes_and_oversized_body(self):
+        status, _, body = self.post_raw("/api/chat", b"[]")
+        self.assertEqual(status, 400)
+        self.assertEqual(json.loads(body)["error"], "The JSON body must be an object.")
+
+        status, _, body = self.post_raw("/api/chat", b" " * (local_server.MAX_BODY + 1))
+        self.assertEqual(status, 413)
+        self.assertEqual(json.loads(body)["error"], "Request size is invalid.")
+
+    def test_local_boundary_rejects_invalid_origins_routes_and_session_cookies(self):
+        status, _, _ = self.post_raw(
+            "/api/chat", b'{"message":"hello"}',
+            headers={"Origin": "https://attacker.example"},
+        )
+        self.assertEqual(status, 403)
+
+        status, _, _ = self.post_raw("/not-a-route", b'{"message":"hello"}')
+        self.assertEqual(status, 404)
+
+        for cookie in ("solaceo_session=bad", "solaceo_session=" + "a" * 43 + "; solaceo_session=" + "b" * 43):
+            with self.subTest(cookie=cookie[:24]):
+                status, _, _ = self.post_raw(
+                    "/api/chat", b'{"message":"hello"}', headers={"Cookie": cookie}
+                )
+                self.assertEqual(status, 400)
+
+    def test_mobile_routes_require_private_preview_credential(self):
+        for supplied in (None, "wrong-token"):
+            headers = {} if supplied is None else {"X-Solaceo-Preview": supplied}
+            status, _, body = self.post(
+                "/api/mobile-chat", {"message": "synthetic", "session_id": "f" * 43},
+                headers=headers,
+            )
+            self.assertEqual(status, 403)
+            self.assertIn("not authorized", json.loads(body)["error"])
+
+    def test_mobile_routes_reject_malformed_session_identifiers(self):
+        status, _, body = self.post(
+            "/api/mobile-chat", {"message": "synthetic", "session_id": "bad id"},
+            headers={"X-Solaceo-Preview": "unit-test-preview-token"},
+        )
+        self.assertEqual(status, 400)
+        self.assertIn("session", json.loads(body)["error"])
+
+    def test_mobile_reset_revokes_temporary_conversation(self):
+        headers = {"X-Solaceo-Preview": "unit-test-preview-token"}
+        session_id = "g" * 43
+        status, _, _ = self.post(
+            "/api/mobile-chat", {"message": "first turn", "session_id": session_id}, headers=headers
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(session_id, local_server._mobile_sessions)
+        status, _, body = self.post("/api/mobile-reset", {"session_id": session_id}, headers=headers)
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["ok"])
+        self.assertNotIn(session_id, local_server._mobile_sessions)
+
+    def test_voice_precheck_output_check_and_reset_share_cookie_session(self):
+        status, headers, body = self.post(
+            "/api/voice-precheck", {"message": "A synthetic test transcript"}
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["allowed"])
+        cookie = headers["Set-Cookie"].split(";", 1)[0]
+
+        status, _, body = self.post(
+            "/api/voice-output-check",
+            {"text": "That sounds difficult. Let's identify one manageable next step."},
+            headers={"Cookie": cookie},
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["allowed"])
+
+        status, _, body = self.post("/api/voice-reset", {}, headers={"Cookie": cookie})
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["ok"])
+        self.assertNotIn(cookie.split("=", 1)[1], local_server._voice_history)
+
+    def test_local_boundary_rejects_duplicate_keys_and_nonstandard_json_constants(self):
+        malformed_bodies = (
+            b'{"message":"first","message":"second"}',
+            b'{"message":"hello","extra":NaN}',
+            b'{"message":"hello","extra":Infinity}',
+            b'{"message":"hello","extra":-Infinity}',
+        )
+        for body in malformed_bodies:
+            with self.subTest(body=body):
+                status, _, response_body = self.post_raw("/api/chat", body)
+                self.assertEqual(status, 400)
+                self.assertEqual(
+                    json.loads(response_body),
+                    {"error": "The request body must contain valid JSON."},
+                )
+        self.assertEqual(FakeConversation.instances, [])
 
     def test_web_chat_stream_sets_session_cookie_and_returns_guarded_event(self):
         status, headers, body = self.post("/api/chat-stream", {"message": "A synthetic test prompt"})

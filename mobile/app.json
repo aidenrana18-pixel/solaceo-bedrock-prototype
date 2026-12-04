@@ -13,8 +13,8 @@
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
-        "NSMicrophoneUsageDescription": "Allow Solaceo to capture voice for your private device test.",
-        "NSSpeechRecognitionUsageDescription": "Allow Solaceo to transcribe your voice before safety checks."
+        "NSMicrophoneUsageDescription": "Allow Solaceo to recognize speech on this device when you start a voice turn.",
+        "NSSpeechRecognitionUsageDescription": "Allow Solaceo to transcribe your voice on this device before you confirm the transcript."
       }
     },
     "android": {
@@ -27,8 +27,8 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Allow Solaceo to capture voice for your private device test.",
-          "speechRecognitionPermission": "Allow Solaceo to transcribe your voice before safety checks."
+          "microphonePermission": "Allow Solaceo to recognize speech on this device when you start a voice turn.",
+          "speechRecognitionPermission": "Allow Solaceo to transcribe your voice on this device before you confirm the transcript."
         }
       ],
       "expo-secure-store"

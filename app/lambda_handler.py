@@ -3,16 +3,24 @@ import json
 
 from .auth import AuthenticationError, consumer_key_from_event
 from .core import generate_safe_reply, safety_handoff
-from .history_signing import HistoryIntegrityError, sign_history, verify_history_signature
+from .history_signing import (
+    HistoryIntegrityError,
+    sign_history,
+    verify_history_signature,
+)
 from .observability import METRICS
-from .request_validation import RequestValidationError, decode_request_body, validate_chat_request
-from .turn_execution import execute_turn
 from .rate_limit import (
     commit_session_turn,
     consume_quota,
     release_session_turn,
     reserve_session_turn,
 )
+from .request_validation import (
+    RequestValidationError,
+    decode_request_body,
+    validate_chat_request,
+)
+from .turn_execution import execute_turn
 
 
 def handler(event, context):

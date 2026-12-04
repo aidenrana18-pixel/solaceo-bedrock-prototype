@@ -48,6 +48,8 @@ class MobileVoiceContractTests(unittest.TestCase):
         self.assertIn("cloudSessions = new Map", CONFIG)
         self.assertNotIn("AsyncStorage", CONFIG)
         self.assertNotIn("EXPO_PUBLIC_SOLACEO_ACCESS_TOKEN", CONFIG)
+        self.assertNotIn("EXPO_PUBLIC_SOLACEO_PREVIEW_TOKEN", CONFIG)
+        self.assertIn('let runtimePreviewToken = "";', CONFIG)
 
     def test_mobile_preview_key_is_user_supplied_and_session_only(self):
         self.assertIn("const [serverToken, setServerToken] = useState(initialConfig.previewToken)", APP)

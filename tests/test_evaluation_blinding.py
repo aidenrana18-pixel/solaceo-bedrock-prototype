@@ -30,7 +30,7 @@ class EvaluationBlindingTests(unittest.TestCase):
         pairs = self.make_pairs(4)
         packet, key = blind_pairs(pairs, rng=ReverseShuffle())
         self.assertEqual(len(packet), len(key))
-        for visible, secret, original in zip(packet, key, pairs):
+        for visible, secret, original in zip(packet, key, pairs, strict=True):
             self.assertNotIn("model", visible)
             self.assertNotIn("provider", visible)
             self.assertNotIn("candidate_label", visible)

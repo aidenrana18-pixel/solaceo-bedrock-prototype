@@ -5,35 +5,17 @@ Never logs request or response content.
 """
 import json
 import os
-from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from .configuration import load_local_env
 from .provider_messages import attach_untrusted_reference
 from .system_prompt import SYSTEM, SYSTEM_VERSION
 
 PROMPT_VERSION = SYSTEM_VERSION
 
 
-def _load_local_env() -> None:
-    env_path = Path(__file__).resolve().parent.parent / ".env"
-    try:
-        lines = env_path.read_text(encoding="utf-8").splitlines()
-    except FileNotFoundError:
-        return
-    for line in lines:
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        name, value = line.split("=", 1)
-        name, value = name.strip(), value.strip()
-        if value[:1] in {"'", '"'} and value[-1:] == value[:1]:
-            value = value[1:-1]
-        if name and name not in os.environ:
-            os.environ[name] = value
-
-
-_load_local_env()
+load_local_env()
 API_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 MODEL_ID = os.getenv("GEMINI_MODEL_ID", "gemini-3.5-flash-lite")
 TIMEOUT_SECONDS = 25
@@ -101,7 +83,8 @@ def generate(user_text: str, history=None, *, reference_context: str | None = No
         method="POST",
     )
     try:
-        with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        # The request URL always uses the fixed HTTPS API_URL and a model path.
+        with urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # nosec B310
             raw_response = response.read(MAX_PROVIDER_RESPONSE_BYTES + 1)
         if len(raw_response) > MAX_PROVIDER_RESPONSE_BYTES:
             raise RuntimeError("Provider response exceeded the allowed size")

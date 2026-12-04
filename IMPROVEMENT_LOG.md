@@ -784,3 +784,13 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Added eight-way same-session orchestration race coverage, 100 deterministic signed-history mutation cases, signature replay checks, and generated malformed request cases.
 - Verification: pytest 371 passed / 5 skipped / 495 subtests; unittest 372 ran / 5 skipped; DynamoDB Local integration 5/5; English safety development 666/666, validation 222/222 and adversarial 32/32; Ruff, compileall, SAM lint and diff checks passed.
 - No deployment or live inference. Synthetic safety fixtures do not establish clinical safety or model response quality.
+
+## 2026-12-04 cross-surface code-quality hardening
+
+- Local HTTP request parsing now shares the strict Lambda decoder and rejects duplicate JSON keys, nested duplicates, NaN and Infinity. Local request framing now rejects duplicate/missing Content-Length, Transfer-Encoding, non-JSON content types and oversized bodies.
+- Added local API regression tests for origin checks, OPTIONS, unknown routes, cookie validation, mobile preview authentication, reset lifecycle, voice precheck/output checks and malformed requests.
+- Removed EXPO_PUBLIC_SOLACEO_PREVIEW_TOKEN support. Expo public environment variables are embedded in client bundles; the local preview token must now be manually entered and is held in memory only.
+- Centralized .env loading across provider selection, Gemini and Groq. Environment variables retain precedence; added regression tests for quoted values, embedded equals signs and missing files.
+- Strengthened CI with Ruff import/bugbear checks, Bandit medium/high scanning, 85% application branch-coverage floor, full mobile npm audit and generated Lambda source preparation before SAM build.
+- Verification: 386 pytest tests passed, 5 skipped, 505 subtests passed; unittest discovery ran 387 tests with 5 skipped; 88% application-code coverage, local server 82%, crisis resources 92%; Bandit medium/high clean; Python 3.12 tests passed; mobile TypeScript, 19 active Expo Doctor checks, web export, full npm audit and native permission-config contract tests passed; SAM validation and clean-source SAM build passed; unsigned iOS Simulator build passed with Xcode 27.2. No physical-device runtime test.
+- No deployment, live inference, public exposure or real-user data processing. Engineering tests do not establish clinical safety or model response quality.

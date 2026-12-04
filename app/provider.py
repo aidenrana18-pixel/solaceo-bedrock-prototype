@@ -6,30 +6,11 @@ switching vendors can change data handling, model behavior, and cost.
 from __future__ import annotations
 
 import os
-from pathlib import Path
 from typing import Protocol
 
+from .configuration import load_local_env
 
-def _load_local_env() -> None:
-    """Load non-exported local settings without overwriting shell values."""
-    env_path = Path(__file__).resolve().parent.parent / ".env"
-    try:
-        lines = env_path.read_text(encoding="utf-8").splitlines()
-    except FileNotFoundError:
-        return
-    for line in lines:
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        name, value = line.split("=", 1)
-        name, value = name.strip(), value.strip()
-        if value[:1] in {"'", '"'} and value[-1:] == value[:1]:
-            value = value[1:-1]
-        if name and name not in os.environ:
-            os.environ[name] = value
-
-
-_load_local_env()
+load_local_env()
 
 
 class ModelProvider(Protocol):

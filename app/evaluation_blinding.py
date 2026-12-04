@@ -16,7 +16,9 @@ def blind_pairs(pairs, rng=None):
     rng.shuffle(display_orders)
 
     packet, key = [], []
-    for pair, candidate_label, display_order in zip(pairs, candidate_labels, display_orders):
+    for pair, candidate_label, display_order in zip(
+        pairs, candidate_labels, display_orders, strict=True
+    ):
         baseline_label = "B" if candidate_label == "A" else "A"
         by_label = {
             candidate_label: pair["candidate"],

@@ -5,36 +5,17 @@ The provider key is read from the process environment or a local, gitignored
 """
 import json
 import os
-from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from .configuration import load_local_env
 from .provider_messages import attach_untrusted_reference
 from .system_prompt import SYSTEM, SYSTEM_VERSION
 
 PROMPT_VERSION = SYSTEM_VERSION
 
 
-def _load_local_env() -> None:
-    """Load simple KEY=VALUE entries from the project-root .env, if present."""
-    env_path = Path(__file__).resolve().parent.parent / ".env"
-    try:
-        lines = env_path.read_text(encoding="utf-8").splitlines()
-    except FileNotFoundError:
-        return
-    for line in lines:
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        name, value = line.split("=", 1)
-        name, value = name.strip(), value.strip()
-        if value[:1] in {"'", '"'} and value[-1:] == value[:1]:
-            value = value[1:-1]
-        if name and name not in os.environ:
-            os.environ[name] = value
-
-
-_load_local_env()
+load_local_env()
 
 API_URL = "https://api.groq.com/openai/v1/chat/completions"
 MODEL_ID = os.getenv("GROQ_MODEL_ID", "openai/gpt-oss-20b")
@@ -107,7 +88,8 @@ def generate(user_text: str, history=None, *, reference_context: str | None = No
         method="POST",
     )
     try:
-        with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        # API_URL is a fixed HTTPS endpoint, never supplied by request data.
+        with urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # nosec B310
             raw_response = response.read(MAX_PROVIDER_RESPONSE_BYTES + 1)
         if len(raw_response) > MAX_PROVIDER_RESPONSE_BYTES:
             raise RuntimeError("Provider response exceeded the allowed size")

@@ -15,7 +15,9 @@ let runtimeMode: ConnectionMode =
   process.env.EXPO_PUBLIC_SOLACEO_MODE === "cloud" ? "cloud" : "local";
 let runtimeApiBase =
   (process.env.EXPO_PUBLIC_SOLACEO_API_BASE || "http://127.0.0.1:8765").replace(/\/+$/, "");
-let runtimePreviewToken = process.env.EXPO_PUBLIC_SOLACEO_PREVIEW_TOKEN || "";
+// Preview credentials are entered in Server settings and held in memory only.
+// Never read secrets from EXPO_PUBLIC_* variables because Expo embeds them in client bundles.
+let runtimePreviewToken = "";
 let runtimeCloudApiUrl = (process.env.EXPO_PUBLIC_SOLACEO_CLOUD_API_URL || "").trim();
 let webMemoryToken = "";
 const CLOUD_TOKEN_KEY = "solaceo.oidc.access-token";
@@ -149,7 +151,7 @@ export function newSessionId(): string {
 
 function requirePreviewToken(): void {
   if (!runtimePreviewToken) {
-    throw new Error("Set your local preview token in Server settings (or EXPO_PUBLIC_SOLACEO_PREVIEW_TOKEN) first.");
+    throw new Error("Set your local preview token in Server settings first.");
   }
 }
 

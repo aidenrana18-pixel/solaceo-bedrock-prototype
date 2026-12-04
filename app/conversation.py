@@ -50,8 +50,8 @@ class Conversation:
         """Apply deterministic safety routing without invoking a model provider."""
         try:
             text = normalize_message(user_text)
-        except ValueError:
-            raise ValueError("Please send a valid text message.")
+        except ValueError as exc:
+            raise ValueError("Please send a valid text message.") from exc
         if len(text) > 4_000:
             raise ValueError("Message is too long.")
         with self._lock:

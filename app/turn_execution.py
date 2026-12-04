@@ -1,11 +1,14 @@
 """Model-independent orchestration for one authenticated conversation turn."""
 from __future__ import annotations
 
+import logging
 import secrets
 from collections.abc import Callable
 from typing import Any
 
 from .request_validation import ChatRequest
+
+LOGGER = logging.getLogger(__name__)
 
 
 def execute_turn(
@@ -64,7 +67,9 @@ def execute_turn(
                     try:
                         release(principal, session_id, history_version, reservation_token)
                     except Exception:
-                        pass
+                        LOGGER.warning(
+                            "Session reservation release failed; lease will expire automatically"
+                        )
                 return 503, {"error": "Request protection is temporarily unavailable."}
             if not allowed:
                 if reservation_active:
@@ -122,5 +127,7 @@ def execute_turn(
                 release(principal, session_id, history_version, reservation_token)
             except Exception:
                 # The short lease expires automatically if the store is unavailable.
-                pass
+                LOGGER.warning(
+                    "Session reservation release failed; lease will expire automatically"
+                )
         return 503, {"error": "The prototype is temporarily unavailable."}

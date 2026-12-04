@@ -5,38 +5,30 @@ Scope: static review of local source and existing tests. No live provider calls,
 
 ## Summary
 
-The prototype has several sound foundations: explicit provider selection with no automatic vendor fallback, bounded alternating history validation in both text adapters, request-size limits, sanitized provider errors, deterministic pre-generation routing, output text checks and short-lived constrained Gemini Live tokens.
+The prototype has several sound foundations: explicit provider selection with no automatic vendor fallback, one canonical versioned prompt shared across Gemini, Groq and Bedrock, bounded alternating history validation, strict request parsing, sanitized provider errors, deterministic pre-generation routing and output text checks.
 
-The remaining issues are mostly consistency and voice assurance. The same product policy is separately maintained in Gemini, Groq and Gemini Live prompts. The voice path validates a recognized input transcript before sending audio, and validates generated output transcription before playback, but does not prove the audio played is semantically identical to the checked transcript. This is a material safety limitation.
+The current mobile voice path uses on-device speech recognition, requires transcript review/confirmation, sends confirmed text only, and speaks the checked text reply using device text-to-speech. The current browser voice path also requires transcript confirmation and speaks the checked text reply, but browser speech recognition may process microphone audio through a browser/vendor service. The previous Gemini Live generated-audio path is not exposed by the current client/server routes. Voice remains an experimental feature and does not have clinical or device-level safety validation.
 
 ## Findings
 
-### 1. Three independently maintained prompt policies
+### 1. Provider prompt policy is centralized
 
 **Observed**
-- `app/gemini.py` and `app/groq.py` contain separate long system prompts.
-- `app/local_server.py` builds a third, much shorter system instruction for Gemini Live.
-- The Gemini and Groq prompts are not identical in response method, detail and safety phrasing. Live omits much of the evidence-discipline and instruction-security detail.
+Gemini, Groq and Bedrock adapters import the same versioned `SYSTEM` prompt from `app/system_prompt.py`. A regression test checks prompt identity and required policy clauses across adapters.
 
-**Risk**
-A provider switch or voice session can change behavior and boundaries even when the user experience is supposed to be the same. Text-only tests do not establish voice policy parity.
+**Status**
+The duplicated text-provider prompt issue is resolved. Prompt wording and behavior still require blinded human evaluation; source-level parity does not prove equivalent model behavior. The current app does not expose a Gemini Live setup route.
 
-**Recommendation**
-Create one versioned, provider-neutral policy source with explicit channel-specific formatting adapters. Keep safety routing and output checks outside the prompt. Add contract tests asserting required policy clauses are present in each provider request, including Live setup. Human review is required before policy changes.
-
-### 2. Voice output transcript and played audio are not cryptographically or semantically bound
+### 2. The previous generated-audio/transcript mismatch path is no longer exposed
 
 **Observed**
-- Browser and mobile clients collect Gemini Live output audio chunks and output transcription text.
-- The clients submit the transcription to `/api/voice-output-check` or its mobile equivalent.
-- If the text passes, the client plays the collected audio chunks.
-- The server assesses only the submitted text. It does not independently verify that the audio content exactly matches that text.
+- Mobile speech recognition explicitly requires on-device recognition and presents an editable transcript for confirmation before sending.
+- The mobile client sends confirmed text only. The server applies the conversation output check, and device text-to-speech speaks the returned checked text.
+- The browser client similarly requires transcript confirmation and uses browser text-to-speech on the checked reply. Browser input speech recognition may rely on a vendor/browser service, which is disclosed in the UI.
+- Current routes do not expose Gemini Live audio generation or stream raw generated audio chunks to the client.
 
-**Risk**
-If the transcription is incomplete, delayed, mismatched or inaccurate, unsafe spoken content could be played even though the text passed. This is not evidence that Gemini currently produces such mismatches; it is an assurance gap in the architecture.
-
-**Recommendation**
-Do not describe the current voice path as fully safety-validated. Investigate a design that buffers output and verifies the exact audio/transcript association before playback, or use a speech-generation architecture where the validated text is the source of the audio. Add synthetic tests for missing, partial, reordered and mismatched transcript/audio events. If equivalence cannot be assured, keep voice disabled for public mental-health use.
+**Status**
+The specific risk of playing model-generated audio whose content differs from a checked output transcript is not present in the current path because the audio is synthesized from the checked text. This does not establish speech-recognition accuracy, local-only browser processing, or clinical safety. Any future generated-audio/Live feature requires a new threat and assurance review before reintroduction.
 
 ### 3. Browser and mobile voice transcript prechecks are English-only
 
@@ -51,41 +43,37 @@ Non-English speech may be mistranscribed or not understood by the safety layer. 
 **Recommendation**
 Explicitly label supported language scope in the prototype. Do not add language options until transcription, safety routing, crisis wording and output review are validated by qualified native-language reviewers. A language selector alone is not meaningful coverage.
 
-### 4. Text normalization is applied on the Lambda path but not consistently in local conversation
+### 4. Input normalization is shared across current conversation entry points
 
 **Observed**
 - `app/input_validation.py` provides Unicode NFC normalization and strips selected zero-width/control characters.
-- `app/lambda_handler.py` calls `normalize_message`.
-- `app/conversation.py` and the local voice precheck path currently strip whitespace but do not call this normalization helper.
+- Lambda request validation and `Conversation.preflight` / `Conversation.reply` call `normalize_message`.
+- The local mobile chat route calls the same helper, and the voice precheck delegates to `SafetyPipeline.evaluate_input`, which also normalizes input.
 
-**Risk**
-Equivalent user input may be processed differently depending on which entry point is used. This may affect both safety pattern matching and fixture reproducibility.
+**Status**
+The identified entry-point inconsistency is resolved in the current implementation. Regression coverage still needs to be maintained as new entry points are added. Review Unicode handling with language specialists; normalization must not erase meaningful characters.
 
-**Recommendation**
-Define one canonical input-validation boundary for every entry point, then test parity across Lambda, local text and voice transcript routes. Review Unicode handling with language specialists; normalization must not erase meaningful characters.
-
-### 5. Provider configuration loading is duplicated
+### 5. Provider configuration loading is centralized
 
 **Observed**
-- `app/provider.py`, `app/gemini.py` and `app/groq.py` each contain local `.env` parsing logic.
-- Provider selection is explicit and there is no automatic fallback, which is a positive design decision.
+Provider selection and both direct text adapters now use `app/configuration.py` for the same small, non-overriding local `.env` parser. The process environment retains precedence. Regression tests cover quoting, embedded equals signs and missing files.
 
-**Risk**
-The duplicated loaders may drift in parsing and precedence behavior. This is maintainability risk, not evidence of current secret exposure.
+**Status**
+The duplicated parsing implementation has been removed. Startup validation of all provider-specific settings remains a separate improvement.
 
-**Recommendation**
-Use one configuration loader, document environment precedence, validate required settings at startup and never print secret values. Keep `.env` out of backups and source control.
-
-### 6. Local mobile preview token is embedded in the client source
+### 6. Local mobile preview token must never be sourced from a public Expo variable
 
 **Observed**
-A fixed preview authorization value is present in `mobile/VoicePanel.tsx` and sent with mobile preview requests.
+The mobile client previously initialized its local preview bearer token from `EXPO_PUBLIC_SOLACEO_PREVIEW_TOKEN`. Expo inlines `EXPO_PUBLIC_*` values into client bundles, so this would expose the token to anyone who can inspect the app bundle. The client also supports manual entry in Server settings.
 
 **Risk**
-A value shipped in a client bundle is extractable and cannot be treated as a secret. It may be copied or reused by anyone with access to the app bundle or repository.
+A value shipped in a client bundle is extractable and cannot be treated as a secret. A shared local preview token is also a bearer credential and remains suitable only for a tightly controlled research preview.
 
-**Recommendation**
-Treat the current mechanism as development-only. Before any distribution, replace the shared static value with a short-lived, scoped, server-issued credential bound to an authenticated session/device, with expiry, revocation and rate limits. Rotate the existing preview value before any wider sharing. Do not paste it into logs or documentation.
+**Remediation in this engineering pass**
+The environment-variable path has been removed. The token now starts empty and can only be entered manually in Server settings, where it is held in application memory. A static regression test prevents reintroducing the public environment variable.
+
+**Remaining requirement**
+Before any distribution beyond the private research environment, replace the shared preview bearer token with a short-lived, scoped, server-issued credential bound to an authenticated session/device, with expiry, revocation and rate limits. Do not paste credentials into logs or documentation.
 
 ### 7. Session stores are explicitly process-local
 
@@ -102,15 +90,18 @@ Retain process-local sessions only for local testing. Any future hosted architec
 
 ## Prioritized work
 
-1. Resolve the voice audio/transcript assurance gap before considering public voice use.
-2. Remove client-embedded static preview credentials before distributing any build.
-3. Consolidate policy text and add prompt-parity contract tests across Gemini, Groq and Live.
-4. Standardize normalization at all input boundaries and add cross-entry-point regression tests.
+1. Complete native iOS/Android device testing for on-device recognition, transcript confirmation, reset and checked text-to-speech. Keep generated-audio/Live routes disabled.
+2. Replace the shared local preview bearer token with short-lived, scoped server-issued credentials before any wider distribution.
+3. Complete blinded human evaluation of the canonical prompt and live model outputs.
+4. Add language support only after native-speaker and crisis-service review.
 5. Keep local process-only sessions clearly separated from any hosted multi-instance design.
+
+## Follow-up engineering remediation
+
+A follow-up code-hardening pass on 2026-12-04 removed the mobile preview token's `EXPO_PUBLIC_*` environment-variable source, centralized strict JSON parsing across the local and Lambda request boundaries, and added regression coverage for malformed JSON and local HTTP request framing. The original static-review observations above should be read together with the remediation status recorded under finding 6.
 
 ## Approval boundaries
 
-- No source code was modified in this audit.
 - No credentials were copied into this report.
 - No provider was called and no inference cost incurred.
 - These findings do not authorize provider changes, deployment, public access or real-user data processing.

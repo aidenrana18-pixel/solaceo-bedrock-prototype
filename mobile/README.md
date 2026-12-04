@@ -1,7 +1,7 @@
 # Solaceo mobile client foundation
 
 ## Status
-Architecture and starter screen only. No identity provider is selected, no credentials are embedded, and no live API call is enabled. The mobile client is not ready for real users.
+Private research preview, not a public product. The app supports a manually configured local Mac preview and an optional authenticated cloud API. The server-side stack includes Cognito, but the mobile app does not yet implement interactive OIDC sign-in; a current access token must be entered manually. Local preview credentials are entered manually and held in memory only. Cloud access tokens use platform secure storage. Confirmed text can be sent to the configured service; transcripts are not persisted by the app. The client is not ready for real users.
 
 ## Target stack
 - React Native 0.88 + Expo SDK 58 + TypeScript for shared iOS/Android application code.
@@ -25,8 +25,9 @@ Architecture and starter screen only. No identity provider is selected, no crede
 - Session tokens must be short-lived, unique, backend-verified, rotated on authentication, and revocable.
 - Use OS secure storage for authentication material. Never place tokens in URLs or logs.
 - Do not store mental-health text in analytics, crash reports, notifications, or device logs.
-- The API currently supports single-turn chat only. Do not simulate multi-turn continuity by trusting client-submitted history.
-- Multi-turn sessions require an explicit privacy design and storage decision before implementation.
+- Cloud multi-turn continuity uses a server-signed history bundle. The client holds that bundle in memory only and must never invent or persist conversation history.
+- Local preview sessions are process-local and expire/reset; they are not shared across server workers.
+- Any future persistent or multi-instance session design requires a separate privacy, retention, deletion and account-isolation review.
 
 ## Build prerequisites
 - Select and configure an OIDC provider.
@@ -35,8 +36,8 @@ Architecture and starter screen only. No identity provider is selected, no crede
 - Complete threat modelling, privacy/legal review, clinical/safety review and penetration testing.
 - Obtain Apple and Google developer accounts before store distribution.
 
-## Local starter
-App.tsx is a static presentation shell. It deliberately does not collect or send messages.
+## Local research preview
+App.tsx provides text chat, connection settings and transcript-confirmed on-device voice interaction. Local mode calls the private Mac preview server; cloud mode calls the configured HTTPS Chat API with a manually supplied access token. This is a synthetic research environment, not a clinical service.
 
-## Toolchain verification
-This starter was installed and checked on the development Mac with Expo Doctor (20/20 checks), TypeScript typecheck, web export and production dependency audit (0 vulnerabilities). These checks do not replace iOS/Android native builds or device testing.
+## Native configuration and toolchain verification
+The iOS project is checked in and manually maintained rather than regenerated during CI. Expo Doctor's broad app-config-sync check is therefore intentionally disabled; a focused regression test compares the app.json privacy and speech-recognition permission strings with the native Info.plist. Other Expo Doctor checks, TypeScript typecheck, web export and the full npm dependency audit are run in CI. The latest full dependency audit reported zero vulnerabilities. A local unsigned iOS Simulator build also succeeded after installing the locked CocoaPods dependencies. No app was installed on a physical device, and microphone permission, on-device recognition and speech output still require device testing.
