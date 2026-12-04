@@ -64,6 +64,22 @@ def _handle_request(event: Any, context: Any) -> dict[str, Any]:
             "SOLACEO_REQUIRED_COGNITO_GROUP", "solaceo-ai-operator"
         )
         if required_group not in raw_groups:
+            # Diagnostic metadata only. Never log token values, user identifiers,
+            # email addresses, or message content.
+            logging.getLogger(__name__).warning(
+                "Owner group authorization rejected: %s",
+                json.dumps(
+                    {
+                        "event": "owner_group_authorization_rejected",
+                        "groups_claim_present": "cognito:groups" in claims,
+                        "groups_claim_type": type(claims.get("cognito:groups")).__name__,
+                        "normalized_group_count": len(raw_groups),
+                        "required_group_match": False,
+                    },
+                    separators=(",", ":"),
+                    sort_keys=True,
+                ),
+            )
             return _response(
                 403, {"error": "This account is not authorized to use Solaceo AI."}
             )
