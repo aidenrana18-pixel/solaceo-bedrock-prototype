@@ -67,6 +67,18 @@ class ConsumerIdentityTests(unittest.TestCase):
         with self.assertRaises(IdentityError):
             self.resolve({**BASE, "exp": True})
 
+    def test_api_gateway_string_expiry_is_accepted(self):
+        claims = {**BASE, "exp": str(BASE["exp"])}
+        self.assertEqual(len(self.resolve(claims)), 64)
+
+    def test_api_gateway_string_not_before_is_accepted(self):
+        claims = {**BASE, "nbf": str(BASE["nbf"])}
+        self.assertEqual(len(self.resolve(claims)), 64)
+
+    def test_malformed_string_expiry_is_rejected(self):
+        with self.assertRaises(IdentityError):
+            self.resolve({**BASE, "exp": "not-a-timestamp"})
+
     def test_wrong_claim_container_rejected(self):
         with self.assertRaises(IdentityError):
             self.resolve([])

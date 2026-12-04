@@ -1,12 +1,25 @@
-"""Consumer identity boundary for a future verified OIDC/JWT integration.
+"""Consumer identity validation for claims verified by API Gateway's JWT authorizer.
 
-This module does NOT parse or verify JWTs. Call it only with claims returned by a
-trusted JWT verifier that has checked signature, algorithm, issuer, audience,
-expiry, key rotation, and Cognito access-token type.
+This module does NOT parse or verify JWTs. Call it only with claims supplied by
+API Gateway after its configured JWT authorizer validates signature, issuer,
+audience, expiry, and key rotation.
 """
 import hashlib
 import math
 from typing import Any
+
+
+def _numeric_date(value: Any, claim_name: str) -> float:
+    """Accept JWT NumericDate numbers and API Gateway's numeric string form."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise IdentityError(f"Invalid identity {claim_name}")
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        raise IdentityError(f"Invalid identity {claim_name}") from None
+    if not math.isfinite(parsed):
+        raise IdentityError(f"Invalid identity {claim_name}")
+    return parsed
 
 
 class IdentityError(ValueError):
@@ -33,14 +46,10 @@ def resolve_consumer_key(claims: dict[str, Any], *, expected_issuer: str,
     audiences = [audience] if isinstance(audience, str) else audience
     if not isinstance(audiences, list) or expected_audience not in audiences:
         raise IdentityError("Identity audience mismatch")
-    if isinstance(expiry, bool) or not isinstance(expiry, (int, float)) or not math.isfinite(expiry):
-        raise IdentityError("Invalid identity expiry")
+    expiry = _numeric_date(expiry, "expiry")
     if now >= expiry:
         raise IdentityError("Identity token has expired")
-    if not_before is not None:
-        if isinstance(not_before, bool) or not isinstance(not_before, (int, float)) or not math.isfinite(not_before):
-            raise IdentityError("Invalid identity not-before time")
-        if now < not_before:
-            raise IdentityError("Identity token is not yet valid")
+    if not_before is not None and now < _numeric_date(not_before, "not-before time"):
+        raise IdentityError("Identity token is not yet valid")
     material = f"{issuer}\\0{subject.strip()}".encode()
     return hashlib.sha256(material).hexdigest()

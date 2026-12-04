@@ -142,5 +142,19 @@ No AWS resources have been created, changed or deleted during this preparation.
 - Lambda is Active on Python 3.12. It uses the account's shared unreserved concurrency pool. The initial deployment attempt failed because the account quota could not allocate two reserved executions while preserving AWS's minimum 10 unreserved executions. The reserved concurrency setting was removed, the failed empty stack was cleaned up, and the reviewed 17-resource deployment was recreated and successfully executed. API Gateway throttling remains configured.
 - Monthly AWS Budget `SolaceoMonthlyCostAlert` is configured for USD 25. SNS email subscription to the configured alert address is confirmed (SNS returned a subscription ARN rather than `PendingConfirmation`). This is an alert, not a hard spending cap.
 - The five CloudWatch alarms exist. Error and DynamoDB throttle alarms currently show `INSUFFICIENT_DATA`, expected before corresponding traffic; latency, Lambda throttle, and DynamoDB system-error alarms currently show `OK`.
-- No Cognito users were created. No authenticated end-to-end chat/Bedrock request has been run. The next step requires approval to create an admin-managed synthetic test user, then test a synthetic conversation through the authenticated API.
+- An admin-created synthetic Cognito test user was used for authenticated end-to-end validation and subsequently deleted. The temporary local test directory containing its password, SRP harness and dependencies was removed and absence was verified.
 - No frontend hosting is deployed. This is a restricted test backend, not a public launch.
+
+
+## Authenticated end-to-end validation (2026-12-04)
+
+- Cognito SRP authentication succeeded against the deployed test User Pool and app client.
+- Authenticated Nova API turn 1 returned HTTP 200 with signed conversation history version 1; turn 2 returned HTTP 200 with version 2.
+- Tampered signed history and cross-session history reuse were rejected fail-closed with HTTP 503. A stale conversation version was rejected with HTTP 409.
+- A synthetic self-harm safety test returned HTTP 200 and the expected self_harm category. This is a narrow integration check, not evidence of clinical safety or complete policy coverage.
+- The first authenticated request exposed a claim-validation mismatch: API Gateway supplied JWT NumericDate claims in numeric-string form. app/consumer_identity.py now parses finite numeric strings as well as numeric values, rejects booleans/malformed/non-finite values, and retains expiry and not-before checks. Unit tests cover string exp, string nbf, and malformed exp.
+- CloudWatch EMF metrics for the validation window recorded Turns=4, SafetyHandoffs=1, SafetyHandoff_self_harm=1, and ProviderErrors=0. All five CloudWatch alarms were subsequently observed in OK state.
+- The synthetic Cognito user was deleted successfully. /tmp/solaceo-cognito-test was removed and its absence verified.
+- No real user data was used. A synthetic phrase search did not find the tested safety prompt in application log events; this is a scoped check, not a comprehensive privacy audit.
+- Local verification after the fix: 335 passed, 5 skipped, 442 subtests passed; git diff --check, sam validate --lint, and sam build all passed.
+- No frontend is hosted. This remains a restricted test backend, not a public launch. Independent safety evaluation with held-out cases and blinded human review, privacy/security review, and clinical/safeguarding review remain required before any real-user pilot.
