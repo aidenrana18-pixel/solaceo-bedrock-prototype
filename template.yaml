@@ -88,6 +88,7 @@ Resources:
       AllowedOAuthFlowsUserPoolClient: true
       AllowedOAuthFlows: [code]
       AllowedOAuthScopes: [openid, email]
+      SupportedIdentityProviders: [COGNITO]
       CallbackURLs: [https://solaceo.com.au/ai]
       LogoutURLs: [https://solaceo.com.au/ai]
       PreventUserExistenceErrors: ENABLED
