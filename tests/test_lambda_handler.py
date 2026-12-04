@@ -132,6 +132,53 @@ class LambdaHandlerTests(unittest.TestCase):
         reply.assert_called_once_with("Hello", history=[])
         quota.assert_called_once()
 
+    @patch("app.lambda_handler.write_record")
+    @patch(
+        "app.lambda_handler.generate_safe_reply", return_value="Owner test response."
+    )
+    @patch("app.lambda_handler.consume_quota", return_value=True)
+    @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
+    @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
+    def test_owner_transcript_is_logged_only_when_enabled(
+        self, quota, reply, write_record
+    ):
+        import os
+        from unittest.mock import patch
+
+        with patch.dict(
+            os.environ, {"SOLACEO_OWNER_TRANSCRIPT_LOGGING_ENABLED": "true"}
+        ):
+            result = handler(
+                {
+                    **self.auth,
+                    "body": json.dumps(
+                        {"message": "Owner private test", "session_id": "owner-session"}
+                    ),
+                },
+                type("Context", (), {"aws_request_id": "request-1"})(),
+            )
+        self.assertEqual(result["statusCode"], 200)
+        record = write_record.call_args.args[0]
+        self.assertEqual(record["user_message"], "Owner private test")
+        self.assertEqual(record["assistant_reply"], "Owner test response.")
+        self.assertEqual(record["request_id"], "request-1")
+
+    @patch("app.lambda_handler.write_record")
+    def test_non_owner_never_writes_transcript(self, write_record):
+        event = {
+            "requestContext": {
+                "authorizer": {
+                    "jwt": {"claims": {**CLAIMS, "cognito:groups": ["ordinary-user"]}}
+                }
+            },
+            "body": json.dumps(
+                {"message": "not owner", "session_id": "s", "adult_confirmed": True}
+            ),
+        }
+        result = handler(event, None)
+        self.assertEqual(result["statusCode"], 403)
+        write_record.assert_not_called()
+
     @patch("app.lambda_handler.generate_safe_reply", return_value="Decoded request.")
     @patch("app.lambda_handler.consume_quota", return_value=True)
     @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")

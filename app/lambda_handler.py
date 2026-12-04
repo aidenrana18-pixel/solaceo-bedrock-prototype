@@ -1,7 +1,9 @@
 """AWS Lambda entry point. Request content is never logged."""
 
 import json
+import logging
 import os
+import time
 from typing import Any
 
 from .auth import AuthenticationError, consumer_key_from_event
@@ -12,6 +14,7 @@ from .history_signing import (
     verify_history_signature,
 )
 from .observability import METRICS
+from .owner_conversation_log import build_record, write_record
 from .rate_limit import (
     commit_session_turn,
     consume_quota,
@@ -23,6 +26,8 @@ from .request_validation import (
     decode_request_body,
     validate_chat_request,
 )
+from .safety_policy import POLICY_VERSION
+from .system_prompt import SYSTEM_VERSION
 from .turn_execution import execute_turn
 
 
@@ -34,6 +39,7 @@ def handler(event: Any, context: Any) -> dict[str, Any]:
 
 
 def _handle_request(event: Any, context: Any) -> dict[str, Any]:
+    started_at = time.perf_counter()
     event = event if isinstance(event, dict) else {}
     try:
         payload = decode_request_body(event)
@@ -106,6 +112,46 @@ def _handle_request(event: Any, context: Any) -> dict[str, Any]:
         sign=sign_history,
         commit=commit_session_turn,
     )
+    # This endpoint is already restricted to the dedicated owner Cognito group.
+    # Transcript logging is opt-in at deployment and failures never break chat.
+    if os.getenv("SOLACEO_OWNER_TRANSCRIPT_LOGGING_ENABLED", "false").lower() in {
+        "1",
+        "true",
+        "yes",
+    }:
+        try:
+            log_record = build_record(
+                principal=principal,
+                session_id=session_id,
+                message=request.message,
+                reply=response_payload.get("reply")
+                if isinstance(response_payload, dict)
+                else None,
+                history=history,
+                status_code=status,
+                safety_category=response_payload.get("safety_category")
+                if isinstance(response_payload, dict)
+                else None,
+                started_at=started_at,
+                model_id=os.getenv("BEDROCK_MODEL_ID", "amazon.nova-lite-v1:0"),
+                provider=os.getenv("SOLACEO_PROVIDER", "bedrock"),
+                request_id=getattr(context, "aws_request_id", None),
+                safety_policy_version=POLICY_VERSION,
+                prompt_version=SYSTEM_VERSION,
+                output_guard_blocked=(
+                    response_payload.get("reply")
+                    == "I can offer general emotional support, but I can’t diagnose, prescribe, or replace professional care. Would it help to identify one safe next step?"
+                )
+                if isinstance(response_payload, dict)
+                else False,
+                retention_days=int(
+                    os.getenv("OWNER_CONVERSATION_LOG_RETENTION_DAYS", "30")
+                ),
+            )
+            write_record(log_record)
+        except Exception:
+            logging.getLogger(__name__).exception("Owner transcript audit write failed")
+            METRICS.record_transcript_log_error()
     return _response(status, response_payload)
 
 
