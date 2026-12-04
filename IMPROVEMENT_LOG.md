@@ -756,3 +756,6 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Deterministic synthetic checks: safety benchmark 666 dev + 222 validation exact matches; 32/32 adversarial regression; 36-case evaluation engine structural dry-run; evaluation set schema/overlap integrity passed. These are regression evidence, not independent safety or model-quality validation.
 - Five DynamoDB integration tests were skipped locally without a disposable integration table; CI includes a DynamoDB Local service job.
 - No deployment or live inference was performed. Details and limitations: `docs/ENGINEERING_HARDENING_2026-12-04.md`.
+
+- Follow-up monitoring improvement: added an API Gateway HTTP API 5xx CloudWatch alarm scoped to the Solaceo API/Prod stage and wired to the existing content-free SNS alert topic. Added a template regression test; `sam validate --lint` passed.
+- Final post-alarm pytest run: 339 passed, 5 skipped, 448 subtests. The separate DynamoDB Local integration run passed all 5 concurrency/ownership/expiry tests and deleted its disposable table.

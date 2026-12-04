@@ -14,7 +14,9 @@
 - Reject boolean lease durations as well as out-of-range/non-integer values. Python booleans are integers, so the explicit rejection closes a subtle validation gap.
 - Added regression tests that invalid commit/release parameters never reach DynamoDB.
 
-### Continuous integration
+### Monitoring and continuous integration
+- Added an API Gateway HTTP API 5xx CloudWatch alarm scoped to the Solaceo API and `Prod` stage. It routes server-side failure notifications through the existing content-free SNS alert topic.
+- Added a deployment-configuration regression test for the API 5xx alarm.
 - Added pytest to the backend CI tool install and runs pytest as well as unittest discovery, so CI exercises both collection modes.
 - Expanded repository-wide Ruff checks for syntax/import/name errors across app, tests, scripts and datasets. Existing deliberate dynamic import-path patterns and legacy compact test formatting are explicitly excluded from this narrow gate; the dedicated safety and API modules retain their stricter existing Ruff checks.
 
@@ -24,8 +26,8 @@
 
 ## Verification performed
 
-- `python -m pytest -q`: 338 passed, 5 skipped, 448 subtests passed.
-- `python -m unittest discover -s tests`: 339 tests ran, 5 skipped, all others passed.
+- `python -m pytest -q`: 339 passed, 5 skipped, 448 subtests passed.
+- `python -m unittest discover -s tests`: 340 tests ran, 5 skipped, all others passed.
 - Repository-wide Ruff core checks: passed.
 - Existing stricter Ruff checks for safety pipeline, history signing, observability, crisis resources and API/conversation modules: passed.
 - `pip-audit -r requirements.txt`: no known vulnerabilities found in the declared runtime dependency set.

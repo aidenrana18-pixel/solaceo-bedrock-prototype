@@ -30,6 +30,13 @@ class DeploymentConfigurationTests(unittest.TestCase):
         self.assertIn('!Sub "arn:${AWS::Partition}:bedrock:${AWS::Region}::foundation-model/${BedrockModelId}"', TEMPLATE)
         self.assertNotIn("ap-southeast-2::foundation-model/amazon.nova-lite-v1:0", TEMPLATE)
 
+    def test_api_gateway_server_errors_trigger_content_free_alarm(self):
+        self.assertIn("ApiGateway5xxAlarm:", TEMPLATE)
+        self.assertIn("Namespace: AWS/ApiGateway", TEMPLATE)
+        self.assertIn("MetricName: 5xx", TEMPLATE)
+        self.assertIn("Value: !Ref SolaceoApi", TEMPLATE)
+        self.assertIn("AlarmActions: [!Ref BudgetAlertsTopic]", TEMPLATE)
+
 
 if __name__ == "__main__":
     unittest.main()
