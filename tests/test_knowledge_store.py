@@ -75,6 +75,80 @@ class KnowledgeStoreTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_registry(path)
 
+    def test_rejects_invalid_field_types_and_non_boolean_verification_flags(self):
+        for key, value in (("topic", 42), ("source_verified", "yes")):
+            row = self._row()
+            row[key] = value
+            with self.subTest(key=key):
+                with tempfile.TemporaryDirectory() as directory:
+                    path = Path(directory) / "registry.jsonl"
+                    path.write_text(json.dumps(row), encoding="utf-8")
+                    with self.assertRaises(ValueError):
+                        load_registry(path)
+
+    def test_rejects_oversized_registry_and_oversized_line(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "registry.jsonl"
+            with path.open("wb") as file:
+                file.truncate(10_000_001)
+            with self.assertRaisesRegex(ValueError, "allowed size"):
+                load_registry(path)
+
+            path.write_text("x" * 16_001, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "line 1 exceeds size limit"):
+                load_registry(path)
+
+    def test_skips_blank_lines_and_enforces_record_limit(self):
+        row = self._row()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "registry.jsonl"
+            path.write_text("\n" + json.dumps(row), encoding="utf-8")
+            self.assertEqual(len(load_registry(path)), 1)
+
+            rows = [dict(row, record_id=f"kb-{index:04d}") for index in range(5_001)]
+            path.write_text(
+                "\n".join(json.dumps(item) for item in rows), encoding="utf-8"
+            )
+            with self.assertRaisesRegex(ValueError, "record limit"):
+                load_registry(path)
+
+    def test_retrieval_uses_education_filter_and_returns_reference_ids(self):
+        from types import SimpleNamespace
+
+        records = [self._row()]
+        passages = [SimpleNamespace(record_id="kb-001")]
+        today = date(2026, 12, 4)
+        with (
+            patch("app.knowledge_store.load_registry", return_value=records),
+            patch("app.knowledge_store.retrieve", return_value=passages) as retrieve,
+            patch(
+                "app.knowledge_store.format_reference_context",
+                return_value="safe context",
+            ),
+        ):
+            context, ids = retrieve_reference_context_with_ids(
+                "grounding", today=today, jurisdiction="US"
+            )
+        self.assertEqual(context, "safe context")
+        self.assertEqual(ids, ["kb-001"])
+        retrieve.assert_called_once_with(
+            "grounding",
+            records,
+            today=today,
+            limit=3,
+            jurisdiction="US",
+            intended_use="education",
+        )
+
+    def test_simple_retrieval_wrapper_returns_context_only(self):
+        from app.knowledge_store import retrieve_reference_context
+
+        with patch(
+            "app.knowledge_store.retrieve_reference_context_with_ids",
+            return_value=("safe context", ["kb-001"]),
+        ):
+            self.assertEqual(retrieve_reference_context("grounding"), "safe context")
+
     def test_default_registry_is_empty_and_does_not_claim_verified_content(self):
         with patch(
             "app.knowledge_store._REGISTRY", Path("/nonexistent/solaceo-registry.jsonl")

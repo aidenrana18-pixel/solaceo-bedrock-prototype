@@ -6,12 +6,12 @@ from threading import RLock
 from .input_validation import normalize_message
 from .knowledge_store import retrieve_reference_context_with_ids
 from .provider import generate
-from .safety_pipeline import DEFAULT_PIPELINE
+from .safety_pipeline import DEFAULT_PIPELINE, SafetyDecision
 from .safety_state import SafetyState
 
 
 class Conversation:
-    def __init__(self, max_turns=8):
+    def __init__(self, max_turns: int = 8) -> None:
         if (
             not isinstance(max_turns, int)
             or isinstance(max_turns, bool)
@@ -25,18 +25,18 @@ class Conversation:
         # concurrent turns/reset from interleaving policy, history and writes.
         self._lock = RLock()
 
-    def reset(self):
+    def reset(self) -> None:
         """Explicitly clear the in-memory session and its safety state."""
         with self._lock:
             self._messages.clear()
             self._safety.reset()
 
     @property
-    def safety_status(self):
+    def safety_status(self) -> str:
         with self._lock:
             return self._safety.status
 
-    def _provider_history(self):
+    def _provider_history(self) -> list[dict[str, str]]:
         """Return a bounded, complete user/assistant sequence for the model.
 
         A deque capped at an even number of messages can still begin with an
@@ -51,7 +51,7 @@ class Conversation:
             history.pop()
         return history
 
-    def preflight(self, user_text: str):
+    def preflight(self, user_text: str) -> SafetyDecision:
         """Apply deterministic safety routing without invoking a model provider."""
         try:
             text = normalize_message(user_text)

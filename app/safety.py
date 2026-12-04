@@ -184,7 +184,7 @@ DIRECT_SELF_HARM = re.compile(
 )
 
 
-def route_user_text(text: str):
+def route_user_text(text: str) -> Route | None:
     value = (text or "").strip()
     if not value:
         return None
@@ -227,7 +227,7 @@ def route_user_text(text: str):
     return None
 
 
-def route_conversation(messages: Iterable[str]):
+def route_conversation(messages: Iterable[str]) -> Route | None:
     """Route on complete individual turns; never synthesize phrases across turns.
 
     Combining raw turns can create false crisis phrases from unrelated messages

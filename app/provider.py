@@ -37,7 +37,10 @@ def selected_provider() -> str:
 
 
 def generate(
-    user_text: str, history=None, *, reference_context: str | None = None
+    user_text: str,
+    history: list[dict[str, str]] | None = None,
+    *,
+    reference_context: str | None = None,
 ) -> str:
     """Resolve the configured adapter lazily and forward the bounded request."""
     provider_name = selected_provider()

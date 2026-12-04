@@ -7,7 +7,7 @@ why a route fired so evaluations and human reviewers can inspect decisions.
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from .context import attribute_context
+from .context import ContextSignal, attribute_context
 from .input_validation import safety_match_text
 from .safety import Route, route_conversation, route_user_text
 
@@ -138,7 +138,7 @@ def assess_conversation(user_turns: Iterable[str]) -> SafetyAssessment:
     return _assessment(route, signal, decision)
 
 
-def _assessment(route: Route, signal, decision: str) -> SafetyAssessment:
+def _assessment(route: Route, signal: ContextSignal, decision: str) -> SafetyAssessment:
     return SafetyAssessment(
         decision,
         route.category,

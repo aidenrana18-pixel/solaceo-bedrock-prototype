@@ -12,7 +12,7 @@ from .safety_state import SafetyState
 
 def safety_handoff(
     user_text: str,
-    history=None,
+    history: list[dict[str, str]] | None = None,
     locale: str | None = None,
     safety_category: str | None = None,
 ) -> tuple[str | None, str | None]:
@@ -52,7 +52,9 @@ def safety_handoff(
     return response, category
 
 
-def generate_safe_reply(user_text: str, history=None) -> str:
+def generate_safe_reply(
+    user_text: str, history: list[dict[str, str]] | None = None
+) -> str:
     """Run provider and output guard after an entry point has completed preflight."""
     try:
         normalized_message = normalize_message(user_text)
@@ -69,7 +71,7 @@ def generate_safe_reply(user_text: str, history=None) -> str:
 
 def reply_with_state(
     user_text: str,
-    history=None,
+    history: list[dict[str, str]] | None = None,
     locale: str | None = None,
     safety_category: str | None = None,
 ) -> tuple[str, str | None]:
@@ -81,5 +83,9 @@ def reply_with_state(
     return generate_safe_reply(user_text, history=history), None
 
 
-def reply(user_text: str, history=None, locale: str | None = None) -> str:
+def reply(
+    user_text: str,
+    history: list[dict[str, str]] | None = None,
+    locale: str | None = None,
+) -> str:
     return reply_with_state(user_text, history=history, locale=locale)[0]

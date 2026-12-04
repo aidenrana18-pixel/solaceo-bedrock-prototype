@@ -46,7 +46,7 @@ class ChatRequest:
     bootstrap_session: bool
 
 
-def _unique_json_object(pairs):
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     """Reject duplicate object keys instead of accepting parser ambiguity."""
     result = {}
     for key, value in pairs:
@@ -56,7 +56,7 @@ def _unique_json_object(pairs):
     return result
 
 
-def _reject_nonstandard_json_constant(_value):
+def _reject_nonstandard_json_constant(_value: str) -> None:
     """Reject NaN and Infinity, which are not valid JSON values."""
     raise ValueError("Non-standard JSON numeric constant")
 

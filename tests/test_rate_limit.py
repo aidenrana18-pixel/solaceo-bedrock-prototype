@@ -235,6 +235,108 @@ class RateLimitTests(unittest.TestCase):
                     )
         table.meta.client.update_item.assert_not_called()
 
+    def test_session_key_and_reservation_digest_reject_malformed_inputs(self):
+        for session_id in ("", "x" * 129):
+            with self.subTest(session_length=len(session_id)):
+                with self.assertRaises(ValueError):
+                    rate_limit._session_item_key("principal", session_id)
+        for version, token in (
+            (True, "reservation-token-value-123456"),
+            (-1, "reservation-token-value-123456"),
+            (0, "short"),
+        ):
+            with self.subTest(version=version, token=token):
+                with self.assertRaises(ValueError):
+                    rate_limit._reservation_token_digest(version, token)
+
+    @patch.object(rate_limit, "TABLE_NAME", "quota-table")
+    @patch.object(rate_limit.boto3, "resource")
+    def test_initial_session_reservation_uses_uninitialized_version_condition(
+        self, resource
+    ):
+        table = self.make_table()
+        resource.return_value.Table.return_value = table
+        self.assertTrue(
+            rate_limit.reserve_session_turn(
+                "verified-principal",
+                "session-secret",
+                0,
+                "reservation-token-value-123456",
+                now=1000,
+            )
+        )
+        condition = table.meta.client.update_item.call_args.kwargs[
+            "ConditionExpression"
+        ]
+        self.assertIn("attribute_not_exists(session_version)", condition)
+        self.assertIn("session_version = :zero", condition)
+
+    @patch.object(rate_limit, "TABLE_NAME", "quota-table")
+    @patch.object(rate_limit.boto3, "resource")
+    def test_nonconditional_reservation_storage_failure_propagates(self, resource):
+        table = self.make_table()
+        table.meta.client.update_item.side_effect = ClientError(
+            {"Error": {"Code": "InternalServerError", "Message": "unavailable"}},
+            "UpdateItem",
+        )
+        resource.return_value.Table.return_value = table
+        with self.assertRaises(ClientError):
+            rate_limit.reserve_session_turn(
+                "verified-principal",
+                "session-secret",
+                1,
+                "reservation-token-value-123456",
+                table=table,
+            )
+
+    @patch.object(rate_limit, "TABLE_NAME", "quota-table")
+    def test_commit_and_release_conditional_mismatches_return_false(self):
+        table = self.make_table()
+        table.meta.client.update_item.side_effect = ClientError(
+            {
+                "Error": {
+                    "Code": "ConditionalCheckFailedException",
+                    "Message": "stale owner",
+                }
+            },
+            "UpdateItem",
+        )
+        self.assertFalse(
+            rate_limit.commit_session_turn(
+                "verified-principal",
+                "session-secret",
+                1,
+                "reservation-token-value-123456",
+                table=table,
+            )
+        )
+        self.assertFalse(
+            rate_limit.release_session_turn(
+                "verified-principal",
+                "session-secret",
+                1,
+                "reservation-token-value-123456",
+                table=table,
+            )
+        )
+        self.assertEqual(table.meta.client.update_item.call_count, 2)
+
+    @patch.object(rate_limit, "TABLE_NAME", "")
+    def test_missing_table_configuration_fails_closed_for_all_store_operations(self):
+        for operation in (
+            lambda: rate_limit.reserve_session_turn(
+                "principal", "session", 0, "reservation-token-value-123456"
+            ),
+            lambda: rate_limit.commit_session_turn(
+                "principal", "session", 0, "reservation-token-value-123456"
+            ),
+            lambda: rate_limit.release_session_turn(
+                "principal", "session", 0, "reservation-token-value-123456"
+            ),
+        ):
+            with self.assertRaises(RuntimeError):
+                operation()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from .knowledge import KnowledgeRecord, format_reference_context, retrieve
 
@@ -36,7 +37,7 @@ _REQUIRED = {
 }
 
 
-def _parse_record(row: dict) -> KnowledgeRecord:
+def _parse_record(row: dict[str, Any]) -> KnowledgeRecord:
     if not isinstance(row, dict) or set(row) != _REQUIRED:
         raise ValueError("Knowledge registry record has an invalid schema")
     if not all(

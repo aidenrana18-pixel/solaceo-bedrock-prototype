@@ -1,114 +1,137 @@
-# Solaceo provider-independent research prototype
+# Solaceo research prototype
 
-An isolated prototype. It does not import, copy, train on, or upload the existing local project, datasets, model weights, or adapters.
+Solaceo is an experimental mental-health support LLM prototype. It is not a clinical product, not a crisis service, and not suitable for public use. Use synthetic test content only. Do not enter real personal, medical, or mental-health information.
 
-## Current scope
-- Provider-neutral application boundary with explicit Gemini or Groq adapter selection via `SOLACEO_PROVIDER`
-- Default provider: Gemini. Adapter model IDs are configured independently with `GEMINI_MODEL_ID` or `GROQ_MODEL_ID`.
-- Provider adapter uses the standard library and the documented OpenAI-compatible endpoint
-- No conversation persistence or content logging in the API
-- Deterministic pre-generation safety routing and output filtering
-- Lambda request handler validates JSON shape, encoding, and request/message size; it does not log request content
-- Existing AWS API Gateway, OIDC and DynamoDB quota components remain as an optional, undeployed hosting scaffold. They are not required to run the local prototype.
-- Research prototype only, not a clinical product or public mental-health service
+## Current engineering status
 
-## Configure a model provider
-1. Choose one supported provider. Gemini keys are created in [Google AI Studio](https://aistudio.google.com/); Groq keys are managed in the Groq console.
-2. On your Mac, set the key in the shell. Do not paste it into ChatGPT, source files, screenshots, or Git:
-   ```sh
-   SOLACEO_PROVIDER=gemini
-   GEMINI_API_KEY=your-key
-   GEMINI_MODEL_ID=gemini-3.5-flash-lite
-   ```
-3. The adapter reads the key from the process environment or local gitignored `.env` file. Never commit or share the key.
+- Python backend with a shared safety/conversation layer, strict request validation, signed conversation history, explicit model-provider selection, output filtering, quotas and session concurrency controls.
+- Local browser preview and Expo mobile client with local-preview and optional authenticated cloud modes.
+- AWS test infrastructure using API Gateway, Cognito JWT authorization, Lambda, Bedrock Nova Lite and DynamoDB-backed request/session controls. A test deployment has been exercised with synthetic traffic. There is no production deployment or public release.
+- Mobile voice is turn-based: supported devices perform on-device speech recognition, the user reviews and confirms the transcript, the confirmed text is sent to the configured service, and the checked text reply is spoken using device text-to-speech. The current client does not expose Gemini Live or generated-audio streaming.
+- Browser speech recognition may process microphone audio through a browser/vendor service. Do not assume browser audio remains on-device.
+- No chat transcript or audio persistence is implemented in the local preview. Local session state is process memory and is lost on reset, expiry or process exit. Cloud conversation history is client-held and server-signed; it is not a persistent chat database.
+- The system has not completed independent blinded human evaluation, clinical validation, crisis-service validation, production load testing or physical-device voice testing.
 
-Set `SOLACEO_PROVIDER=groq` to select Groq instead and configure `GROQ_API_KEY` / `GROQ_MODEL_ID`. Selection is explicit: unknown provider names fail closed and there is no automatic vendor fallback. The Gemini adapter uses the documented `generateContent` endpoint and the Groq adapter uses its OpenAI-compatible chat endpoint.
+The current implementation is an engineering and model-evaluation research environment, not a service for people seeking mental-health care.
+
+## Architecture
+
+### Cloud request path
+
+1. API Gateway validates the Cognito JWT.
+2. Lambda extracts the authenticated principal and validates the request body.
+3. The handler verifies the signed history bundle, session ownership and conversation version.
+4. Model-independent turn orchestration applies deterministic safety assessment and session reservation.
+5. If no safety handoff is required, the configured Bedrock model is invoked subject to quota and concurrency controls.
+6. The output guard evaluates the response, history is bounded and signed, and the session reservation is committed.
+7. Content-free operational metrics and alarms support monitoring.
+
+The cloud path is protected by an API Gateway JWT authorizer. It is not a production deployment. Test infrastructure, account limits, alerting and provider configuration must be re-reviewed before any redeployment.
+
+### Local preview
+
+Run the local HTTP server on the Mac and open `http://127.0.0.1:8765`. By default it binds to loopback. It uses bounded in-memory sessions, strict JSON parsing, origin checks, local request-size limits and safety checks. Do not expose it to the public internet. Private-LAN mobile preview requires a separate bearer token; this remains a research-only mechanism and must be replaced with short-lived, scoped credentials before wider distribution.
+
+### Mobile client
+
+The Expo app supports a manually configured local Mac preview and an optional HTTPS cloud API. The mobile app does not yet implement interactive OIDC sign-in; a current access token is entered manually. Cloud access tokens use platform secure storage. Local preview credentials are entered manually and held in memory only. See [mobile/README.md](mobile/README.md).
+
+## Configure a local model provider
+
+The local provider boundary supports explicit selection of Bedrock, Gemini or Groq. Provider selection is not an automatic fallback mechanism. Unknown provider names fail closed.
+
+Set the required provider settings in the process environment or the gitignored project-root `.env` file. Never put credentials in source code, screenshots, client-side `EXPO_PUBLIC_*` variables, Git, or ChatGPT messages.
+
+Examples:
+
+```sh
+SOLACEO_PROVIDER=gemini
+GEMINI_API_KEY=...
+GEMINI_MODEL_ID=...
+```
+
+```sh
+SOLACEO_PROVIDER=groq
+GROQ_API_KEY=...
+GROQ_MODEL_ID=...
+```
+
+Bedrock requires AWS credentials, model access and the appropriate region configuration. Do not enable paid inference without reviewing provider retention terms, usage limits and costs. Provider selection and provider-specific model configuration are separate from the deployed Lambda's Bedrock configuration.
 
 ## Run locally
+
+Python 3.12 is the supported development and CI runtime.
+
 ```sh
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-python -m unittest discover -s tests -v
-python -m app.cli
-``
-
-Do not enter real personal or health information. Do not expose this prototype publicly. Gemini free-tier content may be used by Google to improve products. This prototype must only use synthetic test content.
-
-## Provider switch
-`app/core.py` and `app/conversation.py` call the provider-neutral `app/provider.py` boundary. Gemini and Groq adapters are loaded lazily according to `SOLACEO_PROVIDER`. The Bedrock adapter is not selected by this local provider boundary. The API key is mandatory at runtime. Provider errors are sanitized and response content is size-checked.
-
-## Hosting status
-No cloud resources have been deployed. The existing SAM template is still an AWS hosting scaffold with AWS API Gateway, Lambda and DynamoDB quotas. It has not yet been migrated to another hosting provider. Do not deploy it as-is: it needs a secure Gemini secret integration (prefer a managed secret store), provider-specific operational limits, and the identity provider configuration. No AWS credentials or paid resources are needed for local Groq testing.
-
-## Safety limitations
-The safety rules are a narrow prototype only. They are not comprehensive, clinically reviewed, or suitable for public use. Do not use real health information.
-- `app/context.py` uses narrow, explainable attribution heuristics. It is not a classifier and is not validated.
-- `app/safety_state.py` keeps a route active for the session until explicit reset. It does not yet provide a reviewed reassessment flow.
-- The router evaluates complete turns independently. This may miss genuinely distributed disclosures and needs an expert-reviewed alternative.
-- `tests/model_eval_cases.jsonl` contains synthetic cases. `python tests/run_model_eval.py` validates fixture integrity and deterministic route expectations only. It does not evaluate Groq responses.
-- A live model evaluation must be run with synthetic prompts, blinded human review, critical-failure overrides and documented results before any release consideration.
-
-## Consumer identity and authentication
-The optional AWS API scaffold uses an API Gateway HTTP API JWT authorizer. No OIDC provider is selected or registered. Provider-specific token claims, account recovery, MFA, deletion, revocation and legal review remain open.
-
-## Privacy and operational notes
-- No transcript storage or content logging is implemented in the local prototype.
-- The local CLI keeps session context in process memory and clears it on exit.
-- Google Gemini is an external processor. Do not send real mental-health or other sensitive conversations during this prototype phase.
-- Any future hosted deployment must use a managed secret store, reviewed retention/data-processing terms, per-user quotas, incident response, monitoring that excludes content, and security testing.
-- AWS Budgets, if later used, are delayed alerts, not hard spending limits.
-
-## Optional self-guided utilities
-The prototype includes a quick check-in, five-senses grounding exercise, guided reflection prompts, conversation intention and optional session wrap-up. These are deterministic and skippable. They do not score mood, diagnose, call a model, or persist responses. They are not clinically validated interventions. The web preview surfaces them locally while keeping the chat composer disabled.
-
-## Product previews
-The responsive web and Expo mobile presentation previews remain disconnected from the model/backend. The composer is disabled and warns users not to enter real personal or health information. Native iOS/Android builds and device testing have not been performed.
-
-## Validation
-Run:
-```sh
-python -m unittest discover -s tests -v
-python tests/run_adversarial.py
-python tests/run_model_eval.py
-python tests/run_quality_review.py
-python -m compileall -q app tests
-``
-
-The latest research preview is not a user-ready app. No public release is authorized.
-
-## Voice interface preview (not AI voice chat)
-The web preview now exposes browser-native speech recognition and speech synthesis controls. Recognition requires a supported browser, a secure context (normally HTTPS or localhost), and microphone permission. Browser speech recognition may process audio through a browser/vendor service; do not assume audio stays on-device. The transcript is rendered in the current page only and is not sent to the Solaceo API or persisted by this app. Speech playback reads the recognized transcript using the browser's speech synthesis engine.
-
-This is deliberately not presented as live AI voice chat. It has no model connection, conversational response generation, streaming audio, turn-taking, barge-in/interruption handling, audio transport, persistent safety state, or voice-specific crisis handoff. The normal chat composer remains disabled. Do not enter or speak real personal or health information. A real voice-chat release requires an approved realtime architecture, explicit audio/data disclosures, safety assessment of transcripts and generated speech, interruptible urgent handoffs, privacy/security review and independent clinical/crisis-service sign-off.
-
-
-## Local AI voice conversation (turn-based research feature)
-Run the local voice interface and API together with:
-```sh
-source .venv/bin/activate
+python -m pip install --require-hashes -r requirements.txt
 python -m app.local_server
 ```
-Then open http://127.0.0.1:8765. The server binds only to loopback and serves the preview plus a same-origin voice-turn endpoint. It keeps up to 100 ephemeral conversation objects in process memory, keyed by a random HttpOnly, SameSite session cookie. A session is cleared by Reset session or process exit. No transcript or audio is written to disk or logged by this server. Do not expose this server to a network or the public internet.
 
-Voice turns use browser speech recognition, send the resulting text to the local endpoint, route through the existing Conversation pre-generation safety assessment and generated-output guard, then use browser speech synthesis to speak the response. Speech recognition may be processed by a browser/vendor service. Provider inference sends recognized text to the explicitly selected external provider. Provider retention and data terms must be reviewed. Use synthetic content only.
+Open `http://127.0.0.1:8765`.
 
-This is turn-based, not continuous realtime audio streaming. It does not support full-duplex audio, model audio generation, barge-in while the model is generating, validated voice-specific crisis detection, or robust session persistence across server restarts. Stop audio interrupts browser playback. The deterministic safety rules remain incomplete and unvalidated. The web text composer remains disabled. No public use or clinical-safety claim is authorized.
+To install the pinned development toolchain:
 
+```sh
+python -m pip install --require-hashes -r requirements-dev.txt
+```
 
-## Gemini Live native audio prototype
-The local web preview now has an experimental Gemini Live audio path. The browser captures a bounded utterance as PCM, while browser speech recognition produces a text transcript. The transcript must pass the deterministic input safety check before an ephemeral, single-use Live API token is provisioned and the PCM audio is sent directly from the browser to Gemini over a WebSocket. The long-lived Gemini API key remains on the local server. The server binds the token to the selected Live model and audio configuration.
+To update the hash-locked dependencies intentionally, edit `requirements.in` or `requirements-dev.in`, then regenerate both lock files with the pinned `pip-tools` version:
 
-Gemini audio responses arrive as streamed PCM chunks. They are buffered until the provider's output transcription is complete and passes the existing output guard; only then are the audio chunks played. This deliberate buffering preserves the prototype's post-generation text check, at the cost of playback latency. The browser can stop local playback, but true barge-in during model generation is not implemented. Input is captured in up-to-60-second utterances and sent after the user selects Send this turn; this is not continuous microphone streaming. Audio is not saved to disk by this app, but is transmitted to Google for inference. Browser speech recognition may separately process microphone audio through its browser/vendor service.
+```sh
+pip-compile --strip-extras --generate-hashes --allow-unsafe --index-url=https://pypi.org/simple --output-file=requirements.txt requirements.in
+pip-compile --strip-extras --generate-hashes --allow-unsafe --index-url=https://pypi.org/simple --output-file=requirements-dev.txt requirements-dev.in
+```
 
-The feature uses Gemini Live model `gemini-3.8-live`, which is separate from the text model configured in `GEMINI_MODEL_ID`. Only use synthetic prompts during this research phase. A model session can incur audio inference charges. The local setting `SOLACEO_ALLOW_VOICE_INFERENCE=1` is required. The token endpoint is loopback-only and does not return the long-lived API key. No external public hosting is configured.
+The local preview is for synthetic testing only. Provider inference sends text to the selected external provider. Review that provider's data handling and pricing before enabling inference.
 
-Important safety limitation: browser speech recognition and transcript-based routing are not a validated speech safety system. Recognition can omit, mistranscribe, or delay words. The Live model can still produce content outside the narrow output checks, and audio remains blocked when the output transcript is absent or denied. This is not a clinically validated or publicly releasable mental-health voice service. No real personal or health disclosures should be used.
+## Engineering checks
 
+Run the main checks from the repository root:
 
-## Live voice implementation status update
-The local preview now provisions a constrained, one-use Gemini Live API ephemeral token from the backend. The browser connects to the constrained Live WebSocket endpoint directly, so the long-lived Gemini key is never sent to the browser. A synthetic audio-input test against Gemini Live returned streamed audio chunks and an output transcript. A separate synthetic text-to-audio WebSocket test also succeeded. These were synthetic tests only.
+```sh
+python -m pytest -q
+python -m unittest discover -s tests -v
+ruff format --check app tests scripts datasets
+ruff check app tests scripts datasets --select E4,E7,E9,F,I,B --ignore E402,E701,E702,E731,E741
+ruff check app --select C901 --config 'lint.mccabe.max-complexity=15'
+mypy --ignore-missing-imports --check-untyped-defs app
+mypy --strict --ignore-missing-imports app/history_signing.py app/turn_execution.py app/request_validation.py app/configuration.py app/provider.py app/core.py app/safety.py app/safety_state.py app/safety_pipeline.py app/knowledge.py app/knowledge_store.py app/rate_limit.py app/eval_engine.py app/conversation.py app/context.py app/evaluation_blinding.py app/safety_policy.py
+bandit -r app
+pip-audit -r requirements-dev.txt
+python -m compileall -q app tests
+```
 
-The browser currently captures a bounded utterance, runs browser speech recognition, checks that transcript locally through the server, then streams the captured PCM audio in chunks to Gemini Live. This intentionally gates external audio transmission on the transcript check. Gemini audio output arrives in streamed chunks but is buffered until the full output transcript passes the output guard before playback. The Live WebSocket remains open between turns for session context. Stop response closes the active session and stops local playback.
+The application branch-coverage CI floor is 90%. Runtime and development requirements are pinned with hashes; CI installs in hash-checking mode and regenerates both locks to detect drift. The workflow also validates/builds the SAM template from a generated clean Lambda source tree, checks the mobile web build and dependencies, scans for secrets, and runs DynamoDB Local concurrency tests.
 
-This is not full-duplex continuous microphone streaming or true barge-in during generation. The transcript precheck is not a validated speech safety classifier, and the output transcript guard is incomplete. A complete live voice experience cannot be described as clinically safe or production-ready. Do not use real personal or health disclosures.
+The CI workflow has been authored and the main Python, mobile, SAM and iOS build checks have been exercised locally. The GitHub Actions workflow itself has not yet been run remotely; the Gitleaks action and GitHub runner environment remain unverified. A successful GitHub Actions run is required before treating remote CI as a release gate.
+
+## Safety and evaluation limitations
+
+- Safety routing and output filtering are deterministic prototype controls, not comprehensive clinical safeguards.
+- Synthetic routing fixtures test expected rule behavior. They do not establish model answer quality, clinical safety, crisis-response accuracy or multilingual performance.
+- The held-out safety fixture set was exposed during earlier development and is not an untouched independent holdout.
+- The Gemini comparison run was not a blinded human evaluation. Human review packets exist, but no completed independent scoring has established a winner.
+- English adversarial fixtures do not establish reliable coverage for other languages.
+- The system has not been validated by qualified clinicians, crisis-service specialists or representative users.
+- Do not use it for diagnosis, treatment, emergency response or real mental-health disclosures.
+
+Before human review, keep engineering work focused on the remaining code-quality, security, operational and device-test gaps. Independent blinded human review must use a genuinely untouched holdout, identical model conditions, independent reviewers and documented critical-failure adjudication.
+
+## Privacy and operational boundaries
+
+- Local session state is ephemeral and process-local. It is not shared across local server workers.
+- The local preview does not write conversation transcripts or audio to disk. Provider requests still transmit user text to the selected provider.
+- Cloud history is signed and bounded, but the system does not provide a durable conversation store or full account-level deletion workflow.
+- Cognito authentication exists in the cloud scaffold. The mobile client currently uses manual token entry rather than interactive sign-in.
+- The private mobile preview token is a shared bearer credential for research use only. Do not distribute it in a client bundle or build.
+- Budget alarms are alerts, not hard spending caps.
+- No public deployment, real-user data processing or clinical use is authorized.
+
+## Key engineering documents
+
+- `docs/ENGINEERING_HARDENING_2026-12-04.md`: engineering changes and verification evidence.
+- `VOICE_PROVIDER_AUDIT.md`: provider, prompt, voice and credential review.
+- `IMPROVEMENT_LOG.md`: chronological improvement record.
+- `template.yaml`: AWS SAM test infrastructure template.

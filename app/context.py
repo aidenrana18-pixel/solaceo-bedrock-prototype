@@ -81,7 +81,7 @@ SELF_HARM = re.compile(
 )
 
 
-def _span(pattern, text):
+def _span(pattern: re.Pattern[str], text: str) -> str | None:
     match = pattern.search(text or "")
     return match.group(0) if match else None
 

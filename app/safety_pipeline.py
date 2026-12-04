@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from .input_validation import normalize_message
 from .observability import METRICS
-from .safety import Route, assess_output
+from .safety import OutputAssessment, Route, assess_output
 from .safety_policy import (
     POLICY_VERSION,
     SafetyAssessment,
@@ -88,7 +88,7 @@ class SafetyPipeline:
             return SafetyDecision(False, category, response, assessment)
         return SafetyDecision(True, assessment=assessment)
 
-    def assess_output(self, text: str):
+    def assess_output(self, text: str) -> OutputAssessment:
         result = assess_output(text)
         if not result.allowed:
             METRICS.record_output_block()

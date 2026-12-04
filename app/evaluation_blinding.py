@@ -1,9 +1,12 @@
 """Blind paired model outputs only after complete pairs have been collected."""
 
 import random
+from typing import Any
 
 
-def blind_pairs(pairs, rng=None):
+def blind_pairs(
+    pairs: list[dict[str, Any]], rng: random.Random | None = None
+) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     """Return a reviewer packet and separate answer key with balanced labels.
 
     Each input item must contain case_id, tag, conversation, review_criteria,

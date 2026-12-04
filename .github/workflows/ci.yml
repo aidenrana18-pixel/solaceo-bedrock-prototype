@@ -9,18 +9,24 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: python -m pip install --upgrade pip boto3 ruff pip-audit pytest coverage bandit mypy
+      - run: python -m pip install --require-hashes -r requirements-dev.txt
+      - run: python -m pip check
+      - run: pip-compile --strip-extras --generate-hashes --allow-unsafe --index-url=https://pypi.org/simple --output-file=requirements.txt requirements.in
+      - run: pip-compile --strip-extras --generate-hashes --allow-unsafe --index-url=https://pypi.org/simple --output-file=requirements-dev.txt requirements-dev.in
+      - run: git diff --exit-code -- requirements.txt requirements-dev.txt
       - run: ruff format --check app tests scripts datasets
       - run: ruff check app tests scripts datasets --select E4,E7,E9,F,I,B --ignore E402,E701,E702,E731,E741
       - run: mypy --ignore-missing-imports --check-untyped-defs app
-      - run: pip-audit -r requirements.txt
-      - run: bandit -r app -ll
+      - run: mypy --strict --ignore-missing-imports app/history_signing.py app/turn_execution.py app/request_validation.py app/configuration.py app/provider.py app/core.py app/safety.py app/safety_state.py app/safety_pipeline.py app/knowledge.py app/knowledge_store.py app/rate_limit.py app/eval_engine.py app/conversation.py app/context.py app/evaluation_blinding.py app/safety_policy.py
+      - run: ruff check app --select C901 --config 'lint.mccabe.max-complexity=15'
+      - run: pip-audit -r requirements-dev.txt
+      - run: bandit -r app
       - run: coverage run --branch -m pytest -q
-      - run: coverage report --include='app/*' --fail-under=85
+      - run: coverage report --include='app/*' --fail-under=90
       - run: python -m unittest discover -s tests -v
       - run: python tests/run_adversarial.py
       - run: python tests/run_model_eval.py
@@ -32,8 +38,8 @@ jobs:
   mobile-web:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
@@ -54,23 +60,23 @@ jobs:
   sam-validation:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: python scripts/prepare_lambda_source.py
-      - run: pipx run --spec aws-sam-cli sam validate --lint
-      - run: pipx run --spec aws-sam-cli sam build
+      - run: pipx run --spec aws-sam-cli==1.174.1 sam validate --lint
+      - run: pipx run --spec aws-sam-cli==1.174.1 sam build
 
   secret-scan:
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -78,15 +84,15 @@ jobs:
     runs-on: ubuntu-latest
     services:
       dynamodb:
-        image: amazon/dynamodb-local:latest
+        image: amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
         ports:
           - 8000:8000
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: python -m pip install --upgrade pip boto3
+      - run: python -m pip install --require-hashes -r requirements.txt
       - name: Wait for DynamoDB Local
         run: |
           python - <<'PY'

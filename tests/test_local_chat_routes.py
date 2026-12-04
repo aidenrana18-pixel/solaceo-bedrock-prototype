@@ -255,6 +255,35 @@ class LocalChatRouteTests(unittest.TestCase):
         self.assertTrue(json.loads(body)["ok"])
         self.assertNotIn(cookie.split("=", 1)[1], local_server._voice_history)
 
+    def test_mobile_voice_routes_validate_and_reset_temporary_session(self):
+        headers = {"X-Solaceo-Preview": "unit-test-preview-token"}
+        session_id = "h" * 43
+        status, _, body = self.post(
+            "/api/mobile-voice-precheck",
+            {"message": "A synthetic mobile transcript", "session_id": session_id},
+            headers=headers,
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["allowed"])
+
+        status, _, body = self.post(
+            "/api/mobile-voice-output-check",
+            {
+                "text": "That sounds difficult. Let's identify one manageable next step.",
+                "session_id": session_id,
+            },
+            headers=headers,
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["allowed"])
+
+        status, _, body = self.post(
+            "/api/mobile-voice-reset", {"session_id": session_id}, headers=headers
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(body)["ok"])
+        self.assertNotIn(session_id, local_server._voice_history)
+
     def test_voice_output_check_rejects_invalid_or_oversized_text(self):
         for payload, expected_status in (
             ({"text": None}, 400),

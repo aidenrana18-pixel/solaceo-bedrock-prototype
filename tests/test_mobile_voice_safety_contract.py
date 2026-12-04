@@ -123,9 +123,10 @@ class ServerVoiceContractTests(unittest.TestCase):
         self.assertIn('"/api/chat"', SERVER)
         self.assertIn('"/api/chat-stream"', SERVER)
         self.assertIn('"/api/mobile-chat-stream"', SERVER)
+        self.assertIn("def _handle_mobile_chat", SERVER)
+        self.assertIn("self._handle_mobile_chat(path, payload)", SERVER)
         self.assertIn("answer = conversation.reply(message)", SERVER)
-        self.assertIn("answer = mobile_conversation.reply(message)", SERVER)
-        self.assertIn("message = normalize_message(message)", SERVER)
+        self.assertIn("return normalize_message(message)", SERVER)
         self.assertIn("HttpOnly; SameSite=Strict", SERVER)
 
     def test_voice_turn_uses_authoritative_conversation_pipeline(self):

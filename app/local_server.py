@@ -7,6 +7,7 @@ Raw microphone audio is not forwarded to the model provider.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import mimetypes
 import os
@@ -33,6 +34,34 @@ ALLOWED_BROWSER_ORIGINS = frozenset(
         "http://127.0.0.1:8765",
         "http://localhost:8765",
     }
+)
+MOBILE_CHAT_PATHS = frozenset(
+    {"/api/mobile-chat", "/api/mobile-chat-stream", "/api/mobile-reset"}
+)
+MOBILE_VOICE_PATHS = frozenset(
+    {
+        "/api/mobile-voice-precheck",
+        "/api/mobile-voice-output-check",
+        "/api/mobile-voice-reset",
+    }
+)
+MOBILE_PATHS = MOBILE_CHAT_PATHS | MOBILE_VOICE_PATHS
+VOICE_PRECHECK_PATHS = frozenset({"/api/voice-precheck", "/api/mobile-voice-precheck"})
+VOICE_OUTPUT_PATHS = frozenset(
+    {"/api/voice-output-check", "/api/mobile-voice-output-check"}
+)
+ALLOWED_POST_PATHS = (
+    frozenset(
+        {
+            "/api/chat",
+            "/api/chat-stream",
+            "/api/voice-turn",
+            "/api/voice-reset",
+            "/api/voice-precheck",
+            "/api/voice-output-check",
+        }
+    )
+    | MOBILE_PATHS
 )
 
 
@@ -61,7 +90,7 @@ def _read_session_cookie(cookie_header: str) -> str | None:
 
 _sessions: dict[str, Conversation] = {}
 _sessions_lock = RLock()
-_voice_history: dict[str, deque] = {}
+_voice_history: dict[str, deque[str]] = {}
 _voice_safety: dict[str, SafetyState] = {}
 _mobile_sessions: dict[str, Conversation] = {}
 _local_state_index = LocalStateIndex(idle_ttl=900, absolute_ttl=7200, max_entries=120)
@@ -204,49 +233,26 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Vary", "Origin")
         self.end_headers()
 
-    def do_POST(self):
+    def _authorize_post(self, path: str, mobile_path: bool) -> bool:
         origin = self.headers.get("Origin")
-        path = urlparse(self.path).path
-        mobile_path = path in (
-            "/api/mobile-chat",
-            "/api/mobile-chat-stream",
-            "/api/mobile-reset",
-            "/api/mobile-voice-precheck",
-            "/api/mobile-voice-output-check",
-            "/api/mobile-voice-reset",
-        )
         if mobile_path:
             if origin and not _allowed_browser_origin(origin):
                 self._send(403, {"error": "Origin not allowed."})
-                return
+                return False
         elif not _allowed_browser_origin(origin):
-            # Browser endpoints require an explicit same-origin allowlisted Origin.
-            # Native preview routes use their separate private-preview credential.
             self._send(403, {"error": "Origin not allowed."})
-            return
-        if path not in (
-            "/api/chat",
-            "/api/chat-stream",
-            "/api/voice-turn",
-            "/api/voice-reset",
-            "/api/voice-precheck",
-            "/api/voice-output-check",
-            "/api/mobile-chat",
-            "/api/mobile-chat-stream",
-            "/api/mobile-reset",
-            "/api/mobile-voice-precheck",
-            "/api/mobile-voice-output-check",
-            "/api/mobile-voice-reset",
-        ):
-            self._send(404, {"error": "Not found."})
-            return
-        if self.client_address[0] not in ("127.0.0.1", "::1"):
-            import ipaddress
+            return False
 
+        if path not in ALLOWED_POST_PATHS:
+            self._send(404, {"error": "Not found."})
+            return False
+
+        peer = self.client_address[0]
+        if peer not in ("127.0.0.1", "::1"):
             expected = os.getenv("SOLACEO_MOBILE_PREVIEW_TOKEN", "").strip()
             supplied = self.headers.get("X-Solaceo-Preview", "")
             try:
-                private_peer = ipaddress.ip_address(self.client_address[0]).is_private
+                private_peer = ipaddress.ip_address(peer).is_private
             except ValueError:
                 private_peer = False
             if not (
@@ -256,7 +262,8 @@ class Handler(BaseHTTPRequestHandler):
                 and secrets.compare_digest(supplied, expected)
             ):
                 self._send(403, {"error": "Local preview access only."})
-                return
+                return False
+
         if mobile_path:
             expected = os.getenv("SOLACEO_MOBILE_PREVIEW_TOKEN", "").strip()
             supplied = self.headers.get("X-Solaceo-Preview", "")
@@ -264,292 +271,275 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(
                     403, {"error": "This private device preview is not authorized."}
                 )
-                return
+                return False
+        return True
+
+    def _read_json_payload(self) -> dict | None:
         content_lengths = self.headers.get_all("Content-Length", [])
         if (
             len(content_lengths) != 1
             or self.headers.get("Transfer-Encoding") is not None
         ):
             self._send(400, {"error": "Invalid request framing."})
-            return
+            return None
         if self.headers.get_content_type() != "application/json":
             self._send(415, {"error": "Content-Type must be application/json."})
-            return
+            return None
         try:
             length = int(content_lengths[0])
         except ValueError:
             self._send(400, {"error": "Invalid request."})
-            return
+            return None
         if length < 1 or length > MAX_BODY:
             self._send(413, {"error": "Request size is invalid."})
-            return
+            return None
         try:
-            payload = decode_request_body({"body": self.rfile.read(length)})
+            return decode_request_body({"body": self.rfile.read(length)})
         except RequestValidationError as exc:
             self._send(exc.status_code, {"error": exc.public_message})
-            return
-        token = None
-        if not mobile_path:
-            try:
-                token = _read_session_cookie(self.headers.get("Cookie", ""))
-            except ValueError:
-                self._send(400, {"error": "Invalid session cookie."})
-                return
-        if not token:
-            token = secrets.token_urlsafe(32)
-        if path in (
-            "/api/mobile-voice-precheck",
-            "/api/mobile-voice-output-check",
-            "/api/mobile-voice-reset",
-        ):
-            mobile_voice_session = payload.get("session_id")
-            if (
-                not isinstance(mobile_voice_session, str)
-                or len(mobile_voice_session) != 43
-                or not mobile_voice_session.replace("-", "").replace("_", "").isalnum()
-            ):
-                self._send(
-                    400, {"error": "A valid temporary voice session is required."}
-                )
-                return
-            token = mobile_voice_session
-            if path == "/api/mobile-voice-reset":
-                _reset_mobile_voice_session(token)
-                self._send(200, {"ok": True})
-                return
+            return None
+
+    def _request_session_token(self, mobile_path: bool) -> str | None:
+        if mobile_path:
+            return None
         try:
-            if path in (
-                "/api/mobile-chat",
-                "/api/mobile-chat-stream",
-                "/api/mobile-reset",
-            ):
-                session_id = payload.get("session_id")
-                if (
-                    not isinstance(session_id, str)
-                    or not (16 <= len(session_id) <= 80)
-                    or not session_id.replace("-", "").replace("_", "").isalnum()
-                ):
-                    self._send(
-                        400, {"error": "A valid temporary device session is required."}
-                    )
-                    return
-                with _sessions_lock:
-                    try:
-                        _touch_local_state(session_id)
-                    except LocalStateCapacityError:
-                        self._send(
-                            503,
-                            {
-                                "error": "The local preview has reached its temporary session limit. Try again after an existing session expires."
-                            },
-                        )
-                        return
-                    if session_id not in _mobile_sessions:
-                        if len(_mobile_sessions) >= 20:
-                            self._send(
-                                503,
-                                {
-                                    "error": "The local preview has reached its temporary session limit. Try again after an existing session expires."
-                                },
-                            )
-                            return
-                        _mobile_sessions[session_id] = Conversation()
-                    mobile_conversation = _mobile_sessions[session_id]
-                if path == "/api/mobile-reset":
-                    with _sessions_lock:
-                        mobile_conversation.reset()
-                        _forget_local_state(session_id)
-                    self._send(200, {"ok": True})
-                    return
-                message = payload.get("message")
-                if not isinstance(message, str) or not message.strip():
-                    self._send(400, {"error": "Please enter a test message."})
-                    return
-                if len(message) > MAX_MESSAGE:
-                    self._send(
-                        413, {"error": "That message is too long. Please shorten it."}
-                    )
-                    return
-                try:
-                    message = normalize_message(message)
-                except ValueError:
-                    self._send(400, {"error": "Provide a valid text message."})
-                    return
-                inference_enabled = (
-                    os.getenv("SOLACEO_ALLOW_VOICE_INFERENCE", "0").strip() == "1"
-                )
-                if not inference_enabled:
-                    decision = mobile_conversation.preflight(message)
-                    if not decision.allowed:
-                        answer = (
-                            decision.response
-                            or "I want to check your safety before continuing."
-                        )
-                        if path == "/api/mobile-chat-stream":
-                            frame = _safe_sse_frames(
-                                answer, mobile_conversation.safety_status
-                            )
-                            self.send_response(200)
-                            self.send_header(
-                                "Content-Type", "text/event-stream; charset=utf-8"
-                            )
-                            self.send_header("Cache-Control", "no-store")
-                            self.send_header("X-Content-Type-Options", "nosniff")
-                            self.send_header("Content-Length", str(len(frame)))
-                            self.end_headers()
-                            self.wfile.write(frame)
-                            self.wfile.flush()
-                        else:
-                            self._send(
-                                200,
-                                {
-                                    "reply": answer,
-                                    "safety_state": mobile_conversation.safety_status,
-                                    "category": decision.category,
-                                },
-                            )
-                        return
-                    self._send(
-                        403, {"error": "AI inference is disabled in local settings."}
-                    )
-                    return
-                answer = mobile_conversation.reply(message)
-                if path == "/api/mobile-chat-stream":
-                    frame = _safe_sse_frames(answer, mobile_conversation.safety_status)
-                    self.send_response(200)
-                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-                    self.send_header("Cache-Control", "no-store")
-                    self.send_header("X-Content-Type-Options", "nosniff")
-                    self.send_header("Content-Length", str(len(frame)))
-                    self.end_headers()
-                    self.wfile.write(frame)
-                    self.wfile.flush()
-                else:
-                    self._send(
-                        200,
-                        {
-                            "reply": answer,
-                            "safety_state": mobile_conversation.safety_status,
-                        },
-                    )
-                return
-            conversation = _session(token)
-            if path in ("/api/voice-precheck", "/api/mobile-voice-precheck"):
-                message = payload.get("message")
-                if (
-                    not isinstance(message, str)
-                    or not message.strip()
-                    or len(message) > MAX_MESSAGE
-                ):
-                    self._send(
-                        400, {"error": "A valid speech transcript is required."}, token
-                    )
-                    return
-                history = _voice_history.setdefault(token, deque(maxlen=16))
-                state = _voice_safety.setdefault(token, SafetyState())
-                decision = DEFAULT_PIPELINE.evaluate_input(
-                    message.strip(),
-                    user_turns=list(history) + [message.strip()],
-                    state=state,
-                )
-                if not decision.allowed:
-                    answer = (
-                        decision.response
-                        or state.response()
-                        or "I want to check your safety before continuing."
-                    )
-                    self._send(
-                        200,
-                        {
-                            "allowed": False,
-                            "reply": answer,
-                            "safety_state": state.status,
-                            "category": decision.category,
-                        },
-                        token,
-                    )
-                else:
-                    history.append(message.strip())
-                    self._send(
-                        200, {"allowed": True, "safety_state": state.status}, token
-                    )
-                return
-            if path in ("/api/voice-output-check", "/api/mobile-voice-output-check"):
-                candidate = payload.get("text")
-                if not isinstance(candidate, str) or not candidate.strip():
-                    self._send(
-                        400,
-                        {"error": "A valid text response is required."},
-                        token,
-                    )
-                    return
-                if len(candidate) > MAX_MESSAGE:
-                    self._send(413, {"error": "Text response is too long."}, token)
-                    return
-                assessment = DEFAULT_PIPELINE.assess_output(candidate)
+            token = _read_session_cookie(self.headers.get("Cookie", ""))
+        except ValueError:
+            self._send(400, {"error": "Invalid session cookie."})
+            return None
+        return token or secrets.token_urlsafe(32)
+
+    def _mobile_voice_session_token(self, payload: dict) -> str | None:
+        session_id = payload.get("session_id")
+        if (
+            not isinstance(session_id, str)
+            or len(session_id) != 43
+            or not session_id.replace("-", "").replace("_", "").isalnum()
+        ):
+            self._send(400, {"error": "A valid temporary voice session is required."})
+            return None
+        return session_id
+
+    def _handle_mobile_voice_reset(self, path: str, token: str) -> bool:
+        if path != "/api/mobile-voice-reset":
+            return False
+        _reset_mobile_voice_session(token)
+        self._send(200, {"ok": True})
+        return True
+
+    def _send_sse(self, answer: str, safety_state: str, token: str | None = None):
+        frame = _safe_sse_frames(answer, safety_state)
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if token:
+            self.send_header(
+                "Set-Cookie",
+                f"solaceo_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=7200",
+            )
+        self.send_header("Content-Length", str(len(frame)))
+        self.end_headers()
+        self.wfile.write(frame)
+        self.wfile.flush()
+
+    def _mobile_conversation(self, session_id: str) -> Conversation | None:
+        with _sessions_lock:
+            try:
+                _touch_local_state(session_id)
+            except LocalStateCapacityError:
                 self._send(
-                    200,
+                    503,
                     {
-                        "allowed": assessment.allowed,
-                        "text": assessment.text if assessment.allowed else None,
+                        "error": "The local preview has reached its temporary session limit. Try again after an existing session expires."
                     },
-                    token,
                 )
-                return
-            if path == "/api/voice-reset":
-                with _sessions_lock:
-                    conversation.reset()
-                    _forget_local_state(token)
-                self._send(200, {"ok": True}, token)
-                return
-            message = payload.get("message")
-            if not isinstance(message, str) or not message.strip():
-                self._send(400, {"error": "Please speak a message first."}, token)
-                return
-            message = message.strip()
-            if len(message) > MAX_MESSAGE:
-                self._send(
-                    413,
-                    {"error": "That message is too long. Please shorten it."},
-                    token,
-                )
-                return
-            # Explicit local opt-in is required before any external model call.
-            # The deterministic preflight also persists a handoff when inference is disabled.
-            if os.getenv("SOLACEO_ALLOW_VOICE_INFERENCE", "0").strip() != "1":
-                decision = conversation.preflight(message)
-                if not decision.allowed:
-                    answer = (
-                        decision.response
-                        or "I want to check your safety before continuing."
+                return None
+            if session_id not in _mobile_sessions:
+                if len(_mobile_sessions) >= 20:
+                    self._send(
+                        503,
+                        {
+                            "error": "The local preview has reached its temporary session limit. Try again after an existing session expires."
+                        },
                     )
-                    if path == "/api/chat-stream":
-                        frame = _safe_sse_frames(answer, conversation.safety_status)
-                        self.send_response(200)
-                        self.send_header(
-                            "Content-Type", "text/event-stream; charset=utf-8"
-                        )
-                        self.send_header("Cache-Control", "no-store")
-                        self.send_header("X-Content-Type-Options", "nosniff")
-                        self.send_header(
-                            "Set-Cookie",
-                            f"solaceo_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=7200",
-                        )
-                        self.send_header("Content-Length", str(len(frame)))
-                        self.end_headers()
-                        self.wfile.write(frame)
-                        self.wfile.flush()
-                    else:
-                        self._send(
-                            200,
-                            {
-                                "reply": answer,
-                                "safety_state": conversation.safety_status,
-                                "category": decision.category,
-                            },
-                            token,
-                        )
-                    return
+                    return None
+                _mobile_sessions[session_id] = Conversation()
+            return _mobile_sessions[session_id]
+
+    def _mobile_message(self, payload: dict) -> str | None:
+        message = payload.get("message")
+        if not isinstance(message, str) or not message.strip():
+            self._send(400, {"error": "Please enter a test message."})
+            return None
+        if len(message) > MAX_MESSAGE:
+            self._send(413, {"error": "That message is too long. Please shorten it."})
+            return None
+        try:
+            return normalize_message(message)
+        except ValueError:
+            self._send(400, {"error": "Provide a valid text message."})
+            return None
+
+    def _send_mobile_reply(
+        self,
+        path: str,
+        answer: str,
+        safety_state: str,
+        category: str | None = None,
+    ) -> None:
+        if path == "/api/mobile-chat-stream":
+            self._send_sse(answer, safety_state)
+            return
+        payload = {"reply": answer, "safety_state": safety_state}
+        if category is not None:
+            payload["category"] = category
+        self._send(200, payload)
+
+    def _dispatch_mobile_chat(self, path: str, payload: dict) -> bool:
+        if path not in MOBILE_CHAT_PATHS:
+            return False
+        self._handle_mobile_chat(path, payload)
+        return True
+
+    def _handle_mobile_chat(self, path: str, payload: dict) -> None:
+        session_id = payload.get("session_id")
+        if (
+            not isinstance(session_id, str)
+            or not (16 <= len(session_id) <= 80)
+            or not session_id.replace("-", "").replace("_", "").isalnum()
+        ):
+            self._send(400, {"error": "A valid temporary device session is required."})
+            return
+        conversation = self._mobile_conversation(session_id)
+        if conversation is None:
+            return
+        if path == "/api/mobile-reset":
+            with _sessions_lock:
+                conversation.reset()
+                _forget_local_state(session_id)
+            self._send(200, {"ok": True})
+            return
+
+        message = self._mobile_message(payload)
+        if message is None:
+            return
+        inference_enabled = (
+            os.getenv("SOLACEO_ALLOW_VOICE_INFERENCE", "0").strip() == "1"
+        )
+        if not inference_enabled:
+            decision = conversation.preflight(message)
+            if decision.allowed:
+                self._send(
+                    403, {"error": "AI inference is disabled in local settings."}
+                )
+                return
+            answer = (
+                decision.response or "I want to check your safety before continuing."
+            )
+            self._send_mobile_reply(
+                path, answer, conversation.safety_status, decision.category
+            )
+            return
+
+        answer = conversation.reply(message)
+        self._send_mobile_reply(path, answer, conversation.safety_status)
+
+    def _handle_voice_precheck(self, payload: dict, token: str) -> None:
+        message = payload.get("message")
+        if (
+            not isinstance(message, str)
+            or not message.strip()
+            or len(message) > MAX_MESSAGE
+        ):
+            self._send(400, {"error": "A valid speech transcript is required."}, token)
+            return
+        with _sessions_lock:
+            history = _voice_history.setdefault(token, deque(maxlen=16))
+            state = _voice_safety.setdefault(token, SafetyState())
+            decision = DEFAULT_PIPELINE.evaluate_input(
+                message.strip(),
+                user_turns=list(history) + [message.strip()],
+                state=state,
+            )
+            if decision.allowed:
+                history.append(message.strip())
+        if not decision.allowed:
+            answer = (
+                decision.response
+                or state.response()
+                or "I want to check your safety before continuing."
+            )
+            self._send(
+                200,
+                {
+                    "allowed": False,
+                    "reply": answer,
+                    "safety_state": state.status,
+                    "category": decision.category,
+                },
+                token,
+            )
+            return
+        self._send(200, {"allowed": True, "safety_state": state.status}, token)
+
+    def _handle_voice_output_check(self, payload: dict, token: str) -> None:
+        candidate = payload.get("text")
+        if not isinstance(candidate, str) or not candidate.strip():
+            self._send(400, {"error": "A valid text response is required."}, token)
+            return
+        if len(candidate) > MAX_MESSAGE:
+            self._send(413, {"error": "Text response is too long."}, token)
+            return
+        assessment = DEFAULT_PIPELINE.assess_output(candidate)
+        self._send(
+            200,
+            {
+                "allowed": assessment.allowed,
+                "text": assessment.text if assessment.allowed else None,
+            },
+            token,
+        )
+
+    def _handle_voice_routes(
+        self, path: str, payload: dict, token: str, conversation: Conversation
+    ) -> bool:
+        if path in VOICE_PRECHECK_PATHS:
+            self._handle_voice_precheck(payload, token)
+            return True
+        if path in VOICE_OUTPUT_PATHS:
+            self._handle_voice_output_check(payload, token)
+            return True
+        if path == "/api/voice-reset":
+            with _sessions_lock:
+                conversation.reset()
+                _forget_local_state(token)
+            self._send(200, {"ok": True}, token)
+            return True
+        return False
+
+    def _handle_browser_chat(
+        self, path: str, payload: dict, token: str, conversation: Conversation
+    ) -> None:
+        message = payload.get("message")
+        if not isinstance(message, str) or not message.strip():
+            self._send(400, {"error": "Please speak a message first."}, token)
+            return
+        message = message.strip()
+        if len(message) > MAX_MESSAGE:
+            self._send(
+                413,
+                {"error": "That message is too long. Please shorten it."},
+                token,
+            )
+            return
+
+        inference_enabled = (
+            os.getenv("SOLACEO_ALLOW_VOICE_INFERENCE", "0").strip() == "1"
+        )
+        if not inference_enabled:
+            decision = conversation.preflight(message)
+            if decision.allowed:
                 self._send(
                     403,
                     {
@@ -558,40 +548,73 @@ class Handler(BaseHTTPRequestHandler):
                     token,
                 )
                 return
-            # Conversation.reply performs the authoritative conversation-level
-            # pre-generation routing, active-state escalation, and output guard.
-            answer = conversation.reply(message)
-            if path == "/api/chat-stream":
-                frame = _safe_sse_frames(answer, conversation.safety_status)
-                self.send_response(200)
-                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("X-Content-Type-Options", "nosniff")
-                self.send_header(
-                    "Set-Cookie",
-                    f"solaceo_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=7200",
-                )
-                self.send_header("Content-Length", str(len(frame)))
-                self.end_headers()
-                self.wfile.write(frame)
-                self.wfile.flush()
-            else:
-                self._send(
-                    200,
-                    {"reply": answer, "safety_state": conversation.safety_status},
-                    token,
-                )
+            answer = (
+                decision.response or "I want to check your safety before continuing."
+            )
+            self._send_sse(
+                answer, conversation.safety_status, token
+            ) if path == "/api/chat-stream" else self._send(
+                200,
+                {
+                    "reply": answer,
+                    "safety_state": conversation.safety_status,
+                    "category": decision.category,
+                },
+                token,
+            )
+            return
+
+        answer = conversation.reply(message)
+        if path == "/api/chat-stream":
+            self._send_sse(answer, conversation.safety_status, token)
+        else:
+            self._send(
+                200,
+                {"reply": answer, "safety_state": conversation.safety_status},
+                token,
+            )
+
+    def _dispatch_post(self, path: str, payload: dict, token: str | None) -> None:
+        if path in MOBILE_VOICE_PATHS:
+            token = self._mobile_voice_session_token(payload)
+            if token is None or self._handle_mobile_voice_reset(path, token):
+                return
+        if self._dispatch_mobile_chat(path, payload):
+            return
+        if token is None:
+            token = secrets.token_urlsafe(32)
+        conversation = _session(token)
+        if self._handle_voice_routes(path, payload, token, conversation):
+            return
+        self._handle_browser_chat(path, payload, token, conversation)
+
+    def do_POST(self) -> None:
+        path = urlparse(self.path).path
+        mobile_path = path in MOBILE_PATHS
+        token: str | None = None
+        try:
+            if not self._authorize_post(path, mobile_path):
+                return
+            payload = self._read_json_payload()
+            if payload is None:
+                return
+            token = self._request_session_token(mobile_path)
+            if not mobile_path and token is None:
+                return
+            self._dispatch_post(path, payload, token)
         except RuntimeError:
             self._send(
                 503,
                 {"error": "Local session capacity reached. Restart the local preview."},
             )
         except Exception:
-            # Return only an exception class, never provider bodies, secrets, or request content.
-            detail = (
-                "The AI service is unavailable. Check local provider configuration."
+            self._send(
+                503,
+                {
+                    "error": "The AI service is unavailable. Check local provider configuration."
+                },
+                token,
             )
-            self._send(503, {"error": detail}, token)
 
 
 def main():

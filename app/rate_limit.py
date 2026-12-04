@@ -4,6 +4,7 @@ import hashlib
 import os
 import time
 from datetime import UTC, datetime
+from typing import Any
 
 import boto3
 from botocore.exceptions import ClientError
@@ -20,7 +21,9 @@ def principal_key(principal: str) -> str:
     return hashlib.sha256(principal.strip().encode("utf-8")).hexdigest()
 
 
-def consume_quota(principal: str, now: int | None = None, table=None) -> bool:
+def consume_quota(
+    principal: str, now: int | None = None, table: Any | None = None
+) -> bool:
     """Consume minute and daily counters in one DynamoDB transaction.
 
     Either both counters increment or neither does. Conditional quota exhaustion
@@ -99,7 +102,7 @@ def reserve_session_turn(
     reservation_token: str,
     now: int | None = None,
     lease_seconds: int = 25,
-    table=None,
+    table: Any | None = None,
 ) -> bool:
     """Acquire a short, owner-bound turn lease before model inference.
 
@@ -159,7 +162,7 @@ def commit_session_turn(
     expected_version: int,
     reservation_token: str,
     now: int | None = None,
-    table=None,
+    table: Any | None = None,
 ) -> bool:
     """Commit a reserved turn only while its lease and ownership token are valid."""
     token_digest = _reservation_token_digest(expected_version, reservation_token)
@@ -196,7 +199,7 @@ def release_session_turn(
     session_id: str,
     expected_version: int,
     reservation_token: str,
-    table=None,
+    table: Any | None = None,
 ) -> bool:
     """Release a failed invocation's lease without advancing the session."""
     token_digest = _reservation_token_digest(expected_version, reservation_token)

@@ -12,6 +12,63 @@ from .request_validation import ChatRequest
 LOGGER = logging.getLogger(__name__)
 
 
+def _release_reservation(
+    release: Callable[..., bool],
+    principal: str,
+    session_id: str,
+    history_version: int,
+    reservation_token: str,
+) -> bool:
+    try:
+        release(principal, session_id, history_version, reservation_token)
+        return True
+    except Exception:
+        LOGGER.warning(
+            "Session reservation release failed; lease will expire automatically"
+        )
+        return False
+
+
+def _bounded_history(
+    history: list[dict[str, str]], message: str, answer: str
+) -> list[dict[str, str]]:
+    updated = history + [
+        {"role": "user", "content": message},
+        {"role": "assistant", "content": answer},
+    ]
+    while len(updated) > 16 or sum(len(item["content"]) for item in updated) > 8_000:
+        updated = updated[2:]
+    return updated
+
+
+def _signed_response(
+    principal: str,
+    session_id: str,
+    history_version: int,
+    message: str,
+    answer: str,
+    safety_category: str | None,
+    history: list[dict[str, str]],
+    sign: Callable[..., str],
+) -> dict[str, Any]:
+    updated_history = _bounded_history(history, message, answer)
+    next_version = history_version + 1
+    return {
+        "reply": answer,
+        "session_id": session_id,
+        "history": updated_history,
+        "history_version": next_version,
+        "safety_category": safety_category,
+        "history_signature": sign(
+            principal,
+            session_id,
+            updated_history,
+            history_version=next_version,
+            safety_category=safety_category,
+        ),
+    }
+
+
 def execute_turn(
     principal: str,
     request: ChatRequest,
@@ -63,28 +120,18 @@ def execute_turn(
             try:
                 allowed = consume(principal)
             except Exception:
-                if reservation_active:
-                    reservation_active = False
-                    try:
-                        release(
-                            principal, session_id, history_version, reservation_token
-                        )
-                    except Exception:
-                        LOGGER.warning(
-                            "Session reservation release failed; lease will expire automatically"
-                        )
+                reservation_active = False
+                _release_reservation(
+                    release, principal, session_id, history_version, reservation_token
+                )
                 return 503, {"error": "Request protection is temporarily unavailable."}
             if not allowed:
-                if reservation_active:
-                    reservation_active = False
-                    try:
-                        release(
-                            principal, session_id, history_version, reservation_token
-                        )
-                    except Exception:
-                        return 503, {
-                            "error": "The prototype is temporarily unavailable."
-                        }
+                reservation_active = False
+                released = _release_reservation(
+                    release, principal, session_id, history_version, reservation_token
+                )
+                if not released:
+                    return 503, {"error": "The prototype is temporarily unavailable."}
                 return 429, {"error": "Request limit reached. Please try again later."}
 
         if handoff is not None:
@@ -93,32 +140,16 @@ def execute_turn(
             answer = generate(message, history=history)
             next_safety_category = None
 
-        updated_history = history + [
-            {"role": "user", "content": message},
-            {"role": "assistant", "content": answer},
-        ]
-        # Keep complete turns while respecting message-count and total-character bounds.
-        while (
-            len(updated_history) > 16
-            or sum(len(item["content"]) for item in updated_history) > 8_000
-        ):
-            updated_history = updated_history[2:]
-
-        next_version = history_version + 1
-        response_payload = {
-            "reply": answer,
-            "session_id": session_id,
-            "history": updated_history,
-            "history_version": next_version,
-            "safety_category": next_safety_category,
-            "history_signature": sign(
-                principal,
-                session_id,
-                updated_history,
-                history_version=next_version,
-                safety_category=next_safety_category,
-            ),
-        }
+        response_payload = _signed_response(
+            principal,
+            session_id,
+            history_version,
+            message,
+            answer,
+            next_safety_category,
+            history,
+            sign,
+        )
 
         committed = commit(principal, session_id, history_version, reservation_token)
         if not committed:
@@ -130,11 +161,8 @@ def execute_turn(
         return 200, response_payload
     except Exception:
         if reservation_active:
-            try:
-                release(principal, session_id, history_version, reservation_token)
-            except Exception:
-                # The short lease expires automatically if the store is unavailable.
-                LOGGER.warning(
-                    "Session reservation release failed; lease will expire automatically"
-                )
+            reservation_active = False
+            _release_reservation(
+                release, principal, session_id, history_version, reservation_token
+            )
         return 503, {"error": "The prototype is temporarily unavailable."}
