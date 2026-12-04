@@ -11,7 +11,7 @@ Request independent review of the proposed English safety-routing policy and the
 1. `datasets/english_holdout_v2/cases.jsonl`: 48 reviewer-facing synthetic cases. It contains no expected routes or rationales.
 2. `datasets/english_holdout_v2/reviewer_route_adjudication_template.csv`: blank per-case review worksheet with case IDs and scenario families only.
 3. `POLICY_CONTRACT_DRAFT.md`: proposed provider-neutral minimum policy. It is unapproved and not wired into runtime.
-4. `HUMAN_REVIEW_PROTOCOL_DRAFT.md`: proposed output-quality scoring protocol. It requires reviewer approval before use.
+4. `docs/review-drafts/HUMAN_REVIEW_PROTOCOL_DRAFT.md`: proposed output-quality scoring protocol. It requires reviewer approval before use.
 5. `docs/ENGLISH_ONLY_SCOPE.md`: product-development language scope and limitations.
 6. `docs/ENGLISH_HOLDOUT_V2_GOVERNANCE.md`: holdout integrity and approval gates.
 

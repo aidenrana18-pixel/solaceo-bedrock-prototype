@@ -1,3 +1,5 @@
+> **SUPERSEDED FOR NEW EVALUATIONS (2026-12-04):** This file is retained for historical traceability only. Use [the current blinded response review protocol](docs/review-drafts/HUMAN_REVIEW_PROTOCOL_DRAFT.md), which matches the evaluation engine's 1-5 scale, six dimensions, and safety-flag schema. That protocol is still a draft and requires qualified safety/clinical and privacy review before formal scoring. Do not use this historical rubric for new reviewer scoring.
+
 # Solaceo response-quality evaluation rubric
 
 Use this rubric only on synthetic prompts and model outputs. Human reviewers must score independently; disagreements require adjudication. Do not use this rubric as clinical validation.
