@@ -61,9 +61,9 @@ def _normalize_cognito_groups(raw_groups: Any) -> list[str]:
                     next_pending.append(decoded)
                 else:
                     normalized.extend(
-                        part.strip().strip("\\"'")
+                        part.strip().strip("\"'")
                         for part in candidate.split(",")
-                        if part.strip().strip("\\"'")
+                        if part.strip().strip("\"'")
                     )
         pending = next_pending
         if not pending:
