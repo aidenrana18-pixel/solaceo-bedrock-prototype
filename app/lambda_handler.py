@@ -53,31 +53,37 @@ def _handle_request(event: Any, context: Any) -> dict[str, Any]:
     try:
         claims = event["requestContext"]["authorizer"]["jwt"]["claims"]
         raw_groups = claims.get("cognito:groups", [])
-        if isinstance(raw_groups, str):
-            try:
-                decoded_groups = json.loads(raw_groups)
-            except (TypeError, json.JSONDecodeError):
-                decoded_groups = None
-            if isinstance(decoded_groups, list):
-                raw_groups = decoded_groups
-            elif isinstance(decoded_groups, str):
-                raw_groups = [decoded_groups]
-            else:
-                # HTTP API JWT authorizers can flatten multi-value claims into
-                # comma-delimited strings. Normalize each entry before checking
-                # the owner allowlist.
-                raw_groups = raw_groups.split(",")
-        if not isinstance(raw_groups, list):
-            raw_groups = []
-        raw_groups = [
-            group.strip()
-            for group in raw_groups
-            if isinstance(group, str) and group.strip()
-        ]
+        normalized_groups: list[str] = []
+        pending: list[Any] = (
+            raw_groups if isinstance(raw_groups, list) else [raw_groups]
+        )
+        for _ in range(4):
+            next_pending: list[Any] = []
+            for value in pending:
+                if isinstance(value, list):
+                    next_pending.extend(value)
+                elif isinstance(value, str):
+                    candidate = value.strip()
+                    if not candidate:
+                        continue
+                    try:
+                        decoded = json.loads(candidate)
+                    except json.JSONDecodeError:
+                        decoded = None
+                    if isinstance(decoded, (list, str)):
+                        next_pending.append(decoded)
+                    else:
+                        normalized_groups.extend(
+                            part.strip().strip("\"'")
+                            for part in candidate.split(",")
+                            if part.strip().strip("\"'")
+                        )
+            pending = next_pending
+        # Any unsupported or excessively nested value fails closed.
         required_group = os.environ.get(
             "SOLACEO_REQUIRED_COGNITO_GROUP", "solaceo-ai-operator"
         )
-        if required_group not in raw_groups:
+        if required_group not in normalized_groups:
             # Diagnostic metadata only. Never log token values, user identifiers,
             # email addresses, or message content.
             logging.getLogger(__name__).warning(
@@ -89,7 +95,7 @@ def _handle_request(event: Any, context: Any) -> dict[str, Any]:
                         "groups_claim_type": type(
                             claims.get("cognito:groups")
                         ).__name__,
-                        "normalized_group_count": len(raw_groups),
+                        "normalized_group_count": len(normalized_groups),
                         "required_group_match": False,
                     },
                     separators=(",", ":"),

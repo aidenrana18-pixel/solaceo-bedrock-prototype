@@ -64,6 +64,33 @@ class LambdaHandlerTests(unittest.TestCase):
         reply.assert_called_once_with("Hello", history=[])
         quota.assert_called_once()
 
+    @patch(
+        "app.lambda_handler.generate_safe_reply", return_value="Nested claim accepted."
+    )
+    @patch("app.lambda_handler.consume_quota", return_value=True)
+    @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
+    @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
+    def test_accepts_double_encoded_owner_group_claim(self, quota, reply):
+        encoded_once = json.dumps(["solaceo-ai-operator"])
+        event = {
+            **self.auth,
+            "requestContext": {
+                "authorizer": {
+                    "jwt": {
+                        "claims": {
+                            **CLAIMS,
+                            "cognito:groups": json.dumps(encoded_once),
+                        }
+                    }
+                }
+            },
+            "body": json.dumps({"message": "Hello", "session_id": "valid-session"}),
+        }
+        result = handler(event, None)
+        self.assertEqual(result["statusCode"], 200)
+        reply.assert_called_once_with("Hello", history=[])
+        quota.assert_called_once()
+
     def test_rejects_missing_owner_group_claim(self):
         claims = {
             key: value for key, value in CLAIMS.items() if key != "cognito:groups"
