@@ -38,6 +38,40 @@ def handler(event: Any, context: Any) -> dict[str, Any]:
         METRICS.emit_cloudwatch_emf()
 
 
+def _normalize_cognito_groups(raw_groups: Any) -> list[str]:
+    """Normalize API Gateway Cognito group claims without granting on malformed input."""
+    normalized: list[str] = []
+    pending: list[Any] = (
+        raw_groups if isinstance(raw_groups, list) else [raw_groups]
+    )
+    for _ in range(4):
+        next_pending: list[Any] = []
+        for value in pending:
+            if isinstance(value, list):
+                next_pending.extend(value)
+            elif isinstance(value, str):
+                candidate = value.strip()
+                if not candidate:
+                    continue
+                try:
+                    decoded = json.loads(candidate)
+                except json.JSONDecodeError:
+                    decoded = None
+                if isinstance(decoded, (list, str)):
+                    next_pending.append(decoded)
+                else:
+                    normalized.extend(
+                        part.strip().strip("\\"'")
+                        for part in candidate.split(",")
+                        if part.strip().strip("\\"'")
+                    )
+        pending = next_pending
+        if not pending:
+            break
+    # A remaining value means the claim exceeded the supported nesting depth.
+    return [] if pending else normalized
+
+
 def _handle_request(event: Any, context: Any) -> dict[str, Any]:
     started_at = time.perf_counter()
     event = event if isinstance(event, dict) else {}
@@ -52,34 +86,9 @@ def _handle_request(event: Any, context: Any) -> dict[str, Any]:
     # these claims after validating the JWT signature and issuer.
     try:
         claims = event["requestContext"]["authorizer"]["jwt"]["claims"]
-        raw_groups = claims.get("cognito:groups", [])
-        normalized_groups: list[str] = []
-        pending: list[Any] = (
-            raw_groups if isinstance(raw_groups, list) else [raw_groups]
+        normalized_groups = _normalize_cognito_groups(
+            claims.get("cognito:groups", [])
         )
-        for _ in range(4):
-            next_pending: list[Any] = []
-            for value in pending:
-                if isinstance(value, list):
-                    next_pending.extend(value)
-                elif isinstance(value, str):
-                    candidate = value.strip()
-                    if not candidate:
-                        continue
-                    try:
-                        decoded = json.loads(candidate)
-                    except json.JSONDecodeError:
-                        decoded = None
-                    if isinstance(decoded, (list, str)):
-                        next_pending.append(decoded)
-                    else:
-                        normalized_groups.extend(
-                            part.strip().strip("\"'")
-                            for part in candidate.split(",")
-                            if part.strip().strip("\"'")
-                        )
-            pending = next_pending
-        # Any unsupported or excessively nested value fails closed.
         required_group = os.environ.get(
             "SOLACEO_REQUIRED_COGNITO_GROUP", "solaceo-ai-operator"
         )
