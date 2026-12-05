@@ -55,11 +55,25 @@ def _handle_request(event: Any, context: Any) -> dict[str, Any]:
         raw_groups = claims.get("cognito:groups", [])
         if isinstance(raw_groups, str):
             try:
-                raw_groups = json.loads(raw_groups)
+                decoded_groups = json.loads(raw_groups)
             except (TypeError, json.JSONDecodeError):
-                raw_groups = [raw_groups]
+                decoded_groups = None
+            if isinstance(decoded_groups, list):
+                raw_groups = decoded_groups
+            elif isinstance(decoded_groups, str):
+                raw_groups = [decoded_groups]
+            else:
+                # HTTP API JWT authorizers can flatten multi-value claims into
+                # comma-delimited strings. Normalize each entry before checking
+                # the owner allowlist.
+                raw_groups = raw_groups.split(",")
         if not isinstance(raw_groups, list):
             raw_groups = []
+        raw_groups = [
+            group.strip()
+            for group in raw_groups
+            if isinstance(group, str) and group.strip()
+        ]
         required_group = os.environ.get(
             "SOLACEO_REQUIRED_COGNITO_GROUP", "solaceo-ai-operator"
         )

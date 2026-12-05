@@ -38,6 +38,32 @@ class LambdaHandlerTests(unittest.TestCase):
         self.assertEqual(result["statusCode"], 403)
         self.assertIn("not authorized", result["body"])
 
+    @patch(
+        "app.lambda_handler.generate_safe_reply", return_value="String claim accepted."
+    )
+    @patch("app.lambda_handler.consume_quota", return_value=True)
+    @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
+    @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
+    def test_accepts_comma_delimited_owner_group_claim(self, quota, reply):
+        event = {
+            **self.auth,
+            "requestContext": {
+                "authorizer": {
+                    "jwt": {
+                        "claims": {
+                            **CLAIMS,
+                            "cognito:groups": "ordinary-user, solaceo-ai-operator",
+                        }
+                    }
+                }
+            },
+            "body": json.dumps({"message": "Hello", "session_id": "valid-session"}),
+        }
+        result = handler(event, None)
+        self.assertEqual(result["statusCode"], 200)
+        reply.assert_called_once_with("Hello", history=[])
+        quota.assert_called_once()
+
     def test_rejects_missing_owner_group_claim(self):
         claims = {
             key: value for key, value in CLAIMS.items() if key != "cognito:groups"
