@@ -72,7 +72,9 @@ def _handle_request(event: Any, context: Any) -> dict[str, Any]:
                     {
                         "event": "owner_group_authorization_rejected",
                         "groups_claim_present": "cognito:groups" in claims,
-                        "groups_claim_type": type(claims.get("cognito:groups")).__name__,
+                        "groups_claim_type": type(
+                            claims.get("cognito:groups")
+                        ).__name__,
                         "normalized_group_count": len(raw_groups),
                         "required_group_match": False,
                     },
