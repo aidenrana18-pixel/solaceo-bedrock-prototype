@@ -41,9 +41,7 @@ def handler(event: Any, context: Any) -> dict[str, Any]:
 def _normalize_cognito_groups(raw_groups: Any) -> list[str]:
     """Normalize API Gateway Cognito group claims without granting on malformed input."""
     normalized: list[str] = []
-    pending: list[Any] = (
-        raw_groups if isinstance(raw_groups, list) else [raw_groups]
-    )
+    pending: list[Any] = raw_groups if isinstance(raw_groups, list) else [raw_groups]
     for _ in range(4):
         next_pending: list[Any] = []
         for value in pending:
@@ -86,9 +84,7 @@ def _handle_request(event: Any, context: Any) -> dict[str, Any]:
     # these claims after validating the JWT signature and issuer.
     try:
         claims = event["requestContext"]["authorizer"]["jwt"]["claims"]
-        normalized_groups = _normalize_cognito_groups(
-            claims.get("cognito:groups", [])
-        )
+        normalized_groups = _normalize_cognito_groups(claims.get("cognito:groups", []))
         required_group = os.environ.get(
             "SOLACEO_REQUIRED_COGNITO_GROUP", "solaceo-ai-operator"
         )
