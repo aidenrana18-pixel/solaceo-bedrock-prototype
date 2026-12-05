@@ -98,15 +98,9 @@ class LambdaHandlerTests(unittest.TestCase):
         event = {
             **self.auth,
             "requestContext": {
-                "authorizer": {
-                    "jwt": {
-                        "claims": {**CLAIMS, "cognito:groups": encoded}
-                    }
-                }
+                "authorizer": {"jwt": {"claims": {**CLAIMS, "cognito:groups": encoded}}}
             },
-            "body": json.dumps(
-                {"message": "hello", "session_id": "valid-session"}
-            ),
+            "body": json.dumps({"message": "hello", "session_id": "valid-session"}),
         }
         result = handler(event, None)
         self.assertEqual(result["statusCode"], 403)
@@ -124,9 +118,7 @@ class LambdaHandlerTests(unittest.TestCase):
                     }
                 }
             },
-            "body": json.dumps(
-                {"message": "hello", "session_id": "valid-session"}
-            ),
+            "body": json.dumps({"message": "hello", "session_id": "valid-session"}),
         }
         result = handler(event, None)
         self.assertEqual(result["statusCode"], 403)
