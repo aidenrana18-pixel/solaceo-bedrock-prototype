@@ -14,140 +14,17 @@ CLAIMS = {
     "token_use": "access",
     "cognito:groups": ["solaceo-ai-operator"],
 }
-AUTH = {"requestContext": {"authorizer": {"jwt": {"claims": CLAIMS}}}}
+AUTH = {"requestContext": {"http": {"sourceIp": "203.0.113.10"}}}
 
 
 class LambdaHandlerTests(unittest.TestCase):
-    def test_rejects_authenticated_user_outside_owner_group(self):
-        event = {
-            **self.auth,
-            "requestContext": {
-                "authorizer": {
-                    "jwt": {"claims": {**CLAIMS, "cognito:groups": ["ordinary-user"]}}
-                }
-            },
-            "body": json.dumps(
-                {
-                    "message": "hello",
-                    "session_id": "valid-session",
-                    "adult_confirmed": True,
-                }
-            ),
-        }
-        result = handler(event, None)
-        self.assertEqual(result["statusCode"], 403)
-        self.assertIn("not authorized", result["body"])
-
-    @patch(
-        "app.lambda_handler.generate_safe_reply", return_value="String claim accepted."
-    )
-    @patch("app.lambda_handler.consume_quota", return_value=True)
-    @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
-    @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
-    def test_accepts_comma_delimited_owner_group_claim(self, quota, reply):
-        event = {
-            **self.auth,
-            "requestContext": {
-                "authorizer": {
-                    "jwt": {
-                        "claims": {
-                            **CLAIMS,
-                            "cognito:groups": "ordinary-user, solaceo-ai-operator",
-                        }
-                    }
-                }
-            },
-            "body": json.dumps({"message": "Hello", "session_id": "valid-session"}),
-        }
-        result = handler(event, None)
-        self.assertEqual(result["statusCode"], 200)
-        reply.assert_called_once_with("Hello", history=[])
-        quota.assert_called_once()
-
-    @patch(
-        "app.lambda_handler.generate_safe_reply", return_value="Nested claim accepted."
-    )
-    @patch("app.lambda_handler.consume_quota", return_value=True)
-    @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
-    @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
-    def test_accepts_double_encoded_owner_group_claim(self, quota, reply):
-        encoded_once = json.dumps(["solaceo-ai-operator"])
-        event = {
-            **self.auth,
-            "requestContext": {
-                "authorizer": {
-                    "jwt": {
-                        "claims": {
-                            **CLAIMS,
-                            "cognito:groups": json.dumps(encoded_once),
-                        }
-                    }
-                }
-            },
-            "body": json.dumps({"message": "Hello", "session_id": "valid-session"}),
-        }
-        result = handler(event, None)
-        self.assertEqual(result["statusCode"], 200)
-        reply.assert_called_once_with("Hello", history=[])
-        quota.assert_called_once()
-
-    def test_rejects_excessively_nested_owner_group_claim(self):
-        encoded = ["solaceo-ai-operator"]
-        for _ in range(5):
-            encoded = json.dumps(encoded)
-        event = {
-            **self.auth,
-            "requestContext": {
-                "authorizer": {"jwt": {"claims": {**CLAIMS, "cognito:groups": encoded}}}
-            },
-            "body": json.dumps({"message": "hello", "session_id": "valid-session"}),
-        }
-        result = handler(event, None)
-        self.assertEqual(result["statusCode"], 403)
-
-    def test_rejects_non_string_group_claim(self):
-        event = {
-            **self.auth,
-            "requestContext": {
-                "authorizer": {
-                    "jwt": {
-                        "claims": {
-                            **CLAIMS,
-                            "cognito:groups": {"group": "solaceo-ai-operator"},
-                        }
-                    }
-                }
-            },
-            "body": json.dumps({"message": "hello", "session_id": "valid-session"}),
-        }
-        result = handler(event, None)
-        self.assertEqual(result["statusCode"], 403)
-
-    def test_rejects_missing_owner_group_claim(self):
-        claims = {
-            key: value for key, value in CLAIMS.items() if key != "cognito:groups"
-        }
-        event = {
-            **self.auth,
-            "requestContext": {"authorizer": {"jwt": {"claims": claims}}},
-            "body": json.dumps(
-                {
-                    "message": "hello",
-                    "session_id": "valid-session",
-                    "adult_confirmed": True,
-                }
-            ),
-        }
-        result = handler(event, None)
-        self.assertEqual(result["statusCode"], 403)
-
     def setUp(self):
         import os
         from unittest.mock import patch
 
         self.auth = {
             **AUTH,
-            "requestContext": {"authorizer": {"jwt": {"claims": {**CLAIMS}}}},
+            "requestContext": {"http": {"sourceIp": "203.0.113.10"}},
         }
         self.env = patch.dict(os.environ, {"SOLACEO_HISTORY_SIGNING_KEY": "t" * 48})
         self.env.start()
@@ -202,8 +79,6 @@ class LambdaHandlerTests(unittest.TestCase):
         "app.lambda_handler.generate_safe_reply", return_value="A safe test response."
     )
     @patch("app.lambda_handler.consume_quota", return_value=True)
-    @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
-    @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
     def test_accepts_valid_request(self, quota, reply):
         result = handler(
             {
@@ -217,57 +92,8 @@ class LambdaHandlerTests(unittest.TestCase):
         reply.assert_called_once_with("Hello", history=[])
         quota.assert_called_once()
 
-    @patch("app.lambda_handler.write_record")
-    @patch(
-        "app.lambda_handler.generate_safe_reply", return_value="Owner test response."
-    )
-    @patch("app.lambda_handler.consume_quota", return_value=True)
-    @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
-    @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
-    def test_owner_transcript_is_logged_only_when_enabled(
-        self, quota, reply, write_record
-    ):
-        import os
-        from unittest.mock import patch
-
-        with patch.dict(
-            os.environ, {"SOLACEO_OWNER_TRANSCRIPT_LOGGING_ENABLED": "true"}
-        ):
-            result = handler(
-                {
-                    **self.auth,
-                    "body": json.dumps(
-                        {"message": "Owner private test", "session_id": "owner-session"}
-                    ),
-                },
-                type("Context", (), {"aws_request_id": "request-1"})(),
-            )
-        self.assertEqual(result["statusCode"], 200)
-        record = write_record.call_args.args[0]
-        self.assertEqual(record["user_message"], "Owner private test")
-        self.assertEqual(record["assistant_reply"], "Owner test response.")
-        self.assertEqual(record["request_id"], "request-1")
-
-    @patch("app.lambda_handler.write_record")
-    def test_non_owner_never_writes_transcript(self, write_record):
-        event = {
-            "requestContext": {
-                "authorizer": {
-                    "jwt": {"claims": {**CLAIMS, "cognito:groups": ["ordinary-user"]}}
-                }
-            },
-            "body": json.dumps(
-                {"message": "not owner", "session_id": "s", "adult_confirmed": True}
-            ),
-        }
-        result = handler(event, None)
-        self.assertEqual(result["statusCode"], 403)
-        write_record.assert_not_called()
-
     @patch("app.lambda_handler.generate_safe_reply", return_value="Decoded request.")
     @patch("app.lambda_handler.consume_quota", return_value=True)
-    @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
-    @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
     def test_accepts_base64_encoded_json(self, quota, reply):
         raw = base64.b64encode(
             json.dumps({"message": "Hi", "session_id": "valid-session"}).encode()
@@ -281,8 +107,6 @@ class LambdaHandlerTests(unittest.TestCase):
         side_effect=RuntimeError("secret provider details"),
     )
     @patch("app.lambda_handler.consume_quota", return_value=True)
-    @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
-    @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
     def test_hides_provider_exception_details(self, quota, reply):
         result = handler(
             {
@@ -296,18 +120,62 @@ class LambdaHandlerTests(unittest.TestCase):
         self.release.assert_called_once()
         self.commit.assert_not_called()
 
+    def test_anonymous_principal_uses_gateway_ip_not_forwarded_headers(self):
+        from app.lambda_handler import anonymous_principal_from_event
+
+        first = anonymous_principal_from_event(
+            {
+                "requestContext": {"http": {"sourceIp": "203.0.113.10"}},
+                "headers": {"x-forwarded-for": "198.51.100.99"},
+            }
+        )
+        same_ip = anonymous_principal_from_event(
+            {
+                "requestContext": {"http": {"sourceIp": "203.0.113.10"}},
+            }
+        )
+        other_ip = anonymous_principal_from_event(
+            {
+                "requestContext": {"http": {"sourceIp": "203.0.113.11"}},
+            }
+        )
+        self.assertEqual(first, same_ip)
+        self.assertNotEqual(first, other_ip)
+        self.assertNotIn("203.0.113.10", first)
+
+    def test_public_endpoint_accepts_anonymous_api_gateway_request(self):
+        with (
+            patch(
+                "app.lambda_handler.generate_safe_reply",
+                return_value="Public access works.",
+            ),
+            patch("app.lambda_handler.consume_quota", return_value=True),
+        ):
+            result = handler(
+                {
+                    "requestContext": {"http": {"sourceIp": "198.51.100.24"}},
+                    "body": json.dumps(
+                        {
+                            "message": "Hello without account",
+                            "session_id": "anonymous-session",
+                        }
+                    ),
+                },
+                None,
+            )
+        self.assertEqual(result["statusCode"], 200)
+        self.assertEqual(json.loads(result["body"])["reply"], "Public access works.")
+
     @patch("app.lambda_handler.generate_safe_reply")
-    def test_rejects_missing_authenticated_identity(self, reply):
+    def test_rejects_missing_gateway_client_address(self, reply):
         result = handler(
             {"body": json.dumps({"message": "Hi", "session_id": "valid-session"})}, None
         )
-        self.assertEqual(result["statusCode"], 401)
+        self.assertEqual(result["statusCode"], 400)
         reply.assert_not_called()
 
     @patch("app.lambda_handler.generate_safe_reply")
     @patch("app.lambda_handler.consume_quota", return_value=False)
-    @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
-    @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
     def test_rejects_rate_limited_principal(self, quota, reply):
         result = handler(
             {
@@ -324,8 +192,6 @@ class LambdaHandlerTests(unittest.TestCase):
     @patch(
         "app.lambda_handler.consume_quota", side_effect=RuntimeError("database down")
     )
-    @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
-    @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
     def test_fails_closed_when_quota_store_unavailable(self, quota, reply):
         result = handler(
             {
@@ -347,24 +213,13 @@ class LambdaHandlerTests(unittest.TestCase):
         self.assertEqual(headers["x-frame-options"], "DENY")
         self.assertIn("strict-transport-security", headers)
 
-    def test_rejects_expired_jwt_claims(self):
-        bad = {
-            **self.auth,
-            "requestContext": {"authorizer": {"jwt": {"claims": {**CLAIMS, "exp": 1}}}},
-        }
-        result = handler(
-            {
-                **bad,
-                "body": json.dumps({"message": "Hi", "session_id": "valid-session"}),
-            },
-            None,
-        )
-        self.assertEqual(result["statusCode"], 401)
-
     @patch.dict("os.environ", {"SOLACEO_HISTORY_SIGNING_KEY": "s" * 48})
     @patch("app.lambda_handler.generate_safe_reply", return_value="A safe follow-up.")
     @patch("app.lambda_handler.consume_quota", return_value=True)
-    @patch("app.lambda_handler.consumer_key_from_event", return_value="principal-test")
+    @patch(
+        "app.lambda_handler.anonymous_principal_from_event",
+        return_value="principal-test",
+    )
     def test_signed_history_is_verified_and_resigned(
         self, identity, quota, reply_state
     ):
@@ -410,7 +265,10 @@ class LambdaHandlerTests(unittest.TestCase):
         reply_state.assert_called_once_with("Continue", history=history)
 
     @patch("app.lambda_handler.consume_quota")
-    @patch("app.lambda_handler.consumer_key_from_event", return_value="principal-test")
+    @patch(
+        "app.lambda_handler.anonymous_principal_from_event",
+        return_value="principal-test",
+    )
     def test_tampered_signed_history_is_rejected_before_quota(self, identity, quota):
         from app.history_signing import sign_history
 
@@ -434,7 +292,10 @@ class LambdaHandlerTests(unittest.TestCase):
         quota.assert_not_called()
 
     @patch("app.lambda_handler.consume_quota")
-    @patch("app.lambda_handler.consumer_key_from_event", return_value="principal-test")
+    @patch(
+        "app.lambda_handler.anonymous_principal_from_event",
+        return_value="principal-test",
+    )
     def test_unsigned_client_history_is_rejected(self, identity, quota):
         payload = {
             "message": "Continue",
@@ -451,7 +312,8 @@ class LambdaHandlerTests(unittest.TestCase):
     )
     @patch("app.lambda_handler.consume_quota", return_value=True)
     @patch(
-        "app.lambda_handler.consumer_key_from_event", return_value="principal-bootstrap"
+        "app.lambda_handler.anonymous_principal_from_event",
+        return_value="principal-bootstrap",
     )
     def test_bootstraps_new_signed_session(self, identity, quota, reply):
         from app.history_signing import _key, verify_history_signature
@@ -480,7 +342,8 @@ class LambdaHandlerTests(unittest.TestCase):
     @patch.dict("os.environ", {}, clear=True)
     @patch("app.lambda_handler.consume_quota")
     @patch(
-        "app.lambda_handler.consumer_key_from_event", return_value="principal-bootstrap"
+        "app.lambda_handler.anonymous_principal_from_event",
+        return_value="principal-bootstrap",
     )
     def test_missing_signing_key_fails_before_quota_for_new_session(
         self, identity, quota
@@ -500,7 +363,8 @@ class LambdaHandlerTests(unittest.TestCase):
     )
     @patch("app.lambda_handler.consume_quota", return_value=True)
     @patch(
-        "app.lambda_handler.consumer_key_from_event", return_value="principal-replay"
+        "app.lambda_handler.anonymous_principal_from_event",
+        return_value="principal-replay",
     )
     @patch.dict("os.environ", {"SOLACEO_HISTORY_SIGNING_KEY": "r" * 48})
     def test_replayed_signed_history_is_rejected_before_inference(
@@ -534,7 +398,7 @@ class LambdaHandlerTests(unittest.TestCase):
     @patch("app.core.generate")
     @patch("app.lambda_handler.consume_quota", return_value=False)
     @patch(
-        "app.lambda_handler.consumer_key_from_event",
+        "app.lambda_handler.anonymous_principal_from_event",
         return_value="principal-safety-state",
     )
     def test_safety_handoff_persists_across_signed_lambda_turns_and_escalates(
@@ -599,8 +463,6 @@ class LambdaHandlerTests(unittest.TestCase):
 
     @patch("app.lambda_handler.generate_safe_reply")
     @patch("app.lambda_handler.consume_quota", return_value=False)
-    @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
-    @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
     def test_crisis_handoff_bypasses_exhausted_paid_inference_quota(self, quota, reply):
         result = handler(
             {
@@ -622,8 +484,6 @@ class LambdaHandlerTests(unittest.TestCase):
     @patch.dict("os.environ", {"SOLACEO_HISTORY_SIGNING_KEY": "c" * 48})
     @patch("app.lambda_handler.generate_safe_reply", return_value="A safe response.")
     @patch("app.lambda_handler.consume_quota", return_value=False)
-    @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
-    @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
     def test_signed_crisis_handoff_bypasses_paid_quota_and_commits_safety_state(
         self, quota, reply
     ):
@@ -645,8 +505,6 @@ class LambdaHandlerTests(unittest.TestCase):
     @patch.dict("os.environ", {"SOLACEO_HISTORY_SIGNING_KEY": "q" * 48})
     @patch("app.lambda_handler.generate_safe_reply", return_value="A safe response.")
     @patch("app.lambda_handler.consume_quota", return_value=False)
-    @patch("app.auth.EXPECTED_ISSUER", "https://identity.example")
-    @patch("app.auth.EXPECTED_AUDIENCE", "solaceo-api")
     def test_quota_rejection_releases_signed_session_lease(self, quota, reply):
         from app.history_signing import _key
 

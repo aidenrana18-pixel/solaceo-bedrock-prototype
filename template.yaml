@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Isolated Solaceo Bedrock research prototype with owner-only, TTL-bounded transcript audit logging.
+Description: Solaceo public anonymous research prototype with IP-scoped quotas and no transcript logging.
 Parameters:
   MonthlyBudgetLimitUsd:
     Type: Number
@@ -31,12 +31,6 @@ Globals:
         RATE_LIMIT_TABLE: !Ref RateLimitTable
         RATE_LIMIT_PER_MINUTE: '10'
         RATE_LIMIT_PER_DAY: '100'
-        OIDC_ISSUER: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${CognitoUserPool}"
-        OIDC_AUDIENCE: !Ref CognitoUserPoolClient
-        SOLACEO_REQUIRED_COGNITO_GROUP: solaceo-ai-operator
-        OWNER_CONVERSATION_LOG_TABLE: !Ref OwnerConversationLogTable
-        SOLACEO_OWNER_TRANSCRIPT_LOGGING_ENABLED: 'true'
-        OWNER_CONVERSATION_LOG_RETENTION_DAYS: '30'
         SOLACEO_HISTORY_SIGNING_SECRET_ARN: !Ref HistorySigningSecret
 Resources:
   HistorySigningSecret:
@@ -79,7 +73,7 @@ Resources:
     Type: AWS::Cognito::UserPoolGroup
     Properties:
       GroupName: solaceo-ai-operator
-      Description: Sole owner allowlist for the private Solaceo AI research page.
+      Description: Legacy owner group retained for rollback; not used by the public chat route.
       UserPoolId: !Ref CognitoUserPool
   CognitoUserPoolClient:
     Type: AWS::Cognito::UserPoolClient
@@ -111,20 +105,12 @@ Resources:
       StageName: Prod
       CorsConfiguration:
         AllowOrigins: [https://solaceo.com.au]
-        AllowHeaders: [authorization,content-type]
+        AllowHeaders: [content-type]
         AllowMethods: [POST,OPTIONS]
         MaxAge: 600
       DefaultRouteSettings:
         ThrottlingRateLimit: 2
         ThrottlingBurstLimit: 4
-      Auth:
-        Authorizers:
-          CognitoJwtAuthorizer:
-            IdentitySource: "$request.header.Authorization"
-            JwtConfiguration:
-              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${CognitoUserPool}"
-              audience:
-                - !Ref CognitoUserPoolClient
   RateLimitTable:
     Type: AWS::DynamoDB::Table
     Properties:
@@ -172,8 +158,6 @@ Resources:
             ApiId: !Ref SolaceoApi
             Path: /chat
             Method: POST
-            Auth:
-              Authorizer: CognitoJwtAuthorizer
       Policies:
         - Statement:
             - Effect: Allow
@@ -187,9 +171,6 @@ Resources:
             - Effect: Allow
               Action: secretsmanager:GetSecretValue
               Resource: !Ref HistorySigningSecret
-            - Effect: Allow
-              Action: dynamodb:PutItem
-              Resource: !GetAtt OwnerConversationLogTable.Arn
   BudgetAlertsTopic:
     Type: AWS::SNS::Topic
     Properties:
@@ -333,7 +314,7 @@ Resources:
               Address: !Ref BudgetAlertsTopic
 Outputs:
   OwnerConversationLogTableName:
-    Description: Owner-only transcript audit table with 30-day TTL.
+    Description: Legacy transcript table retained for historical records; public chat does not write to it.
     Value: !Ref OwnerConversationLogTable
   HistorySigningSecretArn:
     Description: Stack-managed random HMAC signing secret ARN. The secret value is never output.
@@ -348,5 +329,5 @@ Outputs:
     Description: JWT issuer URL for API Gateway and the Solaceo clients.
     Value: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${CognitoUserPool}"
   ChatApiUrl:
-    Description: OIDC JWT-authenticated, throttled API endpoint using the configured Amazon Bedrock foundation model.
+    Description: Anonymous, throttled API endpoint using the configured Amazon Bedrock foundation model.
     Value: !Sub "https://${SolaceoApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/chat"

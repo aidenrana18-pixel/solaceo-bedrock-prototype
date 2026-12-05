@@ -3,7 +3,6 @@
     const fetcher = options.fetch || root.fetch.bind(root);
     const cryptoApi = options.crypto || root.crypto;
     let apiUrl = "";
-    let accessToken = "";
     let sessionId = createSessionId();
     let bundle = null;
     let stale = false;
@@ -17,28 +16,22 @@
       return Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
     }
 
-    function configure(url, token) {
+    function configure(url) {
       const cleanUrl = String(url || "").trim().replace(/\/+$/, "");
-      const cleanToken = String(token || "").trim();
       if (!/^https:\/\//i.test(cleanUrl) || !cleanUrl.endsWith("/chat")) {
         throw new Error("Enter the full HTTPS Chat API URL ending in /chat.");
       }
-      if (cleanToken.split(".").length !== 3) {
-        throw new Error("Enter a current OIDC JWT access token. It is held in memory only.");
-      }
       apiUrl = cleanUrl;
-      accessToken = cleanToken;
       reset();
     }
 
     function disconnect() {
       apiUrl = "";
-      accessToken = "";
       reset();
     }
 
     function isConnected() {
-      return Boolean(apiUrl && accessToken);
+      return Boolean(apiUrl);
     }
 
     function reset() {
@@ -50,7 +43,7 @@
 
     async function send(message) {
       if (!isConnected()) {
-        throw new Error("Configure the cloud API URL and a current OIDC access token in Privacy & boundaries first.");
+        throw new Error("The public Solaceo API is not configured in this browser.");
       }
       if (stale) {
         throw new Error("This cloud conversation is out of date. Select New conversation before continuing.");
@@ -66,7 +59,6 @@
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: "Bearer " + accessToken,
         },
         cache: "no-store",
         body: JSON.stringify(payload),
@@ -77,7 +69,7 @@
         throw new Error("This cloud conversation is already being processed or is out of date. Select New conversation before continuing.");
       }
       if (response.status === 401 || response.status === 403) {
-        throw new Error("Cloud sign-in expired or was rejected. Paste a fresh OIDC access token in Privacy & boundaries.");
+        throw new Error("The public Solaceo API rejected this request. Please try again later.");
       }
       if (!response.ok) throw new Error(data.error || "Cloud Solaceo API unavailable.");
       if (

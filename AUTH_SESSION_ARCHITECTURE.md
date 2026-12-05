@@ -1,34 +1,29 @@
-# Authentication and session architecture
+# Anonymous access and session architecture
 
-## Selected design boundary
-- Provider-neutral OpenID Connect (OIDC). No commercial identity provider selected or registered.
-- API Gateway HTTP API JWT authorizer validates bearer-token signature and configured issuer/audience/expiry before Lambda receives authorizer claims.
-- Lambda independently checks issuer, audience, expiry, not-before and subject before deriving a pseudonymous account key.
-- Client-supplied user IDs and unverified JWT payloads are never trusted.
-- Per-account quotas are based on the verified account key, not a shared IAM role.
+## Selected public prototype boundary
+- The browser chat route is anonymous. No account, sign-in, or registration is required.
+- API Gateway HTTP API does not attach a JWT authorizer to `POST /chat`. CORS allows the Solaceo website origin, while route throttling also applies to non-browser clients.
+- Lambda derives a pseudonymous principal from API Gateway's trusted `requestContext.http.sourceIp`, normalized as an IP address and HMACed with the private history-signing secret. Client-supplied forwarding headers and user IDs are ignored.
+- The raw IP is not written to the quota table or application logs. The quota store hashes the pseudonymous principal again.
+- Per-IP quotas are 10 requests/minute and 100/day. API Gateway route throttling is 2 requests/second with a burst of 4. These are abuse controls, not a spending cap.
+- Users sharing a NAT share the same quota. If a visitor's public IP changes during a conversation, the signed session may no longer verify and they may need to start a new conversation.
+- Conversation history remains client-held and HMAC-signed. No public transcript write path or Lambda permission to write to the legacy owner transcript table remains.
 
-## Implemented
-- `app/auth.py`: extracts claims only from API Gateway JWT authorizer context.
-- `app/consumer_identity.py`: validates the required verified claims and derives a SHA-256 pseudonymous key.
-- `template.yaml`: OIDC issuer and audience are required deployment parameters; HTTP API JWT authorizer protects /chat.
-- `app/sessions.py`: local-only ephemeral session manager with random opaque tokens, account binding, idle/absolute expiry, logout and revoke-all.
-- Session manager stores conversation state in process memory only. It is not connected to Lambda and is not safe for multi-worker or serverless deployment.
+## Implementation
+- `app/lambda_handler.py`: derives the anonymous principal from trusted API Gateway source IP and verifies/signs the client-held history.
+- `app/history_signing.py`: loads the private signing secret and protects history integrity and principal binding.
+- `app/rate_limit.py`: applies transactional minute/day quotas and per-session concurrency leases.
+- `frontend/cloud-client.js`: sends messages without bearer credentials and keeps the signed history bundle in browser memory.
+- `template.yaml`: exposes `/chat` without a route authorizer while preserving throttling, quotas and the signing secret.
 
-## Deliberately not implemented
-The production API remains single-turn and stateless. The existing no-transcript-storage requirement means we must not persist conversation content in DynamoDB or another database. A multi-turn serverless API cannot reliably maintain process memory across requests, instances or cold starts. Do not solve this by accepting arbitrary client-supplied chat history. Before multi-turn production sessions, the product owner must choose and approve a privacy architecture: for example, explicit short-lived encrypted session storage with a clear retention/deletion policy, or a different architecture that does not persist server-side transcripts. This decision requires privacy/security review.
+## Identity resources retained but unused
+The existing Cognito user pool, domain, client and owner group remain in the CloudFormation stack to avoid deleting the existing owner identity or making a destructive infrastructure change. They are not used to authorize the chat route. No registration or sign-in UI is provided. They can be removed in a separately reviewed cleanup after confirming they are no longer needed.
 
-## Session policy defaults for local prototype
-- 15-minute idle timeout.
-- 2-hour absolute lifetime.
-- 256-bit random opaque bearer tokens; only SHA-256 token digests are used as in-memory map keys.
-- Account binding and explicit revocation.
-These are provisional engineering defaults, not a completed risk assessment. Production values require a documented risk analysis.
-
-## Deployment prerequisites
-1. Select an OIDC provider and register the app/API.
-2. Configure issuer and audience from that provider's official configuration.
-3. Review access-token format and ensure API Gateway JWT authorizer supports the provider's claims.
-4. Configure exact HTTPS web origin in CORS (wildcards are not permitted), HTTPS custom domain, throttling and WAF posture.
-5. Verify logout/revocation semantics and refresh-token lifecycle.
-6. Complete threat model, penetration test and privacy/legal review.
-7. Never deploy until Bedrock entitlement is resolved and release gates pass.
+## Privacy and operational limitations
+- The API is publicly reachable without login. CORS is not authentication and does not prevent direct API clients.
+- IP-derived identifiers are pseudonymous personal data, not anonymous in an absolute sense. They are protected with a secret-keyed HMAC and are used only for quotas/session binding.
+- IP quotas can affect households, workplaces, schools and mobile-carrier NATs.
+- API Gateway throttling and per-IP quotas do not prevent distributed abuse. A production launch needs a WAF/rate-based rule, budget guardrails, abuse monitoring and a privacy review. The current monthly AWS budget is an alert, not a hard spending cap.
+- Bedrock Runtime access is a separate AWS account entitlement. Removing the login requirement does not fix a provider-side model-access block.
+- Solaceo is an experimental support prototype, not a therapist, emergency service or clinically validated product. Do not enter real personal, medical or mental-health information.
+- Never deploy to production or process real users until safety, privacy, legal, security, load and provider reviews are complete.

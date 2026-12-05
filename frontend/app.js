@@ -116,12 +116,19 @@
   const discardVoice = document.getElementById('voiceDiscard');
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const cloudApiUrlInput = document.getElementById('cloudApiUrl');
-  const cloudAccessTokenInput = document.getElementById('cloudAccessToken');
   const saveCloudConnection = document.getElementById('saveCloudConnection');
   const clearCloudConnection = document.getElementById('clearCloudConnection');
   const cloudConnectionStatus = document.getElementById('cloudConnectionStatus');
 
   const cloudClient = window.SolaceoCloudClient.createCloudClient();
+  const PUBLIC_CHAT_API_URL = 'https://h63njf61mk.execute-api.ap-southeast-2.amazonaws.com/Prod/chat';
+  if (cloudApiUrlInput && !cloudApiUrlInput.value) cloudApiUrlInput.value = PUBLIC_CHAT_API_URL;
+  try {
+    cloudClient.configure(cloudApiUrlInput ? cloudApiUrlInput.value : PUBLIC_CHAT_API_URL);
+    if (cloudConnectionStatus) cloudConnectionStatus.textContent = 'Public Solaceo API ready. No account or registration required.';
+  } catch (error) {
+    if (cloudConnectionStatus) cloudConnectionStatus.textContent = error.message || 'Public API is unavailable.';
+  }
 
   function cloudConnected() {
     return cloudClient.isConnected();
@@ -129,10 +136,9 @@
 
   function configureCloudConnection() {
     try {
-      cloudClient.configure(cloudApiUrlInput.value, cloudAccessTokenInput.value);
-      cloudAccessTokenInput.value = '';
+      cloudClient.configure(cloudApiUrlInput.value);
       resetSession();
-      cloudConnectionStatus.textContent = 'Cloud API connected for this browser tab. The access token is not persisted.';
+      cloudConnectionStatus.textContent = 'Public Solaceo API connected. No account or registration is required.';
       setStatus('Cloud API selected. Start a new conversation when ready.');
       syncControls();
     } catch (error) {
@@ -143,7 +149,7 @@
   function disconnectCloudConnection() {
     cloudClient.disconnect();
     resetSession();
-    if (cloudConnectionStatus) cloudConnectionStatus.textContent = 'Cloud disconnected. Using local preview.';
+    if (cloudConnectionStatus) cloudConnectionStatus.textContent = 'Public API disconnected. Local preview selected.';
     setStatus('Local preview selected.');
     syncControls();
   }

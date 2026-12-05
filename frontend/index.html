@@ -165,17 +165,15 @@
           <h1 id="privacyTitle">Privacy &amp; safety commitments</h1>
           <p class="hero-sub">Current local and optional cloud research prototype controls—not a clinical service or legal certification.</p>
           <section class="cloud-connection-card" aria-labelledby="cloudConnectionTitle">
-            <h2 id="cloudConnectionTitle">Authenticated cloud connection</h2>
-            <p>Optional developer preview. Paste the full HTTPS Chat API URL and a current OIDC access token. The token and signed conversation bundle stay in this browser tab's memory and are cleared when you reload or close it. No automatic token refresh is configured.</p>
+            <h2 id="cloudConnectionTitle">Public cloud connection</h2>
+            <p>Solaceo is available without an account or registration. The public API URL is configured automatically. Conversation text stays in this browser tab and is sent to the AI provider only when you submit a message. Do not enter identifying or highly sensitive information.</p>
             <label for="cloudApiUrl">Chat API URL</label>
             <input id="cloudApiUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://...execute-api.../Prod/chat">
-            <label for="cloudAccessToken">OIDC access token</label>
-            <input id="cloudAccessToken" type="password" autocomplete="off" spellcheck="false" placeholder="Paste current JWT access token">
             <div class="cloud-actions">
-              <button id="saveCloudConnection" type="button">Use cloud API</button>
-              <button id="clearCloudConnection" type="button">Disconnect cloud</button>
+              <button id="saveCloudConnection" type="button">Connect public API</button>
+              <button id="clearCloudConnection" type="button">Use local preview</button>
             </div>
-            <p id="cloudConnectionStatus" role="status" aria-live="polite">Using local preview until a cloud connection is configured.</p>
+            <p id="cloudConnectionStatus" role="status" aria-live="polite">Connecting to the public Solaceo API...</p>
           </section>
           <div class="policy-grid">
             <article><h2>No transcript database</h2><p>Session text lives temporarily in local memory and this browser tab only. Resetting or closing clears it.</p></article>

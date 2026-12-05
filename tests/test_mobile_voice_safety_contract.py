@@ -84,10 +84,11 @@ class BrowserVoiceContractTests(unittest.TestCase):
         self.assertIn("reviewInput.value.trim()", WEB)
         self.assertIn("postJson('/api/voice-turn'", WEB)
 
-    def test_browser_cloud_client_uses_memory_token_and_signed_session_bundle(self):
+    def test_browser_cloud_client_uses_anonymous_access_and_signed_session_bundle(self):
         client = (ROOT / "frontend" / "cloud-client.js").read_text(encoding="utf-8")
         self.assertIn("createCloudClient", client)
-        self.assertIn('Authorization: "Bearer " + accessToken', client)
+        self.assertNotIn("Authorization", client)
+        self.assertIn("function configure(url)", client)
         self.assertIn("history_signature", client)
         self.assertIn("function reset()", client)
         self.assertIn("cloud-client.js", HTML)

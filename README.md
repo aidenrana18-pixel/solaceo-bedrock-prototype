@@ -5,8 +5,8 @@ Solaceo is an experimental mental-health support LLM prototype. It is not a clin
 ## Current engineering status
 
 - Python backend with a shared safety/conversation layer, strict request validation, signed conversation history, explicit model-provider selection, output filtering, quotas and session concurrency controls.
-- Local browser preview and Expo mobile client with local-preview and optional authenticated cloud modes.
-- AWS test infrastructure using API Gateway, Cognito JWT authorization, Lambda, Bedrock Nova Lite and DynamoDB-backed request/session controls. A test deployment has been exercised with synthetic traffic. There is no production deployment or public release.
+- Local browser preview and Expo mobile client. The browser cloud prototype now uses anonymous access with no account or website registration.
+- AWS test infrastructure using an anonymous API Gateway route, Lambda, Bedrock Nova Lite and DynamoDB-backed IP-scoped request/session controls. The public route is for controlled synthetic testing only. Cognito resources remain provisioned but are not used by the chat route; no website registration flow exists. There is no production release or authorization for real-user mental-health data.
 - Mobile voice is turn-based: supported devices perform on-device speech recognition, the user reviews and confirms the transcript, the confirmed text is sent to the configured service, and the checked text reply is spoken using device text-to-speech. The current client does not expose Gemini Live or generated-audio streaming.
 - Browser speech recognition may process microphone audio through a browser/vendor service. Do not assume browser audio remains on-device.
 - No chat transcript or audio persistence is implemented in the local preview. Local session state is process memory and is lost on reset, expiry or process exit. Cloud conversation history is client-held and server-signed; it is not a persistent chat database.
@@ -18,15 +18,15 @@ The current implementation is an engineering and model-evaluation research envir
 
 ### Cloud request path
 
-1. API Gateway validates the Cognito JWT.
-2. Lambda extracts the authenticated principal and validates the request body.
-3. The handler verifies the signed history bundle, session ownership and conversation version.
+1. API Gateway accepts anonymous HTTPS requests and applies route throttling.
+2. Lambda derives a pseudonymous rate-limit principal from API Gateway source IP using the private history-signing key, then validates the request body.
+3. The handler verifies the signed history bundle, IP-bound session and conversation version.
 4. Model-independent turn orchestration applies deterministic safety assessment and session reservation.
 5. If no safety handoff is required, the configured Bedrock model is invoked subject to quota and concurrency controls.
 6. The output guard evaluates the response, history is bounded and signed, and the session reservation is committed.
 7. Content-free operational metrics and alarms support monitoring.
 
-The cloud path is protected by an API Gateway JWT authorizer. It is not a production deployment. Test infrastructure, account limits, alerting and provider configuration must be re-reviewed before any redeployment.
+The cloud chat path is intentionally anonymous and has no login or registration requirement. Per-IP quotas and API Gateway throttling remain enabled. Users behind the same NAT share a quota, and a change of public IP can invalidate an active signed session. The route is not a production mental-health service. Test infrastructure, account limits, abuse controls, alerting and provider configuration must be re-reviewed before public launch.
 
 ### Local preview
 
@@ -123,10 +123,10 @@ Before human review, keep engineering work focused on the remaining code-quality
 - Local session state is ephemeral and process-local. It is not shared across local server workers.
 - The local preview does not write conversation transcripts or audio to disk. Provider requests still transmit user text to the selected provider.
 - Cloud history is signed and bounded, but the system does not provide a durable conversation store or full account-level deletion workflow.
-- Cognito authentication exists in the cloud scaffold. The mobile client currently uses manual token entry rather than interactive sign-in.
+- The cloud chat route does not require Cognito or an account. Cognito resources are retained but are not attached to the chat route; the website has no registration or sign-in UI. Public traffic is rate-limited by API Gateway and a pseudonymous IP-scoped DynamoDB quota.
 - The private mobile preview token is a shared bearer credential for research use only. Do not distribute it in a client bundle or build.
 - Budget alarms are alerts, not hard spending caps.
-- No public deployment, real-user data processing or clinical use is authorized.
+- The API route is network-accessible without login for synthetic testing, but no public product launch, real-user mental-health data processing or clinical use is authorized.
 
 ## Key engineering documents
 

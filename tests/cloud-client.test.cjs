@@ -20,7 +20,7 @@ function response(status, data) {
   };
 }
 
-test("cloud client bootstraps a signed session with bearer auth and no client history", async () => {
+test("public cloud client bootstraps a signed session without authentication", async () => {
   const requests = [];
   const client = createCloudClient({
     crypto: fakeCrypto(),
@@ -37,13 +37,13 @@ test("cloud client bootstraps a signed session with bearer auth and no client hi
       });
     },
   });
-  client.configure("https://example.execute-api.ap-southeast-2.amazonaws.com/Prod/chat", "header.payload.signature");
+  client.configure("https://example.execute-api.ap-southeast-2.amazonaws.com/Prod/chat");
   const result = await client.send("Hello");
   assert.equal(result.reply, "A checked answer");
   assert.equal(result.safety_state, "clear");
   assert.equal(requests.length, 1);
   assert.equal(requests[0].url.endsWith("/chat"), true);
-  assert.equal(requests[0].options.headers.Authorization, "Bearer header.payload.signature");
+  assert.equal(Object.hasOwn(requests[0].options.headers, "Authorization"), false);
   const body = JSON.parse(requests[0].options.body);
   assert.equal(typeof body.session_id, "string");
   assert.equal(body.session_id.length, 64);
@@ -67,7 +67,7 @@ test("cloud client sends the exact signed bundle on the next turn and maps safet
       });
     },
   });
-  client.configure("https://example.com/Prod/chat", "a.b.c");
+  client.configure("https://example.com/Prod/chat");
   await client.send("Risk");
   const second = await client.send("Follow-up");
   assert.equal(bodies[1].history_version, 1);
@@ -97,7 +97,7 @@ test("cloud client rejects stale versions and requires an explicit reset", async
       });
     },
   });
-  client.configure("https://example.com/chat", "a.b.c");
+  client.configure("https://example.com/chat");
   await client.send("First");
   const originalSession = sessionIds[0];
   await assert.rejects(client.send("Concurrent stale turn"), /out of date/);
@@ -116,25 +116,25 @@ test("cloud client disconnect clears the bearer token and prevents further reque
     crypto: fakeCrypto(),
     fetch: async () => { calls += 1; return response(200, {}); },
   });
-  client.configure("https://example.com/chat", "a.b.c");
+  client.configure("https://example.com/chat");
   client.disconnect();
   assert.equal(client.isConnected(), false);
-  await assert.rejects(client.send("Hello"), /Configure the cloud API URL/);
+  await assert.rejects(client.send("Hello"), /public Solaceo API is not configured/);
   assert.equal(calls, 0);
 });
 
 test("cloud client rejects non-HTTPS endpoints and malformed signed responses", async () => {
   const client = createCloudClient({ crypto: fakeCrypto(), fetch: async () => response(200, {}) });
-  assert.throws(() => client.configure("http://example.com/chat", "a.b.c"), /HTTPS/);
-  client.configure("https://example.com/chat", "a.b.c");
+  assert.throws(() => client.configure("http://example.com/chat"), /HTTPS/);
+  client.configure("https://example.com/chat");
   await assert.rejects(client.send("Hello"), /invalid signed-session response/);
 });
 
-test("cloud client distinguishes expired or rejected OIDC credentials", async () => {
+test("public cloud client gives a generic rejection for an unavailable API", async () => {
   const client = createCloudClient({
     crypto: fakeCrypto(),
     fetch: async () => response(401, {}),
   });
-  client.configure("https://example.com/chat", "a.b.c");
-  await assert.rejects(client.send("Hello"), /sign-in expired or was rejected/);
+  client.configure("https://example.com/chat");
+  await assert.rejects(client.send("Hello"), /public Solaceo API rejected this request/);
 });
