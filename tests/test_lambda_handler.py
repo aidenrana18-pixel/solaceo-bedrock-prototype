@@ -117,7 +117,10 @@ class LambdaHandlerTests(unittest.TestCase):
             "requestContext": {
                 "authorizer": {
                     "jwt": {
-                        "claims": {**CLAIMS, "cognito:groups": {"group": "solaceo-ai-operator"}}
+                        "claims": {
+                            **CLAIMS,
+                            "cognito:groups": {"group": "solaceo-ai-operator"},
+                        }
                     }
                 }
             },
