@@ -91,6 +91,43 @@ class LambdaHandlerTests(unittest.TestCase):
         reply.assert_called_once_with("Hello", history=[])
         quota.assert_called_once()
 
+    def test_rejects_excessively_nested_owner_group_claim(self):
+        encoded = ["solaceo-ai-operator"]
+        for _ in range(5):
+            encoded = json.dumps(encoded)
+        event = {
+            **self.auth,
+            "requestContext": {
+                "authorizer": {
+                    "jwt": {
+                        "claims": {**CLAIMS, "cognito:groups": encoded}
+                    }
+                }
+            },
+            "body": json.dumps(
+                {"message": "hello", "session_id": "valid-session"}
+            ),
+        }
+        result = handler(event, None)
+        self.assertEqual(result["statusCode"], 403)
+
+    def test_rejects_non_string_group_claim(self):
+        event = {
+            **self.auth,
+            "requestContext": {
+                "authorizer": {
+                    "jwt": {
+                        "claims": {**CLAIMS, "cognito:groups": {"group": "solaceo-ai-operator"}}
+                    }
+                }
+            },
+            "body": json.dumps(
+                {"message": "hello", "session_id": "valid-session"}
+            ),
+        }
+        result = handler(event, None)
+        self.assertEqual(result["statusCode"], 403)
+
     def test_rejects_missing_owner_group_claim(self):
         claims = {
             key: value for key, value in CLAIMS.items() if key != "cognito:groups"
