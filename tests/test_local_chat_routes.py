@@ -132,7 +132,8 @@ class LocalChatRouteTests(unittest.TestCase):
         conn.close()
         self.assertEqual(response.status, 200)
         self.assertIn("createCloudClient", body)
-        self.assertIn("Authorization", body)
+        self.assertNotIn("Authorization", body)
+        self.assertNotIn("Bearer ", body)
 
     def post(self, path, payload, *, headers=None):
         body = json.dumps(payload).encode("utf-8")

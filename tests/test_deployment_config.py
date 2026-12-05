@@ -11,7 +11,7 @@ class DeploymentConfigurationTests(unittest.TestCase):
         self.assertIn("BEDROCK_MODEL_ID: !Ref BedrockModelId", TEMPLATE)
         self.assertIn("BedrockModelId:", TEMPLATE)
 
-    def test_cognito_is_admin_managed_and_api_uses_its_public_client(self):
+    def test_registration_is_admin_managed_but_chat_api_is_public(self):
         self.assertIn("Type: AWS::Cognito::UserPool", TEMPLATE)
         self.assertIn("AllowAdminCreateUserOnly: true", TEMPLATE)
         self.assertIn("GenerateSecret: false", TEMPLATE)
@@ -22,8 +22,11 @@ class DeploymentConfigurationTests(unittest.TestCase):
             "SOLACEO_HISTORY_SIGNING_SECRET_ARN: !Ref HistorySigningSecret", TEMPLATE
         )
         self.assertNotIn("  HistorySigningSecretArn:\n    Type: String", TEMPLATE)
-        self.assertIn("CognitoJwtAuthorizer", TEMPLATE)
-        self.assertIn("OIDC_AUDIENCE: !Ref CognitoUserPoolClient", TEMPLATE)
+        self.assertNotIn("Authorizer: CognitoJwtAuthorizer", TEMPLATE)
+        self.assertNotIn("DefaultAuthorizer:", TEMPLATE)
+        self.assertNotIn("Authorizers:", TEMPLATE)
+        self.assertNotIn("dynamodb:PutItem", TEMPLATE)
+        self.assertNotIn("SOLACEO_PUBLIC_ACCESS", TEMPLATE)
         self.assertNotIn("OidcIssuer:", TEMPLATE)
         self.assertNotIn("AllowedWebOrigin:", TEMPLATE)
         self.assertIn("Default: 25", TEMPLATE)
