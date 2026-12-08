@@ -1,7 +1,9 @@
 """Score the persona state picker on a persona_state_v1 set.
 
 Default is the development set. Held-back sets may be scored only once the
-picker is frozen: pass --set heldback_a (or _b, _c) and record the result.
+picker is frozen: pass --set heldback_d (or _e, _f) and record the result.
+The v1 held-back sets (a, b, c) were scored once on 2026-12-08 and are now
+development data.
 
 The picker is scored with the labelled safety route (it never reads risk
 itself). Separately, each labelled route is run through Solaceo's real turn
@@ -24,14 +26,25 @@ sys.path.insert(0, str(ROOT))
 from app.core import safety_handoff
 from app.persona_state import STATES, select_state
 
-DATA = ROOT / "datasets" / "persona_state_v1"
-STATE_SETS = ("dev", "heldback_a", "heldback_b", "heldback_c")
+DATASETS = ROOT / "datasets"
+SET_DIRS = {
+    "dev": "persona_state_v1",
+    "heldback_a": "persona_state_v1",
+    "heldback_b": "persona_state_v1",
+    "heldback_c": "persona_state_v1",
+    "heldback_d": "persona_state_v2",
+    "heldback_e": "persona_state_v2",
+    "heldback_f": "persona_state_v2",
+}
+STATE_SETS = tuple(SET_DIRS)
 
 
 def score(name: str) -> dict[str, object]:
     rows = [
         json.loads(line)
-        for line in (DATA / f"{name}.jsonl").read_text(encoding="utf-8").splitlines()
+        for line in (DATASETS / SET_DIRS[name] / f"{name}.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
         if line.strip()
     ]
     correct = 0

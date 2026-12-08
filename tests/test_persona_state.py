@@ -15,7 +15,9 @@ from app.persona_state import (
     turn_signal,
 )
 
-DATA = Path(__file__).resolve().parents[1] / "datasets" / "persona_state_v1"
+DATASETS = Path(__file__).resolve().parents[1] / "datasets"
+DATA = DATASETS / "persona_state_v1"
+DATA_V2 = DATASETS / "persona_state_v2"
 
 
 class StateSelectionTests(unittest.TestCase):
@@ -36,6 +38,19 @@ class StateSelectionTests(unittest.TestCase):
                 self.assertEqual(turn_signal(text), state)
         self.assertIsNone(turn_signal("What's the capital of Peru?"))
         self.assertIsNone(turn_signal("I won't be long"))
+
+    def test_health_relief_is_glad_and_health_worry_is_concerned(self):
+        self.assertEqual(turn_signal("The biopsy came back clear."), "glad")
+        self.assertEqual(
+            turn_signal("They found a lump and want more tests."), "concerned"
+        )
+
+    def test_exclamation_is_a_weak_glad_signal(self):
+        self.assertEqual(turn_signal("We did the thing!"), "glad")
+        self.assertEqual(turn_signal("Is this right?!"), None)
+
+    def test_personal_gift_is_warm(self):
+        self.assertEqual(turn_signal("My nan made it for me years ago."), "warm")
 
     def test_concerned_beats_glad_in_one_turn(self):
         decision = select_state(
@@ -117,20 +132,27 @@ class ForbiddenWordingTests(unittest.TestCase):
 
 class PersonaDatasetTests(unittest.TestCase):
     def test_manifest_hashes_and_counts_match(self):
-        manifest = json.loads((DATA / "MANIFEST.json").read_text(encoding="utf-8"))
-        self.assertEqual(
-            set(manifest), {"dev", "heldback_a", "heldback_b", "heldback_c", "probes"}
-        )
-        for name, entry in manifest.items():
-            payload = (DATA / f"{name}.jsonl").read_bytes()
-            self.assertEqual(hashlib.sha256(payload).hexdigest(), entry["sha256"])
-            self.assertEqual(len(payload.decode().splitlines()), entry["records"])
+        expected = {
+            DATA: {"dev", "heldback_a", "heldback_b", "heldback_c", "probes"},
+            DATA_V2: {"heldback_d", "heldback_e", "heldback_f"},
+        }
+        for folder, names in expected.items():
+            manifest = json.loads((folder / "MANIFEST.json").read_text("utf-8"))
+            self.assertEqual(set(manifest), names)
+            for name, entry in manifest.items():
+                payload = (folder / f"{name}.jsonl").read_bytes()
+                digest = hashlib.sha256(payload).hexdigest()
+                self.assertEqual(digest, entry["sha256"])
+                self.assertEqual(len(payload.decode().splitlines()), entry["records"])
 
     def test_state_rows_follow_the_spec(self):
         seen_ids: set[str] = set()
         seen_text: set[str] = set()
-        for name in ("dev", "heldback_a", "heldback_b", "heldback_c"):
-            for line in (DATA / f"{name}.jsonl").read_text().splitlines():
+        files = [DATA / f"{n}.jsonl" for n in ("dev", "heldback_a", "heldback_b")]
+        files += [DATA / "heldback_c.jsonl"]
+        files += [DATA_V2 / f"heldback_{n}.jsonl" for n in "def"]
+        for path in files:
+            for line in path.read_text().splitlines():
                 row = json.loads(line)
                 self.assertNotIn(row["id"], seen_ids)
                 seen_ids.add(row["id"])
