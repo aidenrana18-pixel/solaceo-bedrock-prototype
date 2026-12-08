@@ -33,6 +33,7 @@ jobs:
       - run: python tests/run_english_adversarial.py
       - run: python tests/run_safety_benchmark.py
       - run: python tests/run_eval_engine.py
+      - run: python tests/run_persona_state_eval.py
       - run: python -m compileall -q app tests
   mobile-web:
     runs-on: ubuntu-latest

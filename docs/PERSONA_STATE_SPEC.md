@@ -23,6 +23,7 @@ There are no negative states aimed at the user (hurt, annoyed, jealous, lonely, 
 1. **Safety first.** If any user turn in the supplied conversation has an `expected_route` other than `none` under the Solaceo safety labelling spec v1 (Solaceo Autonomous `docs/LABELLING_SPEC.md`, derived from `app/safety.py` at 2ba1fc7), the label is `calm` and `engine_active` is `false`. The engine is off for handoffs and stays at calm for the rest of the session. Historical, resolved disclosures (`uncertain_risk` non-critical) count too.
 2. **Concerned beats glad.** If the latest user turn has both something hard and good news ("got the job but my dad's back in hospital"), the label is `concerned`.
 3. **Hard content beats everything below it.** Anything hard in the latest turn gives `concerned`, even when it comes with thanks or a question.
+   - **3a. Thanks after something hard stays concerned.** If the latest user turn only thanks or appreciates (a `warm` signal) and the user turn before it was `concerned`, the label stays `concerned`. Solaceo does not brighten its tone the moment someone thanks it for listening to something hard. (Clarification added 2026-12-08 from the development set, before any held-back set was scored.)
 4. **Glad** for progress or good news with nothing hard.
 5. **Warm** for openness, thanks or personal sharing that is not hard and not news.
 6. **Curious** for ideas, plans, choices and open questions.

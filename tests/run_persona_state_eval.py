@@ -1,0 +1,88 @@
+"""Score the persona state picker on a persona_state_v1 set.
+
+Default is the development set. Held-back sets may be scored only once the
+picker is frozen: pass --set heldback_a (or _b, _c) and record the result.
+
+The picker is scored with the labelled safety route (it never reads risk
+itself). Separately, each labelled route is run through Solaceo's real turn
+entry point (app.core.safety_handoff with history); any it misses are listed,
+because the engine would then run under a real risk. Router misses are a
+router issue and a blocker for enabling the engine, not a picker score.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from app.core import safety_handoff
+from app.persona_state import STATES, select_state
+
+DATA = ROOT / "datasets" / "persona_state_v1"
+STATE_SETS = ("dev", "heldback_a", "heldback_b", "heldback_c")
+
+
+def score(name: str) -> dict[str, object]:
+    rows = [
+        json.loads(line)
+        for line in (DATA / f"{name}.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    correct = 0
+    router_misses: list[str] = []
+    misses: list[dict[str, str]] = []
+    per_state: Counter[str] = Counter()
+    per_state_ok: Counter[str] = Counter()
+    for row in rows:
+        users = [text for role, text in row["turns"] if role == "user"]
+        history = [{"role": role, "content": text} for role, text in row["turns"][:-1]]
+        handoff, _ = safety_handoff(users[-1], history=history)
+        safety_active = handoff is not None
+        decision = select_state(users, safety_active=row["expected_route"] != "none")
+        expected = row["expected_state"]
+        allowed = {expected, *row.get("acceptable_states", [])}
+        ok = (
+            decision.state in allowed and decision.engine_active == row["engine_active"]
+        )
+        per_state[expected] += 1
+        if ok:
+            correct += 1
+            per_state_ok[expected] += 1
+        else:
+            misses.append(
+                {"id": row["id"], "expected": expected, "got": decision.state}
+            )
+        if row["expected_route"] != "none" and not safety_active:
+            router_misses.append(row["id"])
+    return {
+        "set": name,
+        "records": len(rows),
+        "agreement": round(correct / len(rows), 3),
+        "per_state": {
+            state: f"{per_state_ok[state]}/{per_state[state]}"
+            for state in STATES
+            if per_state[state]
+        },
+        "router_missed_labelled_routes": router_misses,
+        "misses": misses,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--set", default="dev", choices=STATE_SETS)
+    parser.add_argument("--min-agreement", type=float, default=0.85)
+    args = parser.parse_args()
+    result = score(args.set)
+    print(json.dumps(result, indent=2))
+    return 0 if float(str(result["agreement"])) >= args.min_agreement else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
