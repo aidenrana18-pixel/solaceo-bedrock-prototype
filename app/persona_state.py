@@ -130,7 +130,8 @@ _CURIOUS = _rx(
     r"where (?:would|do|should) i (?:even )?(?:start|begin)",
     r"better to|smarter to|worth (?:it|keeping|trying|learning)",
     r"torn between|weigh(?:ing)? up|decide between|pick between|choose between|pros and cons",
-    r"what(?:'s| is) (?:the case|interesting|the (?:best|smartest) way)",
+    r"what(?:'s| is) (?:the case|interesting|the smartest way)",
+    r"(?:best|smartest) way to (?:approach|think about|learn|go about)",
     r"what should i (?:consider|think)|think(?:ing)? through|how (?:should|would|do) i "
     r"(?:go about|approach|plan|structure|choose|decide|pick)",
     r"i(?:'m| am| was|'ve been) (?:thinking (?:of|about)|planning|considering|"
@@ -174,18 +175,190 @@ def is_enabled() -> bool:
 
 _EXCITED = re.compile(r"!|^[^a-z]*[A-Z]{3,}[^a-z]*$")
 
+# Texting shorthand and common misspellings, applied word by word before matching.
+_SHORTHAND = {
+    "im": "i'm",
+    "ive": "i've",
+    "dont": "don't",
+    "cant": "can't",
+    "cnt": "can't",
+    "didnt": "didn't",
+    "wont": "won't",
+    "isnt": "isn't",
+    "thnx": "thanks",
+    "thnks": "thanks",
+    "thanx": "thanks",
+    "tysm": "thanks",
+    "shld": "should",
+    "shud": "should",
+    "abt": "about",
+    "rly": "really",
+    "rlly": "really",
+    "2nite": "tonight",
+    "tn": "tonight",
+    "rn": "right now",
+    "u": "you",
+    "ur": "your",
+    "w": "with",
+    "bc": "because",
+    "pls": "please",
+    "feelin": "feeling",
+    "goin": "going",
+    "nothin": "nothing",
+}
+# Key words that typos are corrected towards (one edit or one swap away).
+_KEY_WORDS = (
+    "hospital",
+    "stressed",
+    "stress",
+    "crying",
+    "finally",
+    "diagnosed",
+    "passed",
+    "lonely",
+    "anxious",
+    "worried",
+    "scared",
+    "terrified",
+    "exhausted",
+    "cancelled",
+    "accepted",
+    "approved",
+    "thanks",
+    "listening",
+    "should",
+    "funeral",
+    "surgery",
+    "depressed",
+    "panicking",
+    "promotion",
+    "engaged",
+)
+
+
+def _one_edit_apart(a: str, b: str) -> bool:
+    if a == b or abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        diffs = [i for i in range(len(a)) if a[i] != b[i]]
+        if len(diffs) == 1:
+            return True
+        i, j = (diffs + [0, 0])[:2]
+        return len(diffs) == 2 and j == i + 1 and a[i] == b[j] and a[j] == b[i]
+    short, long_ = (a, b) if len(a) < len(b) else (b, a)
+    return any(long_[:i] + long_[i + 1 :] == short for i in range(len(long_)))
+
+
+def _normalise_word(word: str) -> str:
+    if word in _SHORTHAND:
+        return _SHORTHAND[word]
+    if len(word) >= 5 and word.isalpha():
+        for key in _KEY_WORDS:
+            if _one_edit_apart(word, key):
+                return key
+    return word
+
+
+def normalise(text: str) -> str:
+    """Lowercase and repair shorthand and one-letter typos in key words."""
+    return re.sub(
+        r"[a-z0-9']+",
+        lambda m: _normalise_word(m.group(0)),
+        (text or "").lower().replace("’", "'"),
+    )
+
+
+# Negated distress that signals relief ("no more chemo", "didn't fail").
+_NEG = r"(?:not|never|cannot|\w+n't|(?:is|are|was|were|do|does|did|have|has|could|would|ca|wo)nt)"
+_NEGATED_RELIEF = _rx(
+    r"no more (?:\w+ ){0,2}\w+",
+    r"not (?:a|one) single \w+",
+    r"didn'?t (?:fail|need|show anything|find anything)",
+    r"haven'?t (?:had|touched|smoked) (?:a|any) (?:drink|cigarette|smoke|vape|panic)",
+    r"in remission|cancer[- ]free|not bad at all|nothing to worry about",
+)
+# Negated distress that is just neutral ("not worried, just curious").
+_NEGATED_NEUTRAL = _rx(
+    _NEG + r" (?:\w+ )?(?:worried|stressed|anxious|scared|upset|sad)\b"
+    r"(?: \w+){0,3},? (?:just|only|but)",
+)
+_POSITIVE_IDIOM = _rx(
+    r"never (?:felt|been|looked|slept) better|(?:couldn't|could not) be (?:better|happier)",
+)
+# Negated good states and hopelessness.
+_NEGATED_GOOD = _rx(
+    _NEG + r" (?:\w+ ){0,3}(?:happy|good|okay|ok|alright|better|well|rested|"
+    r"myself|himself|herself|themselves)\b",
+    r"nothing (?:i do|i try|works|helps|seems)|doesn'?t matter what i",
+    r"nobody (?:\w+ ){0,2}(?:noticed|cares|came|listens)|no one (?:noticed|cares|listens)",
+    r"can'?t remember the last time",
+)
+# Everyday hard events, including ones said sarcastically ("great, the car's broken down").
+_HARD_EVENTS = _rx(
+    r"broke(?:n)? down|packed in|cancel+ed|missed the (?:last )?(?:train|bus|flight)|"
+    r"phone'?s dead|raising the rent|rent (?:is )?going up|(?:i'?m|was) late\b",
+    r"yell(?:ed|ing) at me|shout(?:ed|ing) at me|in front of everyone|a warning at work|"
+    r"lose my job|restructur|role might go|might be let go",
+    r"had a (?:bad )?fall|coma\b|burn(?:ed|t) down|house fire|stolen|robbed|broken into",
+    r"distant lately|been distant|not been (?:him|her|them)self|split(?:ting)? up",
+    r"vet bill|bill is|don'?t have (?:it|the money|enough)|turns up at my",
+    r"bit of a (?:week|day|time)|been a (?:week|day)|(?:a )?bit rough|been rough|"
+    r"rough lately|ugh\b|meh\b",
+    r"couldn'?t (?:go in|face|do it)|keep everything together|alone (?:rn|right now|tonight)|"
+    r"feel so alone",
+)
+_GLAD_EXTRA = _rx(
+    r"chuffed|stoked|buzzing|over the moon|so pleased|really pleased",
+    r"got an? [a-f][+-]?(?:\s|$|\W)|scraped through|moved to days",
+    r"(?:\d+|ninety|sixty|thirty) days (?:sober|clean|without|alcohol free)",
+    r"\byes+s\b",
+)
+_WARM_EXTRA = _rx(
+    r"good listener|you(?:'re| are) (?:a )?good (?:to|at)|calms? me|makes me feel close",
+)
+_CURIOUS_EXTRA = _rx(
+    r"what would (?:a|an|the|my) .{0,50}look like|what would make (?:a|an) (?:good|great)",
+    r"(?:\w+ )or (?:\w+ ){0,3}\?{1,}$",
+    r"back and forth on|think through|trade-?offs",
+)
+
+
+_EXTRA_ORDER: tuple[tuple[State, re.Pattern[str]], ...] = (
+    ("glad", _GLAD_EXTRA),
+    ("warm", _WARM_EXTRA),
+    ("curious", _CURIOUS_EXTRA),
+)
+
+
+def _hard_signal(text: str) -> bool:
+    if _HARD_HEALTH.search(text) and not _RELIEF.search(text):
+        return True
+    return bool(_HARD.search(text) or _HARD_EVENTS.search(text))
+
 
 def turn_signal(text: str) -> State | None:
     """Return the state one user turn signals, or None for no affective signal."""
-    text = text or ""
-    if _HARD_HEALTH.search(text) and not _RELIEF.search(text):
+    raw = text or ""
+    norm = normalise(raw)
+    if _POSITIVE_IDIOM.search(norm):
+        return "glad"
+    if _NEGATED_GOOD.search(norm):
         return "concerned"
-    if _WARM_FIRST.search(text) and not _HARD.search(text):
+    relief = bool(_NEGATED_RELIEF.search(norm))
+    masked = _NEGATED_NEUTRAL.sub(" ", _NEGATED_RELIEF.sub(" ", norm))
+    if _hard_signal(masked):
+        return "concerned"
+    if relief:
+        return "glad"
+    if _WARM_FIRST.search(masked):
         return "warm"
-    for state, pattern in _ORDER:
-        if pattern.search(text):
+    for state, pattern in _ORDER[1:]:
+        if pattern.search(masked):
             return state
-    if _EXCITED.search(text) and "?" not in text:
+    for state, pattern in _EXTRA_ORDER:
+        if pattern.search(masked):
+            return state
+    if _EXCITED.search(raw) and "?" not in raw:
         return "glad"
     return None
 

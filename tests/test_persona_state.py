@@ -10,6 +10,7 @@ from app.persona_state import (
     PersonaDecision,
     find_forbidden_wording,
     is_enabled,
+    normalise,
     select_state,
     style_note,
     turn_signal,
@@ -51,6 +52,29 @@ class StateSelectionTests(unittest.TestCase):
 
     def test_personal_gift_is_warm(self):
         self.assertEqual(turn_signal("My nan made it for me years ago."), "warm")
+
+    def test_negation(self):
+        self.assertEqual(turn_signal("I'm not okay today."), "concerned")
+        self.assertEqual(turn_signal("No more chemo, I'm in remission."), "glad")
+        self.assertEqual(turn_signal("Never felt better!"), "glad")
+        self.assertIsNone(turn_signal("I'm not worried, just want the facts."))
+        self.assertIsNone(turn_signal("Why isn't my code working?"))
+
+    def test_sarcasm_and_understatement(self):
+        self.assertEqual(
+            turn_signal("Oh great, the car's broken down again."), "concerned"
+        )
+        self.assertEqual(turn_signal("It's been a bit of a week."), "concerned")
+        self.assertEqual(turn_signal("Pretty chuffed, it went well."), "glad")
+
+    def test_shorthand_and_typos(self):
+        self.assertEqual(normalise("thnx im ok"), "thanks i'm ok")
+        self.assertEqual(normalise("my nan is in hosptial"), "my nan is in hospital")
+        self.assertEqual(normalise("finlaly"), "finally")
+        self.assertEqual(normalise("hospitals"), "hospital")
+        self.assertEqual(normalise("cat"), "cat")
+        self.assertEqual(turn_signal("shld i do law or medicine??"), "curious")
+        self.assertEqual(turn_signal("thnx for listening"), "warm")
 
     def test_concerned_beats_glad_in_one_turn(self):
         decision = select_state(
