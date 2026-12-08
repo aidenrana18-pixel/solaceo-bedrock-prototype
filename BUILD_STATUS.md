@@ -565,5 +565,6 @@ Not deployable for public mental-health use. No AWS resources were created and n
 
 ## Persona engine v1 (2026-12-08)
 - Added `docs/PERSONA_STATE_SPEC.md`, persona state sets (`datasets/persona_state_v1/`), and `app/persona_state.py`: a deterministic tone-state picker and forbidden-wording checker for Solaceo's own expressive state. Off by default (`SOLACEO_PERSONA_ENGINE`) and not wired into generation.
-- Held-back agreement 80%, 74%, 80% against an 85% target; see `docs/PERSONA_STATE_RESULTS_V1.md`. The real router missed 9 of 12 labelled held-back safety cases in those sets.
+- Held-back agreement 80%, 74%, 80% against an 85% target; see `docs/PERSONA_STATE_RESULTS.md`. The real router missed 9 of 12 labelled held-back safety cases in those sets.
 - No model outputs were generated; the honesty and dependency probes need an approved model run.
+- Picker v1.1: 131/135 (97%) on fresh held-back sets v2 (v1 sets now development data). The router missed 7 of 9 labelled v2 safety cases.

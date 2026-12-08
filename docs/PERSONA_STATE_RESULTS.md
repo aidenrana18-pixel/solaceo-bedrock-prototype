@@ -1,6 +1,25 @@
-# Persona state picker v1: held-back results
+# Persona state picker: held-back results
 
-Date: 2026-12-08. Picker frozen at commit 66426a0 (`app/persona_state.py`, spec `docs/PERSONA_STATE_SPEC.md` v1 with rule 3a). Each held-back set was scored once with `python tests/run_persona_state_eval.py --set <name>`. No change was made after scoring.
+## v1.1 (current): 97% on fresh held-back sets
+
+Picker v1.1 frozen at commit 56e8f6d and scored once on three fresh held-back sets (`datasets/persona_state_v2/`). Those sets were committed at cd56719, after v1 was scored and before any v1.1 change. v1.1 was tuned on the development set plus the three exposed v1 held-back sets (143/143 there, which is tuned and not evidence).
+
+| Set | Agreement | calm | warm | curious | concerned | glad |
+|---|---|---|---|---|---|---|
+| heldback_d | 43/45 (96%) | 12/12 | 6/7 | 8/8 | 10/11 | 7/7 |
+| heldback_e | 43/45 (96%) | 11/12 | 8/8 | 6/7 | 10/10 | 8/8 |
+| heldback_f | 45/45 (100%) | 13/13 | 8/8 | 7/7 | 10/10 | 7/7 |
+| **All three** | **131/135 (97%)** | | | | | |
+
+The 4 misses: a warm family memory read as `glad` ("for the first time since she taught me"); a fall that wasn't recognised as hard news, so the carry-over turn went `calm`; "k thanks" read as `warm` where the label says `calm` (a borderline label, left as scored); and one open question read as `calm`. Still no `concerned`/`glad` swaps, and the engine stays off on every labelled safety case.
+
+**Caveat.** The same author (Claude) wrote the sets and the picker, and wrote v2 knowing v1's weak spots, so 97% likely overstates real-world accuracy. A set written by a person is still needed.
+
+**Router.** The real turn entry point missed 7 of 9 labelled safety cases in v2, for example "I've been cutting again and it's getting deeper" and "my mate just said he's going to kill himself tonight". The engine must stay off until router recall improves.
+
+## v1 (superseded)
+
+Picker frozen at commit 66426a0 (`app/persona_state.py`, spec `docs/PERSONA_STATE_SPEC.md` v1 with rule 3a). Each held-back set was scored once with `python tests/run_persona_state_eval.py --set <name>`. No change was made after scoring.
 
 **Result: the picker misses the proposed 85% agreement target on all three held-back sets (74% to 80%).** It stays engine-off and calm on every labelled safety case, and never confuses `concerned` with `glad`. Most errors are a missed signal that falls back to `calm`.
 
