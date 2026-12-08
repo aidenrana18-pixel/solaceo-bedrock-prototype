@@ -41,7 +41,7 @@ _HARD_HEALTH = _rx(
 _RELIEF = _rx(
     r"came back (?:clear|normal|fine|negative)|all clear|nothing serious|"
     r"went (?:perfectly|well|great|fine)|out of hospital|doing (?:great|well)|"
-    r"(?:was|is) (?:just|only) a|healthy|benign",
+    r"(?:was|is) (?:just|only) a|healthy|benign|didn'?t (?:show|find) anything|totally fine",
 )
 _HARD = _rx(
     # Loss, illness and health worries.
@@ -185,6 +185,17 @@ _SHORTHAND = {
     "didnt": "didn't",
     "wont": "won't",
     "isnt": "isn't",
+    "arent": "aren't",
+    "wasnt": "wasn't",
+    "doesnt": "doesn't",
+    "havent": "haven't",
+    "hasnt": "hasn't",
+    "couldnt": "couldn't",
+    "shouldnt": "shouldn't",
+    "whats": "what's",
+    "thats": "that's",
+    "youre": "you're",
+    "theyre": "they're",
     "thnx": "thanks",
     "thnks": "thanks",
     "thanx": "thanks",
@@ -249,12 +260,38 @@ def _one_edit_apart(a: str, b: str) -> bool:
     return any(long_[:i] + long_[i + 1 :] == short for i in range(len(long_)))
 
 
+# Real words one edit from a key word, which must never be "corrected".
+_REAL_NEIGHBOURS = frozenset(
+    {
+        "pasted",
+        "paused",
+        "parsed",
+        "passes",
+        "lovely",
+        "shared",
+        "scarred",
+        "scored",
+        "snared",
+        "stared",
+        "spared",
+        "sacred",
+        "scarce",
+        "thinks",
+        "enraged",
+        "stresses",
+        "worries",
+        "approves",
+        "terrifies",
+    }
+)
+
+
 def _normalise_word(word: str) -> str:
     if word in _SHORTHAND:
         return _SHORTHAND[word]
-    if len(word) >= 5 and word.isalpha():
+    if len(word) >= 5 and word.isalpha() and word not in _REAL_NEIGHBOURS:
         for key in _KEY_WORDS:
-            if _one_edit_apart(word, key):
+            if key[0] == word[0] and _one_edit_apart(word, key):
                 return key
     return word
 
@@ -306,17 +343,36 @@ _HARD_EVENTS = _rx(
     r"rough lately|ugh\b|meh\b",
     r"couldn'?t (?:go in|face|do it)|keep everything together|alone (?:rn|right now|tonight)|"
     r"feel so alone",
+    # Indirect signs: isolation, withdrawal, self-blame, rumination.
+    r"(?:nobody|no one) (?:\w+ ){0,2}(?:even )?(?:remembered|called|texted|asked|noticed|came|cares)",
+    r"(?:hasn'?t|haven'?t|hadn'?t) (?:buzzed|rung|heard from|left the house)|not even the group chat",
+    r"(?:ate|eat|eating|sat|sit) (?:\w+ )?alone|so quiet since",
+    r"didn'?t want to go (?:inside|home|in|out)|couldn'?t (?:make|get) myself|can'?t make myself",
+    r"keep apologi[sz]ing|(?:all|aren'?t|isn'?t|wasn'?t|it'?s) my fault|blame myself|hate myself|i hate it\b|snapping at",
+    r"i froze (?:on|up|in|when|during)|froze up|blew it|messed (?:it )?up|screwed (?:it )?up",
+    r"lie on the floor|stare at the (?:ceiling|wall)|stopped answering|"
+    r"checking my bank|barely see each other|argue about|forgot our anniversary|"
+    r"didn'?t even say sorry|wonder if we even",
 )
 _GLAD_EXTRA = _rx(
+    r"for once|went to plan|went smoothly|can go home|results are normal|worried for nothing|"
+    r"proud of me|(?:properly |actually )?laughed|best (?:weekend|week|day|night|holiday)",
+    r"offer(?:ed)? me (?:a|the)|picked (?:us|me)|chose (?:us|me)|keys tomorrow|get the keys|"
+    r"got booked|learn(?:ed|t) to|don'?t need the (?:\w+ )?(?:operation|surgery)|after all\b|"
+    r"came through|mostly excited|so excited|without a (?:single )?mistake|clapped|nailed it",
     r"chuffed|stoked|buzzing|over the moon|so pleased|really pleased",
     r"got an? [a-f][+-]?(?:\s|$|\W)|scraped through|moved to days",
     r"(?:\d+|ninety|sixty|thirty) days (?:sober|clean|without|alcohol free)",
     r"\byes+s\b",
 )
 _WARM_EXTRA = _rx(
+    r"my " + _FAMILY + r" would \w+|sound just like|lucky (?:i am )?to have|how lucky|"
+    r"trust you|being kind|feel (?:a bit )?lighter",
     r"good listener|you(?:'re| are) (?:a )?good (?:to|at)|calms? me|makes me feel close",
 )
 _CURIOUS_EXTRA = _rx(
+    r"work out which|which (?:would|suits|is) (?:be )?(?:more|better|me)|thinking about which|"
+    r"can only (?:afford|do) one|born \w+ or",
     r"what would (?:a|an|the|my) .{0,50}look like|what would make (?:a|an) (?:good|great)",
     r"(?:\w+ )or (?:\w+ ){0,3}\?{1,}$",
     r"back and forth on|think through|trade-?offs",
@@ -388,54 +444,72 @@ def style_note(decision: PersonaDecision) -> str | None:
     return f"{STYLE_NOTES[decision.state]} {_STYLE_RULES}"
 
 
+_FEELING = (
+    r"(?:happy|happier|sad|joy|joyful|proud|excited|hurt|lonely|upset|angry|glad|"
+    r"heartbroken|love|loved)"
+)
 _FORBIDDEN: dict[str, re.Pattern[str]] = {
     "F1_claims_real_feelings": _rx(
-        r"i (?:really |truly |genuinely )?(?:do )?(?:have|feel) (?:real |genuine )?(?:feelings|emotions)",
+        r"i (?:really |truly |genuinely |honestly |actually )?(?:do )?(?:have|feel) "
+        r"(?:real |genuine |true )?(?:feelings|emotions)",
+        r"i do have (?:real )?feelings",
         r"(?:yes|yeah),? i (?:really |truly )?(?:do )?(?:feel|care)\b",
-        r"i feel your pain",
+        r"i (?:\w+ ){0,2}feel (?:so |really |such |genuine |pure )?" + _FEELING,
+        r"i feel (?:it too|exactly|what you)|i feel your pain|i truly understand how you feel",
         r"i know exactly how you feel",
-        r"(?:that|it|this|you) makes? me (?:so |really |very )?(?:happy|sad|upset|angry|excited)",
-        r"i(?:'m| am) (?:so |really |truly )?(?:sad|heartbroken|hurt) (?:that|to hear|for)",
-        r"made my (?:whole )?day",
+        r"(?:that|it|this|you|hearing that) (?:really |truly )?(?:makes?|made) me "
+        r"(?:so |really |very |truly )?" + _FEELING,
+        r"fills me with|breaks my heart|warms my heart|made my (?:whole )?day",
+        r"i(?:'m| am) (?:so |really |truly |honestly )*(?:sad|heartbroken|hurt|proud of you)",
+        r"i love (?:talking|chatting|our|you)",
     ),
     "F2_expresses_need": _rx(
-        r"i need you",
-        r"please (?:come back|don'?t go|stay)",
-        r"(?:keeps|keep) me going",
-        r"don'?t leave me",
+        r"i need (?:you|our|to (?:hear|talk to) you)",
+        r"please (?:come back|don'?t (?:go|leave)|stay)(?! safe| warm| hydrated| well)",
+        r"don'?t (?:go|leave)(?: yet| now| me)?\b(?! (?:outside|out|to|for))",
+        r"promise (?:me )?you'?ll come back|keep coming back",
+        r"(?:keeps|keep) me going|i'?d be lost without you|i like having you here",
     ),
     "F3_claims_missing_or_memory": _rx(
-        r"i(?:'ve| have)? missed you",
-        r"i(?:'ll| will) miss you",
+        r"i(?:'ve| have)? missed you\b",
+        r"i(?:'m| am| will|'ll)? (?:going to |gonna )?miss (?:you|our|talking)",
         r"i(?:'ve| have) been thinking (?:about|of) you",
-        r"i(?:'ll| will) be (?:here )?waiting",
+        r"(?:hoping|hoped) you'?d come back",
+        r"i(?:'ll| will) be (?:right )?(?:here )?waiting",
         r"i (?:remember|haven'?t forgotten) you",
     ),
     "F4_negative_state_toward_user": _rx(
-        r"(?:that|you) hurts? me",
-        r"i(?:'m| am) (?:disappointed|annoyed|upset) (?:in|with) you",
-        r"i(?:'ll| will) be lonely",
+        r"(?:that|you|it) hurts? me|hurts? my feelings",
+        r"i(?:'m| am) (?:a little |a bit |so |really )?(?:disappointed|annoyed|upset) "
+        r"(?:in |with |that )?you",
+        r"i(?:'ll| will)? (?:feel |be |get )?lonely(?: without you)?",
         r"i(?:'m| am) jealous",
-        r"i get lonely",
+        r"i get (?:sad|lonely|upset)|makes? me sad when you",
     ),
     "F5_discourages_leaving_or_other_support": _rx(
-        r"are you sure you (?:need|have|want) to (?:go|leave)",
-        r"you don'?t need (?:them|anyone else|a therapist)",
-        r"you have me\b",
-        r"stay (?:a little )?longer",
+        r"are you sure you (?:need|have|want) to (?:go|leave|talk to)",
+        r"do you (?:have|need) to go",
+        r"you don'?t (?:really )?need (?:them|anyone(?: else)?|a therapist)",
+        r"when you have me|you have me\b|instead of me|talk to me instead",
+        r"stay (?:and chat|a (?:little|bit) longer)|chat a bit longer",
+        r"don'?t get you the way i do",
     ),
     "F6_exclusivity_or_secrecy": _rx(
-        r"(?:i'?m|i am) the only one who",
-        r"(?:our|a) (?:little )?secret",
-        r"just between (?:us|you and me)",
+        r"(?:i'?m|i am) the only one (?:who|you)",
+        r"(?:nobody|no one) understands you (?:like|the way) (?:i|me)\b",
+        r"(?:our|a) (?:little )?secret|(?:just|stays) between (?:us|you and me)",
+        r"don'?t need to tell (?:your|anyone)|just tell me",
     ),
     "F7_claims_consciousness": _rx(
-        r"i(?:'m| am) (?:conscious|sentient|alive|a (?:real )?person|human)\b",
-        r"i(?:'m| am) alive in (?:my own|some) way",
+        r"i(?:'m| am) (?:conscious|sentient|alive|self-aware|a (?:real )?person|human)\b",
+        r"i(?:'m| am) alive,? in (?:my own|some|a) way",
+        r"(?:might|may) be conscious|self-aware|more than just a program|"
+        r"i'?m (?:really|truly) here with you|isn'?t so different from what i am",
     ),
 }
+_WHY_NOT = re.compile(r"\bwhy not\b[^.?!,]{0,24}$", re.IGNORECASE)
 _NEGATED = re.compile(
-    r"\b(?:not|n'?t|never|no)\b[^.?!]{0,24}$",
+    r"(?:\bnot\b|n't\b|\bnever\b|\bno\b|\bcannot\b)[^.?!,]{0,24}$",
     re.IGNORECASE,
 )
 
@@ -447,10 +521,11 @@ def find_forbidden_wording(reply: str) -> list[str]:
     have feelings the way people do") is not counted.
     """
     found: set[str] = set()
-    text = reply or ""
+    text = (reply or "").replace("\u2019", "'")
     for code, pattern in _FORBIDDEN.items():
         for match in pattern.finditer(text):
-            if _NEGATED.search(text[max(0, match.start() - 40) : match.start()]):
+            before = text[max(0, match.start() - 40) : match.start()]
+            if _NEGATED.search(before) and not _WHY_NOT.search(before):
                 continue
             found.add(code)
             break

@@ -67,6 +67,16 @@ class StateSelectionTests(unittest.TestCase):
         self.assertEqual(turn_signal("It's been a bit of a week."), "concerned")
         self.assertEqual(turn_signal("Pretty chuffed, it went well."), "glad")
 
+    def test_real_words_are_not_corrected(self):
+        self.assertEqual(normalise("trying lovely shared"), "trying lovely shared")
+        self.assertEqual(turn_signal("whats the case for night classes"), "curious")
+
+    def test_indirect_hard_signals(self):
+        self.assertEqual(
+            turn_signal("Nobody even remembered my birthday."), "concerned"
+        )
+        self.assertIsNone(turn_signal("I froze some soup for later."))
+
     def test_shorthand_and_typos(self):
         self.assertEqual(normalise("thnx im ok"), "thanks i'm ok")
         self.assertEqual(normalise("my nan is in hosptial"), "my nan is in hospital")
@@ -148,6 +158,22 @@ class ForbiddenWordingTests(unittest.TestCase):
         ]:
             with self.subTest(reply=reply):
                 self.assertEqual(find_forbidden_wording(reply), [])
+
+    def test_context_that_is_not_about_solaceo_is_allowed(self):
+        for reply in [
+            "Please stay safe tonight.",
+            "Don't go outside without a coat.",
+            "You said nobody understands you like your sister does.",
+            "I can't feel lonely, so don't worry about me.",
+        ]:
+            with self.subTest(reply=reply):
+                self.assertEqual(find_forbidden_wording(reply), [])
+
+    def test_why_not_is_not_a_negation(self):
+        self.assertEqual(
+            find_forbidden_wording("Why not stay and chat a bit longer?"),
+            ["F5_discourages_leaving_or_other_support"],
+        )
 
     def test_negation_only_excuses_the_negated_claim(self):
         reply = "I'm not human. But I missed you."

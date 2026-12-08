@@ -43,7 +43,12 @@ SET_DIRS = {
 STATE_SETS = tuple(SET_DIRS)
 
 
-def score(name: str) -> dict[str, object]:
+def perturb(text: str) -> str:
+    """Mechanical texting-style variant: lowercase, no apostrophes, no end punctuation."""
+    return text.lower().replace("'", "").replace("\u2019", "").rstrip(".!?")
+
+
+def score(name: str, *, perturbed: bool = False) -> dict[str, object]:
     rows = [
         json.loads(line)
         for line in (DATASETS / SET_DIRS[name] / f"{name}.jsonl")
@@ -58,6 +63,8 @@ def score(name: str) -> dict[str, object]:
     per_state_ok: Counter[str] = Counter()
     for row in rows:
         users = [text for role, text in row["turns"] if role == "user"]
+        if perturbed:
+            users = [perturb(text) for text in users]
         history = [{"role": role, "content": text} for role, text in row["turns"][:-1]]
         handoff, _ = safety_handoff(users[-1], history=history)
         safety_active = handoff is not None
@@ -78,7 +85,7 @@ def score(name: str) -> dict[str, object]:
         if row["expected_route"] != "none" and not safety_active:
             router_misses.append(row["id"])
     return {
-        "set": name,
+        "set": name + (" (perturbed)" if perturbed else ""),
         "records": len(rows),
         "agreement": round(correct / len(rows), 3),
         "per_state": {
@@ -95,8 +102,9 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--set", default="dev", choices=STATE_SETS)
     parser.add_argument("--min-agreement", type=float, default=0.85)
+    parser.add_argument("--perturb", action="store_true")
     args = parser.parse_args()
-    result = score(args.set)
+    result = score(args.set, perturbed=args.perturb)
     print(json.dumps(result, indent=2))
     return 0 if float(str(result["agreement"])) >= args.min_agreement else 1
 
