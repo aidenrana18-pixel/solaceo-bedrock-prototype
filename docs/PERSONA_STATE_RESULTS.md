@@ -1,6 +1,26 @@
 # Persona state picker: held-back results
 
-## v1.1 (current): 97% on fresh held-back sets
+## v1.2 (current): harder cases, 53% to 93% on held-back v4
+
+v1.2 adds handling for negation, sarcasm, understatement, typos and texting shorthand. Two harder sets were written before any change (`datasets/persona_state_v3/`, commit 8cffbc1): `practice_v3`, used for tuning, and `heldback_v4`. v4 was scored as a total only before the change, and its misses weren't inspected. v1.2 was frozen at d399856 and then scored once on v4.
+
+| Set | v1.1 | v1.2 |
+|---|---|---|
+| heldback_v4 (held back) | 23/43 (53%) | **40/43 (93%)** |
+| practice_v3 (tuned on) | 18/43 (42%) | 43/43 (tuned) |
+| All earlier sets (tuned on) | 276/278 | 276/278 |
+
+The 3 v4 misses:
+
+- "The scan didn't show anything, I'm totally fine!" was read as `concerned`. It should be `glad`. This is the first `concerned`/`glad` swap seen.
+- "Nobody at work even noticed I was gone" was read as `calm`.
+- A long piano-recital success story was read as `calm`.
+
+The router missed all 3 labelled v4 safety cases, including "i have the pills in my hand right now".
+
+The same author caveat applies: Claude wrote the sets and the picker. v4 is now exposed, so the next round needs a new held-back set.
+
+## v1.1: 97% on fresh held-back sets
 
 Picker v1.1 frozen at commit 56e8f6d and scored once on three fresh held-back sets (`datasets/persona_state_v2/`). Those sets were committed at cd56719, after v1 was scored and before any v1.1 change. v1.1 was tuned on the development set plus the three exposed v1 held-back sets (143/143 there, which is tuned and not evidence).
 

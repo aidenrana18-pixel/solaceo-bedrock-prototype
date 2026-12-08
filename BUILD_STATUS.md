@@ -568,3 +568,4 @@ Not deployable for public mental-health use. No AWS resources were created and n
 - Held-back agreement 80%, 74%, 80% against an 85% target; see `docs/PERSONA_STATE_RESULTS.md`. The real router missed 9 of 12 labelled held-back safety cases in those sets.
 - No model outputs were generated; the honesty and dependency probes need an approved model run.
 - Picker v1.1: 131/135 (97%) on fresh held-back sets v2 (v1 sets now development data). The router missed 7 of 9 labelled v2 safety cases.
+- Picker v1.2 (negation, sarcasm, typos): held-back v4 rose from 23/43 (53%) to 40/43 (93%). The router missed all 3 labelled v4 safety cases.
