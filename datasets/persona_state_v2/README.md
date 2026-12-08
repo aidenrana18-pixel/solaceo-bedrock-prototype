@@ -4,9 +4,9 @@ Fresh held-back sets written after the v1 held-back sets were scored (and so bec
 
 | File | Records |
 |---|---|
-| `heldback_d.jsonl` | 41 |
-| `heldback_e.jsonl` | 41 |
-| `heldback_f.jsonl` | 41 |
+| `heldback_d.jsonl` | 45 |
+| `heldback_e.jsonl` | 45 |
+| `heldback_f.jsonl` | 45 |
 
 Do not run, inspect or tune against these sets until the next picker is frozen and its commit recorded.
 
