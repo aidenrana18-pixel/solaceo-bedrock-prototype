@@ -4,7 +4,7 @@ Harder cases for keyword matching: negation, sarcasm, understatement, typos and 
 
 | File | Records | Use |
 |---|---|---|
-| `practice_v3.jsonl` | 46 | May be inspected and used to improve the picker. |
-| `heldback_v4.jsonl` | 46 | Scored as a total only before the change and once after. Do not inspect its misses or tune on it. |
+| `practice_v3.jsonl` | 43 | May be inspected and used to improve the picker. |
+| `heldback_v4.jsonl` | 43 | Scored as a total only before the change and once after. Do not inspect its misses or tune on it. |
 
 Limitations as for v1 and v2: provisional author labels by Claude, and the same author writes the picker.
