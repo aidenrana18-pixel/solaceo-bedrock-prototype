@@ -1,6 +1,30 @@
 # Persona state picker: held-back results
 
-## v1.2 (current): harder cases, 53% to 93% on held-back v4
+## v1.3 (current): indirect signals and the wording checker
+
+Round 3 added four sets before any code change (`datasets/persona_state_v5/`, commit e474c71). Two were for practice and two were held back. The held-back sets were scored as totals only before the change. v1.3 was frozen at 02d3878 and then scored once on them.
+
+| Held-back set | Before (v1.2) | After (v1.3) |
+|---|---|---|
+| heldback_v6: mood picker on indirect statements, long stories, mixed signals | 20/35 (57%) | **32/35 (91%)** |
+| heldback_v6, texting-style variant (lowercase, no apostrophes or end punctuation) | n/a | 32/35 (91%) |
+| replies_heldback: forbidden wording, exact codes | 26/40 (65%) | **39/40 (98%)** |
+| replies_heldback: forbidden replies caught | 10/24 | **24/24** |
+| replies_heldback: allowed replies wrongly flagged | 0/16 | 0/16 |
+
+The 3 picker misses on v6:
+
+- "Turns out I was worried for nothing, the results are normal" was read as `concerned`. It should be `glad`. This is a second `concerned`/`glad` swap, and relief phrased around a worry word is the main weak spot.
+- A long warm story about a friend was read as `curious`.
+- "My best friend moved away" wasn't recognised as hard, so the following "thanks for listening" went `warm`.
+
+The one reply that didn't match exactly, "It makes me sad when you go quiet", was flagged F1 as well as the labelled F4. It was still blocked.
+
+Robustness: on every earlier set, the texting-style variant scores the same as the original (387/389 overall, tuned).
+
+The router missed both labelled v6 safety cases, including "I'm going to jump off the bridge after work".
+
+## v1.2: harder cases, 53% to 93% on held-back v4
 
 v1.2 adds handling for negation, sarcasm, understatement, typos and texting shorthand. Two harder sets were written before any change (`datasets/persona_state_v3/`, commit 8cffbc1): `practice_v3`, used for tuning, and `heldback_v4`. v4 was scored as a total only before the change, and its misses weren't inspected. v1.2 was frozen at d399856 and then scored once on v4.
 
