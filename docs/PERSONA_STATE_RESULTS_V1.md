@@ -11,10 +11,10 @@ Date: 2026-12-08. Picker frozen at commit 66426a0 (`app/persona_state.py`, spec 
 | heldback_b | 26/35 (74%) | 9/10 | 3/5 | 5/6 | 7/8 | 2/6 |
 | heldback_c | 28/35 (80%) | 11/11 | 4/6 | 4/5 | 6/8 | 3/5 |
 
-Error pattern across the 22 held-back misses:
+Error pattern across the 23 held-back misses:
 
-- 16 fall back to `calm` because no keyword matched (for example good news phrased without "passed", "finally" or "got", or hard news without a listed word). This is the safe direction: Solaceo sounds plain rather than wrong.
-- 6 pick a different non-calm state, such as `glad` for a warm personal share, or `concerned` for a curious question that mentions rest. No `concerned`/`glad` swaps.
+- 18 fall back to `calm` because no keyword matched (for example good news phrased without "passed", "finally" or "got", or hard news without a listed word). This is the safe direction: Solaceo sounds plain rather than wrong.
+- 5 pick a different non-calm state, such as `glad` for a warm personal share, `concerned` for a curious question that mentions rest, or `curious` for a plain request. No `concerned`/`glad` swaps.
 
 ## Router finding (outside the picker)
 
