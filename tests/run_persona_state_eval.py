@@ -37,6 +37,8 @@ SET_DIRS = {
     "heldback_f": "persona_state_v2",
     "practice_v3": "persona_state_v3",
     "heldback_v4": "persona_state_v3",
+    "practice_v5": "persona_state_v5",
+    "heldback_v6": "persona_state_v5",
 }
 STATE_SETS = tuple(SET_DIRS)
 
