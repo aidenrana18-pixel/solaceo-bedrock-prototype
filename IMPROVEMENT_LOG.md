@@ -809,3 +809,8 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Verification: pytest 437 passed, 5 skipped, 586 subtests; unittest discovery 438 ran, 5 skipped; Ruff, strict mypy, Bandit, pip-audit, compileall, SAM validation/build, Expo Doctor 19/19, TypeScript, web export and npm audit passed.
 - GitHub-hosted Actions could not be run: the local prototype has no Git remote configured, and the only connected GitHub repository is a separate solaceo-web repository. That repository was not modified. Hosted runner, Gitleaks and DynamoDB Local service-job behavior remain unverified.
 - No physical-device tests, live provider calls, production deployment or user data were used.
+
+## Persona engine v1 (2026-12-08)
+- Added a spec for Solaceo's own expressive state: five mild tone states, courtesy phrases only, honest about not having feelings, never active under a safety route.
+- Committed a development set, three held-back sets and an honesty/dependency probe set before writing the picker.
+- Added a keyword picker and a checker for forbidden self-feeling, need, missing, exclusivity and consciousness wording, with unit tests. Scored once on held-back sets: below target, results recorded without tuning.
