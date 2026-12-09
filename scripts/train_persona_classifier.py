@@ -31,7 +31,7 @@ from app.persona_state import (  # noqa: E402
     rule_signal,
 )
 
-HELD_BACK = {"heldback_v10.jsonl"}
+HELD_BACK = {"heldback_v11.jsonl", "heldback_v12.jsonl"}
 OUTPUT = ROOT / "app" / "persona_model.json"
 EPOCHS = 30
 LEARNING_RATE = 0.2
