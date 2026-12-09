@@ -1,6 +1,25 @@
 # Persona state picker: held-back results
 
-## v1.4 (current): relief and contrast; engine wired behind its flag
+## v1.5 (current): offline mood classifier combined with the rules
+
+Held-back v10 (`datasets/persona_state_v10/`, commit 805647c) was written before any model code and scored for the rules only, as a total. v1.5 was frozen at 50eaaaf and then scored once.
+
+**What it is.** A pure-Python logistic regression (`app/persona_model.json`, built by `scripts/train_persona_classifier.py`, seed 7, no new dependencies). Features are word unigrams and bigrams of the normalised text plus the rule patterns that fire. It trains on 413 single-turn, non-safety records from every set except v10. The model overrides the rules only when it is at least 80% sure, and never when a negation or idiom pattern fires, because word counts can't read "I'm not worried". Safety routes still force calm with the engine off.
+
+**How the setup was chosen.** Cross-validation on the training sets couldn't separate the options, because the rules were tuned on those sets. The threshold was chosen on held-back v8 instead, with v8 left out of training (the rules were not changed after v8 was scored): rules 28/33, model alone 29/33, combined at 0.8 30/33.
+
+| Held-back v10 | Before (v1.4 rules) | After (v1.5) |
+|---|---|---|
+| All 52 records (route-aware, includes multi-turn and safety) | 33/52 (63.5%) | **37/52 (71.2%)** |
+| 43 single-turn ordinary records: rules only | 27/43 (63%) | n/a |
+| 43 single-turn ordinary records: model only | n/a | 32/43 (74%) |
+| 43 single-turn ordinary records: combined (shipped) | n/a | 30/43 (70%) |
+
+The model alone did better on v10 than the shipped combination. I did not switch, because choosing on v10 would spoil it as a held-back set. The next fresh set should compare the two again.
+
+Misses (15): 10 are `concerned` read as `calm` (hard news in wording neither the rules nor the model have seen). Calm is the safer direction to fail in. 4 are relief read as `concerned`, 1 is `concerned` read as `glad` (a swap), and 1 is `glad` read as `curious`. The router missed 1 labelled v10 safety case.
+
+## v1.4: relief and contrast; engine wired behind its flag
 
 Round 4 sets (`datasets/persona_state_v7/`, commit 5a4a283) were written before any change. v1.4 was frozen at 0eb9b93 and then scored once on `heldback_v8`.
 

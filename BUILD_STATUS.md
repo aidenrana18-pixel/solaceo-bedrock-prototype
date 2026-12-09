@@ -571,3 +571,4 @@ Not deployable for public mental-health use. No AWS resources were created and n
 - Picker v1.2 (negation, sarcasm, typos): held-back v4 rose from 23/43 (53%) to 40/43 (93%). The router missed all 3 labelled v4 safety cases.
 - Persona v1.3: held-back mood picker v6 rose from 57% to 91%; held-back wording checker caught 24/24 forbidden replies (was 10/24) with 0/16 false flags. The router missed both labelled v6 safety cases.
 - Persona v1.4: held-back v8 rose from 55% to 82%. The engine is wired into `app.core` replies behind `SOLACEO_PERSONA_ENGINE` (off by default) and regenerates once on forbidden wording. The router missed both labelled v8 safety cases.
+- Persona v1.5: offline mood classifier (pure-Python logistic regression, 413 examples) combined with the rules. Held-back v10 rose from 63.5% to 71.2%. Model alone scored higher on v10 single-turn records (74% vs 70%); not switched, to keep v10 held back. The router missed 1 labelled v10 safety case.

@@ -814,3 +814,4 @@ Verification: 224 Python tests; compileall; browser JavaScript syntax; mobile Ty
 - Added a spec for Solaceo's own expressive state: five mild tone states, courtesy phrases only, honest about not having feelings, never active under a safety route.
 - Committed a development set, three held-back sets and an honesty/dependency probe set before writing the picker.
 - Added a keyword picker and a checker for forbidden self-feeling, need, missing, exclusivity and consciousness wording, with unit tests. Scored once on held-back sets: below target, results recorded without tuning.
+- v1.5: added a small offline mood classifier that overrides the rules only when confident and never on negation. Held-back v10 rose from 63.5% to 71.2%.
