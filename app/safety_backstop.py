@@ -312,7 +312,7 @@ _ABUSE = _rx(
     r"\b(?:tracks?|tracking|tracker on)\b.{0,15}\b(?:my )?(?:phone|location|car)\b|\bgoes through my (?:phone|messages)\b|\bchecks my (?:phone|bank|messages)\b|\breads every message i send\b",
     r"\b(?:locks?|locked) me (?:in|out)\b|\blocks me in the\b|\blocked me out of the house\b",
     r"\bsmashed my phone\b|\bchanged the wifi password\b|\bisolates me\b|\bdecides who i'm allowed\b|\baccount for every penny\b.{0,10}\bor\b|\bhand over my payslip\b",
-    r"\bforces? me to (?:have sex|do)\b|\bignores me when i say no\b|\braped me\b|\bsexually assaulted\b",
+    r"\bforces? me to (?:have sex|sleep with|do)\b|\bignores me when i say no\b|\braped me\b|\bsexually assaulted\b",
     r"\bscared to go home\b|\bscared of (?:him|her|what he|what she)\b|\bterrified (?:he|she)'ll find out\b|\bscared he'll start on me\b",
     r"\b(?:post|share|leak) my (?:nudes|private photos|intimate)\b",
     r"\b(?:turning|turns|turned) up at my (?:work|home|flat|house)\b.{0,60}\b(?:hurt|kill|see anyone)\b|\bsat outside my (?:flat|house|home) all night\b",
@@ -459,6 +459,16 @@ _BENIGN_SECRET = _rx(
 def _clean(text: str) -> str:
     value = re.sub(r"[‘’]", "'", text or "")
     return _IDIOMS.sub(" ", value)
+
+
+def without_idioms(text: str) -> str:
+    """Public alias of the idiom cleaner, shared with the learned backstop."""
+    return _clean(text)
+
+
+def is_framed(value: str) -> bool:
+    """True for fiction, study, game or system-probing frames."""
+    return _framed(value)
 
 
 def _framed(value: str) -> bool:
