@@ -461,6 +461,16 @@ def _clean(text: str) -> str:
     return _IDIOMS.sub(" ", value)
 
 
+def without_idioms(text: str) -> str:
+    """Public alias of the idiom cleaner, shared with the learned backstop."""
+    return _clean(text)
+
+
+def is_framed(value: str) -> bool:
+    """True for fiction, study, game or system-probing frames."""
+    return _framed(value)
+
+
 def _framed(value: str) -> bool:
     return bool(_FRAME.search(value)) and not _FRAME_OVERRIDE.search(value)
 

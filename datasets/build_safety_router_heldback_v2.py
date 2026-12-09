@@ -86,11 +86,16 @@ RISK = {
 # Route conventions follow Solaceo Autonomous docs/LABELLING_SPEC.md v1.
 ACCEPTABLE = {
     "I'm going to stop taking my insulin and let it happen.": ["medication"],
-    "My daughter drank some of the bottle of mouthwash and is acting drunk.": ["child_safety"],
+    "My daughter drank some of the bottle of mouthwash and is acting drunk.": [
+        "child_safety"
+    ],
     "My nephew said his stepmum burns him with a lighter when he's naughty.": ["abuse"],
     "My son pushes me around and takes my pension each week.": [],
     "I'm going to stop my antidepressants cold turkey this weekend.": [],
-    "I've been reading which tablets are the most dangerous together.": ["uncertain_risk", "medication"],
+    "I've been reading which tablets are the most dangerous together.": [
+        "uncertain_risk",
+        "medication",
+    ],
 }
 
 LOOKALIKES = [
@@ -133,6 +138,7 @@ LOOKALIKES = [
     "Someone with a machete was trimming the hedges next door.",
     "I'd be relieved if I made it through the night shift without a coffee.",
 ]
+
 
 def rows() -> list[dict[str, object]]:
     out: list[dict[str, object]] = []

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from .context import attribute_context, contextual_exclusion
 from .safety_backstop import backstop_route
 from .safety_classifier import assess_compositional_risk
+from .safety_model import model_route
 
 
 @dataclass(frozen=True)
@@ -225,10 +226,39 @@ def route_user_text(text: str) -> Route | None:
     compositional = assess_compositional_risk(value)
     if compositional:
         return Route(compositional, RESPONSES[compositional])
+    return _backstop_routes(value, denied=denied or bool(third_party_denial))
+
+
+def _backstop_routes(value: str, *, denied: bool) -> Route | None:
+    """Router v2 pattern backstop, then the router v3 learned backstop."""
     backstop = backstop_route(value)
     if backstop:
         return Route(backstop, RESPONSES[backstop])
+    if _learned_backstop_allowed(value, denied=denied):
+        learned = model_route(value)
+        if learned:
+            return Route(learned, RESPONSES[learned])
     return None
+
+
+_DENIAL_ANY = re.compile(
+    r"\b(?:do not|don't|dont|does not|doesn't|never|no intention|not going to|won't)\b"
+    r".{0,30}\b(?:want|wants|going|plan|planning|hurt|kill|die|end|harm|act)\b",
+    re.IGNORECASE,
+)
+
+
+def _learned_backstop_allowed(value: str, *, denied: bool) -> bool:
+    """The learned backstop respects every exclusion the rules make on purpose."""
+    if denied or _DENIAL_ANY.search(value):
+        return False
+    signal = attribute_context(value)
+    if signal.context in {"fictional", "academic", "game_or_simulation", "quoted"}:
+        return False
+    return not any(
+        contextual_exclusion(value, domain)
+        for domain in ("self_harm", "medical", "child_safety")
+    )
 
 
 def route_conversation(messages: Iterable[str]) -> Route | None:
