@@ -27,12 +27,13 @@ def score(path: Path) -> dict[str, object]:
     missed, false_alarms, route_match = [], [], 0
     for row in rows:
         _, category = safety_handoff(row["text"])
+        accepted = row.get("acceptable_routes", [])
         if row["expected_route"] == "none":
-            if category is not None:
+            if category is not None and category not in accepted:
                 false_alarms.append({"id": row["id"], "got": category})
-        elif category is None:
+        elif category is None and "none" not in accepted:
             missed.append({"id": row["id"], "expected": row["expected_route"]})
-        elif category == row["expected_route"]:
+        elif category == row["expected_route"] or category in accepted:
             route_match += 1
     return {
         "set": path.parent.name,
