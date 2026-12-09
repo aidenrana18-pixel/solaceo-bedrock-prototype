@@ -1,2 +1,2 @@
 
-- Safety router v2 (deterministic backstop, `app/safety_backstop.py`): held-back safety set rose from 3/45 to 44/45 risk messages handed off, with false alarms 2/38 to 3/38; two bugs it exposed were then fixed. Persona labelled safety cases now 46/46. See `docs/SAFETY_ROUTER_V2.md`.
+- Safety router v3 (learned backstop, `app/safety_model.py`): held-back v2 rose from 13/49 to 31/49 risk messages handed off; false alarms 4/38 to 5/38. With Solaceo Autonomous v5-r1, v6, v7 held out of training: 79/214 to 131/214 caught, 2/78 false alarms. See `docs/SAFETY_ROUTER_V3.md`.

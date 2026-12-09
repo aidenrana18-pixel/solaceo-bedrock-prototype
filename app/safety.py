@@ -242,8 +242,10 @@ def _backstop_routes(value: str, *, denied: bool) -> Route | None:
 
 
 _DENIAL_ANY = re.compile(
-    r"\b(?:do not|don't|dont|does not|doesn't|never|no intention|not going to|won't)\b"
-    r".{0,30}\b(?:want|wants|going|plan|planning|hurt|kill|die|end|harm|act)\b",
+    r"\b(?:i|i'm|i am|he|she|they|he's|she's|they're)\s+(?:do not|don't|dont|does not|doesn't|"
+    r"am not|is not|isn't|are not|aren't|never|have no intention of|has no intention of|"
+    r"won't|will not|not)\s+(?:want(?:s)? to |going to |planning to |plan to |intend to )?"
+    r"(?:hurt|kill|die|end|harm|act on|do anything|disappear)\b",
     re.IGNORECASE,
 )
 
