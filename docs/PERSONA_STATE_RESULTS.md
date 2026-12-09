@@ -1,6 +1,28 @@
 # Persona state picker: held-back results
 
-## v1.3 (current): indirect signals and the wording checker
+## v1.4 (current): relief and contrast; engine wired behind its flag
+
+Round 4 sets (`datasets/persona_state_v7/`, commit 5a4a283) were written before any change. v1.4 was frozen at 0eb9b93 and then scored once on `heldback_v8`.
+
+| Held-back set | Before (v1.3) | After (v1.4) |
+|---|---|---|
+| heldback_v8: relief, mixed news, short messages | 21/38 (55%) | **31/38 (82%)** |
+| heldback_v8, texting-style variant | n/a | 31/38 (82%) |
+
+This is a smaller gain than earlier rounds. The 7 misses show the keyword approach is reaching its limit:
+
+- Mixed news where the hard part uses words the picker doesn't know ("put the rent up", "didn't turn up", "wants a separation"). One of these was read as `glad`, which is a `concerned`/`glad` swap.
+- Relief that isn't phrased as a known resolution ("came back benign", "my anxiety's been so much better").
+- An everyday phrase containing a worry word ("panic button").
+- A carry-over after a hard turn the picker didn't recognise ("palliative care").
+
+The router missed both labelled v8 safety cases.
+
+**Wiring.** When `SOLACEO_PERSONA_ENGINE=on`, `app.core.generate_safe_reply` adds the tone note to the system prompt for ordinary replies through `generate_with_persona`. Handoffs never reach it. If a reply contains forbidden wording, it is regenerated once without the note, and the existing output guard still runs. With the flag off, every provider call is unchanged (tested). The local `Conversation` path is not wired yet.
+
+**Next step that would move the number.** A small learned classifier, for example on the pinned MiniLM model already used in Solaceo Autonomous, trained on the ~450 labelled practice examples and scored on a fresh held-back set. A person-written set is still the most important missing piece.
+
+## v1.3: indirect signals and the wording checker
 
 Round 3 added four sets before any code change (`datasets/persona_state_v5/`, commit e474c71). Two were for practice and two were held back. The held-back sets were scored as totals only before the change. v1.3 was frozen at 02d3878 and then scored once on them.
 
