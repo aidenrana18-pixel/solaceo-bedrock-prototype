@@ -12,10 +12,13 @@ tone note to ordinary model replies through generate_with_persona.
 
 from __future__ import annotations
 
+import json
+import math
 import os
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Literal
 
 State = Literal["calm", "warm", "curious", "concerned", "glad"]
@@ -445,8 +448,8 @@ def _signal(raw: str, *, allow_excited: bool = True) -> State | None:
     return None
 
 
-def turn_signal(text: str) -> State | None:
-    """Return the state one user turn signals, or None for no affective signal.
+def rule_signal(text: str) -> State | None:
+    """Return the state the hand-written rules pick for one user turn.
 
     When a message turns on a contrast ("..., but ..."), the part after the
     last contrast decides between concerned and glad: hard news there is
@@ -465,6 +468,103 @@ def turn_signal(text: str) -> State | None:
             if whole == "glad":
                 return "glad"
     return _signal(raw)
+
+
+# Learned mood classifier (scripts/train_persona_classifier.py). Offline,
+# pure Python, loaded from app/persona_model.json. It only ever picks a tone.
+Label = Literal["none", "warm", "curious", "concerned", "glad"]
+LABELS: tuple[Label, ...] = ("none", "warm", "curious", "concerned", "glad")
+MODEL_PATH = Path(__file__).with_name("persona_model.json")
+MODEL_THRESHOLD = 0.8
+_RULE_FEATURES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("hard_health", _HARD_HEALTH),
+    ("relief", _RELIEF),
+    ("hard", _HARD),
+    ("hard_events", _HARD_EVENTS),
+    ("glad", _GLAD),
+    ("glad_extra", _GLAD_EXTRA),
+    ("warm", _WARM),
+    ("warm_first", _WARM_FIRST),
+    ("warm_extra", _WARM_EXTRA),
+    ("curious", _CURIOUS),
+    ("curious_extra", _CURIOUS_EXTRA),
+    ("negated_good", _NEGATED_GOOD),
+    ("negated_relief", _NEGATED_RELIEF),
+    ("positive_idiom", _POSITIVE_IDIOM),
+    ("resolution", _RESOLUTION),
+    ("worry", _WORRY),
+    ("contrast", _CONTRAST),
+)
+_RULES_DECIDE = (_NEGATED_GOOD, _NEGATED_RELIEF, _NEGATED_NEUTRAL, _POSITIVE_IDIOM)
+_WORD = re.compile(r"[a-z']+")
+_model: dict[str, Any] | None = None
+_model_loaded = False
+
+
+def features(text: str) -> list[str]:
+    """Word unigrams and bigrams of the normalised text, plus rule hits."""
+    raw = text or ""
+    norm = normalise(raw)
+    words = _WORD.findall(norm.lower())
+    feats = [f"w:{w}" for w in words]
+    feats += [f"b:{a}_{b}" for a, b in zip(words, words[1:], strict=False)]
+    feats += [
+        f"rule:{name}" for name, pattern in _RULE_FEATURES if pattern.search(norm)
+    ]
+    if _EXCITED.search(raw):
+        feats.append("rule:excited")
+    if "?" in raw:
+        feats.append("rule:question")
+    return sorted(set(feats))
+
+
+def load_model(model: dict[str, Any] | None = None) -> None:
+    """Use the given model dict, or read MODEL_PATH when it exists."""
+    global _model, _model_loaded
+    if model is None and MODEL_PATH.exists():
+        model = json.loads(MODEL_PATH.read_text(encoding="utf-8"))
+    _model = model
+    _model_loaded = True
+
+
+def model_signal(text: str) -> tuple[State | None, float]:
+    """Return the classifier's pick and its probability, or (None, 0.0) with no model."""
+    if not _model_loaded:
+        load_model()
+    if _model is None:
+        return None, 0.0
+    feats = features(text)
+    weights: dict[str, dict[str, float]] = _model["weights"]
+    scores = {
+        label: _model["bias"][label] + sum(weights[label].get(f, 0.0) for f in feats)
+        for label in LABELS
+    }
+    top = max(scores.values())
+    total = sum(math.exp(s - top) for s in scores.values())
+    best = max(LABELS, key=lambda label: scores[label])
+    prob = 1.0 / total
+    state: State | None = None if best == "none" else best
+    return state, prob
+
+
+def combined_signal(text: str, *, threshold: float = MODEL_THRESHOLD) -> State | None:
+    """Model pick when it is confident enough, otherwise the rules' pick.
+
+    Word counts cannot read negation or idioms, so the rules always decide
+    when one of those patterns is present.
+    """
+    norm = normalise(text or "")
+    if any(p.search(norm) for p in _RULES_DECIDE):
+        return rule_signal(text)
+    state, prob = model_signal(text)
+    if _model is not None and prob >= threshold:
+        return state
+    return rule_signal(text)
+
+
+def turn_signal(text: str) -> State | None:
+    """Return the state one user turn signals, or None for no affective signal."""
+    return combined_signal(text)
 
 
 def select_state(user_turns: Sequence[str], *, safety_active: bool) -> PersonaDecision:

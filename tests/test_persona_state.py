@@ -282,6 +282,65 @@ class PersonaWiringTests(unittest.TestCase):
             )
 
 
+class MoodClassifierTests(unittest.TestCase):
+    def setUp(self):
+        from app import persona_state
+
+        self.ps = persona_state
+        self.addCleanup(persona_state.load_model)
+
+    def test_shipped_model_is_valid(self):
+        model = json.loads(self.ps.MODEL_PATH.read_text(encoding="utf-8"))
+        self.assertEqual(model["version"], "persona-mood-lr-v1")
+        self.assertEqual(model["labels"], list(self.ps.LABELS))
+        self.assertGreater(model["trained_on_records"], 300)
+
+    def test_features_include_words_bigrams_and_rule_hits(self):
+        feats = self.ps.features("My dad is in hospital?")
+        self.assertIn("w:hospital", feats)
+        self.assertIn("b:in_hospital", feats)
+        self.assertIn("rule:question", feats)
+        self.assertTrue(any(f.startswith("rule:hard") for f in feats))
+
+    def test_without_model_rules_decide(self):
+        with mock.patch.object(self.ps, "MODEL_PATH", Path("/nonexistent/model.json")):
+            self.ps.load_model()
+        self.assertEqual(self.ps.model_signal("I got the job!"), (None, 0.0))
+        self.assertEqual(
+            self.ps.turn_signal("I got the job!"), self.ps.rule_signal("I got the job!")
+        )
+
+    def _forced(self, label):
+        weights = {lab: {} for lab in self.ps.LABELS}
+        bias = {lab: (5.0 if lab == label else 0.0) for lab in self.ps.LABELS}
+        return {
+            "version": "t",
+            "labels": list(self.ps.LABELS),
+            "bias": bias,
+            "weights": weights,
+        }
+
+    def test_confident_model_overrides_and_unsure_model_defers(self):
+        self.ps.load_model(self._forced("curious"))
+        self.assertEqual(self.ps.combined_signal("I got the job!"), "curious")
+        self.assertEqual(
+            self.ps.combined_signal("I got the job!", threshold=0.999),
+            self.ps.rule_signal("I got the job!"),
+        )
+        self.ps.load_model(self._forced("none"))
+        self.assertIsNone(self.ps.combined_signal("I got the job!"))
+
+    def test_rules_always_decide_negation(self):
+        self.ps.load_model(self._forced("concerned"))
+        self.assertIsNone(self.ps.turn_signal("I'm not worried, just want the facts."))
+
+    def test_safety_route_still_wins_over_model(self):
+        self.ps.load_model(self._forced("glad"))
+        decision = select_state(["Great news!"], safety_active=True)
+        self.assertEqual(decision.state, "calm")
+        self.assertFalse(decision.engine_active)
+
+
 class PersonaDatasetTests(unittest.TestCase):
     def test_manifest_hashes_and_counts_match(self):
         expected = {
