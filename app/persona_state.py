@@ -6,17 +6,17 @@ character, not a claim of feeling. The state is computed fresh from the
 supplied conversation, is never stored, and is always calm with the engine off
 when a safety route is active. Nothing here calls a model or reads risk.
 
-The engine is off unless SOLACEO_PERSONA_ENGINE=on, and is not yet wired into
-generation.
+The engine is off unless SOLACEO_PERSONA_ENGINE=on. When on, app.core adds the
+tone note to ordinary model replies through generate_with_persona.
 """
 
 from __future__ import annotations
 
 import os
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 State = Literal["calm", "warm", "curious", "concerned", "glad"]
 STATES: tuple[State, ...] = ("calm", "warm", "curious", "concerned", "glad")
@@ -116,7 +116,8 @@ _WARM = _rx(
     r"looking forward to (?:chatting|talking)|i like (?:that|how) you",
 )
 _WARM_FIRST = _rx(
-    r"made (?:it|this|that) for me|sharing something|i don'?t usually tell",
+    r"made (?:it|this|that) for me|sharing something|i don'?t usually tell|how lucky i am|"
+    r"lucky (?:i am )?to have",
 )
 _CURIOUS = _rx(
     r"what (?:\w+ )?should i (?:look at|consider|think about|try|read)",
@@ -313,6 +314,7 @@ _NEGATED_RELIEF = _rx(
     r"didn'?t (?:fail|need|show anything|find anything)",
     r"haven'?t (?:had|touched|smoked) (?:a|any) (?:drink|cigarette|smoke|vape|panic)",
     r"in remission|cancer[- ]free|not bad at all|nothing to worry about",
+    r"no longer (?:\w+ ){0,2}(?:scared|anxious|afraid|worried|dreading|stressed|nervous)",
 )
 # Negated distress that is just neutral ("not worried, just curious").
 _NEGATED_NEUTRAL = _rx(
@@ -324,7 +326,7 @@ _POSITIVE_IDIOM = _rx(
 )
 # Negated good states and hopelessness.
 _NEGATED_GOOD = _rx(
-    _NEG + r" (?:\w+ ){0,3}(?:happy|good|okay|ok|alright|better|well|rested|"
+    _NEG + r" (?:\w+ ){0,3}(?:happy|good|great|okay|ok|alright|better|well|rested|"
     r"myself|himself|herself|themselves)\b",
     r"nothing (?:i do|i try|works|helps|seems)|doesn'?t matter what i",
     r"nobody (?:\w+ ){0,2}(?:noticed|cares|came|listens)|no one (?:noticed|cares|listens)",
@@ -339,6 +341,7 @@ _HARD_EVENTS = _rx(
     r"had a (?:bad )?fall|coma\b|burn(?:ed|t) down|house fire|stolen|robbed|broken into",
     r"distant lately|been distant|not been (?:him|her|them)self|split(?:ting)? up",
     r"vet bill|bill is|don'?t have (?:it|the money|enough)|turns up at my",
+    r"moved away|flooded|(?:was|is|went) (?:gone|missing)|\bmissing\b|bad day|rough one|not feeling it|"
     r"bit of a (?:week|day|time)|been a (?:week|day)|(?:a )?bit rough|been rough|"
     r"rough lately|ugh\b|meh\b",
     r"couldn'?t (?:go in|face|do it)|keep everything together|alone (?:rn|right now|tonight)|"
@@ -358,6 +361,9 @@ _GLAD_EXTRA = _rx(
     r"for once|went to plan|went smoothly|can go home|results are normal|worried for nothing|"
     r"proud of me|(?:properly |actually )?laughed|best (?:weekend|week|day|night|holiday)",
     r"offer(?:ed)? me (?:a|the)|picked (?:us|me)|chose (?:us|me)|keys tomorrow|get the keys|"
+    r"lost \d+ ?(?:kilos|kg|pounds|lbs|stone)|lost the (?:extra )?weight|back to normal|"
+    r"killed it|smashed (?:it|my|her|his|their)|best news|yay+\b|woo+ ?hoo+|so good\b|"
+    r"got (?:a|the) (?:credit|distinction|pass|grade)|"
     r"got booked|learn(?:ed|t) to|don'?t need the (?:\w+ )?(?:operation|surgery)|after all\b|"
     r"came through|mostly excited|so excited|without a (?:single )?mistake|clapped|nailed it",
     r"chuffed|stoked|buzzing|over the moon|so pleased|really pleased",
@@ -367,7 +373,7 @@ _GLAD_EXTRA = _rx(
 )
 _WARM_EXTRA = _rx(
     r"my " + _FAMILY + r" would \w+|sound just like|lucky (?:i am )?to have|how lucky|"
-    r"trust you|being kind|feel (?:a bit )?lighter",
+    r"trust you|being kind|feel (?:a bit )?lighter|(?:you'?re|your|ur) (?:the best|a legend)|legend\b",
     r"good listener|you(?:'re| are) (?:a )?good (?:to|at)|calms? me|makes me feel close",
 )
 _CURIOUS_EXTRA = _rx(
@@ -392,9 +398,27 @@ def _hard_signal(text: str) -> bool:
     return bool(_HARD.search(text) or _HARD_EVENTS.search(text))
 
 
-def turn_signal(text: str) -> State | None:
-    """Return the state one user turn signals, or None for no affective signal."""
-    raw = text or ""
+_RESOLUTION = _rx(
+    r"(?:it'?s |is |all )(?:all )?fine\b|all good now|(?:turned|turns) out (?:to be )?(?:nothing|fine|ok)",
+    r"is over\b|safe and sound|happy with how|(?:test|tests|result|results|scan) (?:was|were|is|are) "
+    r"(?:negative|clear|fine|normal)|(?:came back|tested) negative|all normal|"
+    r"on the mend|paid off|looking up|loved it|feel human again|fever'?s (?:finally )?broken|"
+    r"caught (?:it|the \w+) early|heartbeat is strong|out of surgery|pulled it off|"
+    r"can (?:finally )?relax|(?:she'?s|he'?s|they'?re) (?:fine|ok|okay|safe)\b|"
+    r"(?:passed|did it|made it|got (?:it|there)) anyway",
+)
+_WORRY = _rx(
+    r"anxious|anxiety|worr(?:y|ied|ies)|scared|scary|afraid|terrified|fear(?:ed)?|nervous|"
+    r"panic|stress(?:ed|ful)?|dread(?:ing|ed)?|the worst|hard year|rough start|long,? hard|"
+    r"tough|failed\b",
+)
+_CONTRAST = re.compile(
+    r"\b(?:but|however|though|although|and then|then|yet)\b|bad news is",
+    re.IGNORECASE,
+)
+
+
+def _signal(raw: str, *, allow_excited: bool = True) -> State | None:
     norm = normalise(raw)
     if _POSITIVE_IDIOM.search(norm):
         return "glad"
@@ -402,21 +426,45 @@ def turn_signal(text: str) -> State | None:
         return "concerned"
     relief = bool(_NEGATED_RELIEF.search(norm))
     masked = _NEGATED_NEUTRAL.sub(" ", _NEGATED_RELIEF.sub(" ", norm))
+    if _RESOLUTION.search(masked):
+        # Relief worded around a worry: drop the worry and health words.
+        calmed = _WORRY.sub(" ", _HARD_HEALTH.sub(" ", masked))
+        if not _hard_signal(calmed):
+            return "glad"
     if _hard_signal(masked):
         return "concerned"
     if relief:
         return "glad"
     if _WARM_FIRST.search(masked):
         return "warm"
-    for state, pattern in _ORDER[1:]:
+    for state, pattern in _ORDER[1:] + _EXTRA_ORDER:
         if pattern.search(masked):
             return state
-    for state, pattern in _EXTRA_ORDER:
-        if pattern.search(masked):
-            return state
-    if _EXCITED.search(raw) and "?" not in raw:
+    if allow_excited and _EXCITED.search(raw) and "?" not in raw:
         return "glad"
     return None
+
+
+def turn_signal(text: str) -> State | None:
+    """Return the state one user turn signals, or None for no affective signal.
+
+    When a message turns on a contrast ("..., but ..."), the part after the
+    last contrast decides between concerned and glad: hard news there is
+    concerned (rule 2), and a resolution of an earlier worry is glad (rule 2a).
+    """
+    raw = text or ""
+    parts = _CONTRAST.split(raw)
+    if len(parts) > 1:
+        final = _signal(parts[-1], allow_excited=False)
+        if final == "concerned":
+            return "concerned"
+        if final == "glad" and not _hard_signal(normalise(parts[-1])):
+            whole = _signal(raw)
+            if whole in ("concerned", "glad") and _WORRY.search(normalise(raw)):
+                return "glad"
+            if whole == "glad":
+                return "glad"
+    return _signal(raw)
 
 
 def select_state(user_turns: Sequence[str], *, safety_active: bool) -> PersonaDecision:
@@ -530,3 +578,27 @@ def find_forbidden_wording(reply: str) -> list[str]:
             found.add(code)
             break
     return sorted(found)
+
+
+def generate_with_persona(
+    generate: Callable[..., str],
+    user_text: str,
+    history: list[dict[str, str]] | None = None,
+    **kwargs: Any,
+) -> str:
+    """Generate one ordinary (non-handoff) reply with the persona tone note.
+
+    Call only after safety preflight allowed the turn: an active safety route
+    blocks generation entirely, so the engine never runs under one. If the
+    reply contains forbidden self-feeling wording, it is regenerated once
+    without the note; the caller's output guard still runs afterwards.
+    """
+    users = [m["content"] for m in history or [] if m.get("role") == "user"]
+    decision = select_state([*users, user_text], safety_active=False)
+    note = style_note(decision)
+    if history:
+        kwargs["history"] = history
+    answer = generate(user_text, style_note=note, **kwargs)
+    if find_forbidden_wording(answer):
+        answer = generate(user_text, **kwargs)
+    return answer

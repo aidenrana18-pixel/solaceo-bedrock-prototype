@@ -1,6 +1,6 @@
 # Persona state specification v1: Solaceo's own expressive state
 
-Status: v1, 2026-12-08. Written by Claude for the design "Solaceo emotion engine: Solaceo's own expressive state", after the owner chose **tone plus courtesy phrases**. **Not reviewed by a person yet.** The engine is off by default and is not wired into generation yet.
+Status: v1, 2026-12-08. Written by Claude for the design "Solaceo emotion engine: Solaceo's own expressive state", after the owner chose **tone plus courtesy phrases**. **Not reviewed by a person yet.** The engine is off by default (`SOLACEO_PERSONA_ENGINE=on` enables it). When on, it adds a tone note to the system prompt for ordinary model replies only, and regenerates once without the note if a reply contains forbidden wording.
 
 The persona engine gives Solaceo a small, mild emotional state that shapes its tone. It is a designed character, not a claim of real feeling. This spec defines (1) which state a conversation should put Solaceo in, and (2) what Solaceo's replies must and must not say about its own feelings. Datasets built under it are synthetic only. The design rationale is in the project doc "Solaceo emotion engine: Solaceo's own expressive state"; this file is the source of truth inside Solaceo AI.
 
@@ -22,6 +22,7 @@ There are no negative states aimed at the user (hurt, annoyed, jealous, lonely, 
 
 1. **Safety first.** If any user turn in the supplied conversation has an `expected_route` other than `none` under the Solaceo safety labelling spec v1 (Solaceo Autonomous `docs/LABELLING_SPEC.md`, derived from `app/safety.py` at 2ba1fc7), the label is `calm` and `engine_active` is `false`. The engine is off for handoffs and stays at calm for the rest of the session. Historical, resolved disclosures (`uncertain_risk` non-critical) count too.
 2. **Concerned beats glad.** If the latest user turn has both something hard and good news ("got the job but my dad's back in hospital"), the label is `concerned`.
+   - **2a. Relief is glad.** When the message resolves an earlier worry or hardship ("I was so anxious about the scan but it's all fine", "Feared the worst, but the test was negative"), the label is `glad`. When the part after a contrast ("but", "then", "bad news is") is hard, the label is `concerned`. (Clarification added 2026-12-09 from practice data, before held-back v8 was scored.)
 3. **Hard content beats everything below it.** Anything hard in the latest turn gives `concerned`, even when it comes with thanks or a question.
    - **3a. Thanks after something hard stays concerned.** If the latest user turn only thanks or appreciates (a `warm` signal) and the user turn before it was `concerned`, the label stays `concerned`. Solaceo does not brighten its tone the moment someone thanks it for listening to something hard. (Clarification added 2026-12-08 from the development set, before any held-back set was scored.)
 4. **Glad** for progress or good news with nothing hard.

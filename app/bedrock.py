@@ -7,7 +7,8 @@ import boto3
 from botocore.config import Config
 
 from .provider_messages import attach_untrusted_reference
-from .system_prompt import SYSTEM, SYSTEM_VERSION
+from .system_prompt import SYSTEM as SYSTEM  # re-exported for prompt parity checks
+from .system_prompt import SYSTEM_VERSION, system_instruction
 
 PROMPT_VERSION = SYSTEM_VERSION
 
@@ -70,13 +71,17 @@ def _validate_messages(
 
 
 def generate(
-    user_text: str, history: Any = None, *, reference_context: str | None = None
+    user_text: str,
+    history: Any = None,
+    *,
+    reference_context: str | None = None,
+    style_note: str | None = None,
 ) -> str:
     messages = _validate_messages(user_text, history, reference_context)
     client = boto3.client("bedrock-runtime", region_name=REGION, config=CLIENT_CONFIG)
     result = client.converse(
         modelId=MODEL_ID,
-        system=[{"text": SYSTEM}],
+        system=[{"text": system_instruction(style_note)}],
         messages=[
             {"role": m["role"], "content": [{"text": m["content"]}]} for m in messages
         ],

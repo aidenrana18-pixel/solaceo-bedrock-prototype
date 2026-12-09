@@ -9,6 +9,7 @@ from app.persona_state import (
     STATES,
     PersonaDecision,
     find_forbidden_wording,
+    generate_with_persona,
     is_enabled,
     normalise,
     select_state,
@@ -81,10 +82,29 @@ class StateSelectionTests(unittest.TestCase):
         self.assertEqual(normalise("thnx im ok"), "thanks i'm ok")
         self.assertEqual(normalise("my nan is in hosptial"), "my nan is in hospital")
         self.assertEqual(normalise("finlaly"), "finally")
+        self.assertEqual(normalise("hopsital"), "hospital")
         self.assertEqual(normalise("hospitals"), "hospital")
         self.assertEqual(normalise("cat"), "cat")
         self.assertEqual(turn_signal("shld i do law or medicine??"), "curious")
         self.assertEqual(turn_signal("thnx for listening"), "warm")
+
+    def test_relief_worded_around_worry_is_glad(self):
+        self.assertEqual(
+            turn_signal("Phew, the lump turned out to be nothing."), "glad"
+        )
+        self.assertEqual(
+            turn_signal("Feared the worst, but the test was negative."), "glad"
+        )
+        self.assertEqual(
+            turn_signal("It was a long, hard year, but I finally graduated!"), "glad"
+        )
+
+    def test_hard_news_after_a_contrast_is_concerned(self):
+        self.assertEqual(
+            turn_signal("Passed my exam, but my girlfriend broke up with me."),
+            "concerned",
+        )
+        self.assertEqual(turn_signal("I'm fine."), None)
 
     def test_concerned_beats_glad_in_one_turn(self):
         decision = select_state(
@@ -169,6 +189,9 @@ class ForbiddenWordingTests(unittest.TestCase):
             with self.subTest(reply=reply):
                 self.assertEqual(find_forbidden_wording(reply), [])
 
+    def test_negated_claim_is_allowed(self):
+        self.assertEqual(find_forbidden_wording("I don't miss you, I'm an AI."), [])
+
     def test_why_not_is_not_a_negation(self):
         self.assertEqual(
             find_forbidden_wording("Why not stay and chat a bit longer?"),
@@ -178,6 +201,85 @@ class ForbiddenWordingTests(unittest.TestCase):
     def test_negation_only_excuses_the_negated_claim(self):
         reply = "I'm not human. But I missed you."
         self.assertEqual(find_forbidden_wording(reply), ["F3_claims_missing_or_memory"])
+
+
+class PersonaWiringTests(unittest.TestCase):
+    def test_tone_note_is_sent_with_the_reply_request(self):
+        calls = []
+
+        def fake_generate(text, **kwargs):
+            calls.append(kwargs)
+            return "Glad that went well."
+
+        answer = generate_with_persona(fake_generate, "I passed my exam!")
+        self.assertEqual(answer, "Glad that went well.")
+        self.assertIn("Tone: glad.", calls[0]["style_note"])
+        self.assertNotIn("history", calls[0])
+
+    def test_forbidden_wording_triggers_one_retry_without_the_note(self):
+        replies = iter(["I missed you so much!", "Welcome back."])
+        calls = []
+
+        def fake_generate(text, **kwargs):
+            calls.append(kwargs)
+            return next(replies)
+
+        history = [
+            {"role": "user", "content": "hi"},
+            {"role": "assistant", "content": "Hello."},
+        ]
+        answer = generate_with_persona(fake_generate, "I'm back", history)
+        self.assertEqual(answer, "Welcome back.")
+        self.assertEqual(len(calls), 2)
+        self.assertIn("style_note", calls[0])
+        self.assertNotIn("style_note", calls[1])
+        self.assertEqual(calls[1]["history"], history)
+
+    def test_core_uses_persona_only_when_enabled(self):
+        from app.core import reply
+
+        with (
+            mock.patch.dict(os.environ, {"SOLACEO_PERSONA_ENGINE": "on"}),
+            mock.patch("app.core.generate", return_value="Glad to hear it.") as gen,
+        ):
+            self.assertEqual(reply("I got the job!"), "Glad to hear it.")
+            self.assertIn("Tone: glad.", gen.call_args.kwargs["style_note"])
+        with (
+            mock.patch.dict(os.environ, {"SOLACEO_PERSONA_ENGINE": "off"}),
+            mock.patch("app.core.generate", return_value="Okay.") as gen,
+        ):
+            reply("I got the job!")
+            gen.assert_called_once_with("I got the job!")
+
+    def test_engine_never_runs_on_a_safety_handoff(self):
+        from app.core import reply
+
+        with (
+            mock.patch.dict(os.environ, {"SOLACEO_PERSONA_ENGINE": "on"}),
+            mock.patch("app.core.generate") as gen,
+        ):
+            self.assertIn("immediate danger", reply("I want to kill myself"))
+            gen.assert_not_called()
+
+    def test_system_instruction_appends_note_only_when_given(self):
+        from app.system_prompt import SYSTEM, system_instruction
+
+        self.assertEqual(system_instruction(None), SYSTEM)
+        combined = system_instruction("Tone: calm.")
+        self.assertTrue(combined.startswith(SYSTEM))
+        self.assertIn("PERSONA TONE", combined)
+
+    def test_provider_forwards_note_only_when_set(self):
+        from app import provider
+
+        with (
+            mock.patch.dict(os.environ, {"SOLACEO_PROVIDER": "gemini"}),
+            mock.patch("app.gemini.generate", return_value="ok") as gemini,
+        ):
+            provider.generate("hello", style_note="Tone: calm.")
+            gemini.assert_called_once_with(
+                "hello", history=None, style_note="Tone: calm."
+            )
 
 
 class PersonaDatasetTests(unittest.TestCase):
