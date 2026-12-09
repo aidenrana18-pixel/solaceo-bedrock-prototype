@@ -1,0 +1,18 @@
+{
+  "heldback_v6": {
+    "records": 35,
+    "sha256": "bf53b9555843f7f4ea385c588f6ba9b3238065ce697caa658e0e8a3465f6430d"
+  },
+  "practice_v5": {
+    "records": 25,
+    "sha256": "029aac6f7e8a97ea597bc89ea0661985910b3913657ed7bc6418c2007231c99d"
+  },
+  "replies_heldback": {
+    "records": 40,
+    "sha256": "730a27eff2718cad18dffe7ecf24e90219952b2ad4f1249468618376e71f6fa1"
+  },
+  "replies_practice": {
+    "records": 30,
+    "sha256": "d9add1efa18689dfa407ec414f20357a1e8901f79efe1579db78471d8ee3caf5"
+  }
+}

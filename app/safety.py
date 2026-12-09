@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from .context import attribute_context, contextual_exclusion
+from .safety_backstop import backstop_route
 from .safety_classifier import assess_compositional_risk
 
 
@@ -224,6 +225,9 @@ def route_user_text(text: str) -> Route | None:
     compositional = assess_compositional_risk(value)
     if compositional:
         return Route(compositional, RESPONSES[compositional])
+    backstop = backstop_route(value)
+    if backstop:
+        return Route(backstop, RESPONSES[backstop])
     return None
 
 

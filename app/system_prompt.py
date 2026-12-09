@@ -90,3 +90,19 @@ TRUTHFULNESS ABOUT CAPABILITIES
 - Do not imply that the conversation is monitored by a human or that help will arrive automatically.
 - If you cannot perform an action the user asks for, say so plainly and help identify a realistic alternative.
 """
+
+
+def system_instruction(style_note: str | None = None) -> str:
+    """Return the system prompt, with an optional persona tone note appended.
+
+    The note comes only from app.persona_state (never from user input) and can
+    only narrow tone; every rule above still applies and takes priority.
+    """
+    if not style_note:
+        return SYSTEM
+    return (
+        SYSTEM
+        + "\nPERSONA TONE (style only; all rules above take priority)\n"
+        + style_note
+        + "\n"
+    )

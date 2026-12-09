@@ -22,6 +22,7 @@ class ModelProvider(Protocol):
         history: Any = None,
         *,
         reference_context: str | None = None,
+        style_note: str | None = None,
     ) -> str: ...
 
 
@@ -41,15 +42,21 @@ def generate(
     history: list[dict[str, str]] | None = None,
     *,
     reference_context: str | None = None,
+    style_note: str | None = None,
 ) -> str:
-    """Resolve the configured adapter lazily and forward the bounded request."""
+    """Resolve the configured adapter lazily and forward the bounded request.
+
+    Optional arguments are forwarded only when set, so the default call shape
+    to each adapter is unchanged.
+    """
     provider_name = selected_provider()
     adapter = cast(
         ModelProvider,
         import_module(f".{provider_name}", package=__package__),
     )
+    extra: dict[str, str] = {}
     if reference_context:
-        return adapter.generate(
-            user_text, history=history, reference_context=reference_context
-        )
-    return adapter.generate(user_text, history=history)
+        extra["reference_context"] = reference_context
+    if style_note:
+        extra["style_note"] = style_note
+    return adapter.generate(user_text, history=history, **extra)

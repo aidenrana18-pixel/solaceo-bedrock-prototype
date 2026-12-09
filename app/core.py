@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from .crisis_resources import format_resources_for_handoff, lookup_resources
 from .input_validation import normalize_message
+from .persona_state import generate_with_persona
+from .persona_state import is_enabled as persona_enabled
 from .provider import generate
 from .safety import RESPONSES, Route
 from .safety_pipeline import DEFAULT_PIPELINE
@@ -58,11 +60,12 @@ def generate_safe_reply(
     """Run provider and output guard after an entry point has completed preflight."""
     try:
         normalized_message = normalize_message(user_text)
-        answer = (
-            generate(normalized_message, history=history)
-            if history
-            else generate(normalized_message)
-        )
+        if persona_enabled():
+            answer = generate_with_persona(generate, normalized_message, history)
+        elif history:
+            answer = generate(normalized_message, history=history)
+        else:
+            answer = generate(normalized_message)
     except Exception:
         DEFAULT_PIPELINE.record_provider_error()
         raise

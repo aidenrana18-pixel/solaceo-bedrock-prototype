@@ -15,6 +15,7 @@ for source in (ROOT / "app").glob("*.py"):
     shutil.copy2(source, TARGET / "app" / source.name)
 for name in ("knowledge_registry.jsonl", "crisis_resources.json"):
     shutil.copy2(ROOT / "datasets" / name, TARGET / "datasets" / name)
+shutil.copy2(ROOT / "app" / "persona_model.json", TARGET / "app" / "persona_model.json")
 shutil.copy2(ROOT / "requirements.txt", TARGET / "requirements.txt")
 print(f"Prepared Lambda source: {TARGET}")
 print(f"Python modules: {len(list((TARGET / 'app').glob('*.py')))}")

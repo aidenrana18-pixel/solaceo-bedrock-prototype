@@ -12,7 +12,8 @@ from urllib.request import Request, urlopen
 
 from .configuration import load_local_env
 from .provider_messages import attach_untrusted_reference
-from .system_prompt import SYSTEM, SYSTEM_VERSION
+from .system_prompt import SYSTEM as SYSTEM  # re-exported for prompt parity checks
+from .system_prompt import SYSTEM_VERSION, system_instruction
 
 PROMPT_VERSION = SYSTEM_VERSION
 
@@ -76,7 +77,11 @@ def _validate_messages(
 
 
 def generate(
-    user_text: str, history: Any = None, *, reference_context: str | None = None
+    user_text: str,
+    history: Any = None,
+    *,
+    reference_context: str | None = None,
+    style_note: str | None = None,
 ) -> str:
     api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
@@ -84,7 +89,7 @@ def generate(
     contents = _validate_messages(user_text, history, reference_context)
     payload = json.dumps(
         {
-            "systemInstruction": {"parts": [{"text": SYSTEM}]},
+            "systemInstruction": {"parts": [{"text": system_instruction(style_note)}]},
             "contents": contents,
             "generationConfig": {
                 "maxOutputTokens": 260,
