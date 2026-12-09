@@ -334,6 +334,12 @@ class MoodClassifierTests(unittest.TestCase):
         self.ps.load_model(self._forced("concerned"))
         self.assertIsNone(self.ps.turn_signal("I'm not worried, just want the facts."))
 
+    def test_model_never_turns_concerned_into_glad(self):
+        self.ps.load_model(self._forced("glad"))
+        text = "They found a lump and want more tests."
+        self.assertEqual(self.ps.rule_signal(text), "concerned")
+        self.assertEqual(self.ps.combined_signal(text), "concerned")
+
     def test_safety_route_still_wins_over_model(self):
         self.ps.load_model(self._forced("glad"))
         decision = select_state(["Great news!"], safety_active=True)

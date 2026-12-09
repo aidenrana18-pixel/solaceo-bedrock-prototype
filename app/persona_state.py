@@ -475,7 +475,7 @@ def rule_signal(text: str) -> State | None:
 Label = Literal["none", "warm", "curious", "concerned", "glad"]
 LABELS: tuple[Label, ...] = ("none", "warm", "curious", "concerned", "glad")
 MODEL_PATH = Path(__file__).with_name("persona_model.json")
-MODEL_THRESHOLD = 0.8
+MODEL_THRESHOLD = 0.0
 _RULE_FEATURES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("hard_health", _HARD_HEALTH),
     ("relief", _RELIEF),
@@ -551,15 +551,18 @@ def combined_signal(text: str, *, threshold: float = MODEL_THRESHOLD) -> State |
     """Model pick when it is confident enough, otherwise the rules' pick.
 
     Word counts cannot read negation or idioms, so the rules always decide
-    when one of those patterns is present.
+    when one of those patterns is present. The model never turns the rules'
+    concerned into glad.
     """
     norm = normalise(text or "")
     if any(p.search(norm) for p in _RULES_DECIDE):
         return rule_signal(text)
     state, prob = model_signal(text)
-    if _model is not None and prob >= threshold:
-        return state
-    return rule_signal(text)
+    if _model is None or prob < threshold:
+        return rule_signal(text)
+    if state == "glad" and rule_signal(text) == "concerned":
+        return "concerned"  # spec rule 2: concerned beats glad
+    return state
 
 
 def turn_signal(text: str) -> State | None:
