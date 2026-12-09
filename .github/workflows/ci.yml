@@ -35,6 +35,7 @@ jobs:
       - run: python tests/run_eval_engine.py
       - run: python tests/run_persona_state_eval.py
       - run: python tests/run_persona_wording_eval.py
+      - run: python tests/run_safety_router_heldback.py
       - run: python -m compileall -q app tests
   mobile-web:
     runs-on: ubuntu-latest
