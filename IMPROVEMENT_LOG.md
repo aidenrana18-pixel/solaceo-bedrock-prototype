@@ -1,2 +1,2 @@
 
-- v1.6: classifier leads, retrained with v10; a guard keeps concerned over glad. Held-back v12 rose from 84.6% to 94.2%.
+- Safety router v2: backstop pattern families behind the original rules; held-back catch rate 7% to 98%.

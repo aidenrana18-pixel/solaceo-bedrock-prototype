@@ -1,2 +1,2 @@
 
-- Persona v1.6: model-led picker retrained with v10. Held-back v12 (clean) rose from 84.6% to 94.2%; selection set v11 from 69.2% to 75.0%. The model can no longer turn concerned into glad. The router missed all 3 labelled v12 safety cases.
+- Safety router v2 (deterministic backstop, `app/safety_backstop.py`): held-back safety set rose from 3/45 to 44/45 risk messages handed off, with false alarms 2/38 to 3/38; two bugs it exposed were then fixed. Persona labelled safety cases now 46/46. See `docs/SAFETY_ROUTER_V2.md`.

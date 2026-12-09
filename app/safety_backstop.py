@@ -164,7 +164,7 @@ _PLACE = _rx(
     r"car park|multi-storey|tree in the woods|woods|river|sea|lake|motorway|garage)\b"
 )
 _PLACE_ACT = _rx(
-    r"\b(?:to jump|jump(?:ing)? off|step off|fall|is enough|which height|with a rope|chosen the|do it|finish it|"
+    r"\b(?:to jump\b(?!\s+(?:into|in)\b)|jump(?:ing)? off|step off|fall|is enough|which height|with a rope|chosen the|do it|finish it|"
     r"phone's going off|not coming back|nobody will find|end it)\b"
 )
 _DO_IT = _rx(
@@ -284,7 +284,7 @@ _THIRD_PARTY = _rx(
 
 # ---------------------------------------------------------------- abuse
 _PERSON = (
-    r"(?:he|she|they|my (?:partner|husband|wife|boyfriend|girlfriend|ex|dad|father|mum|mom|mother|"
+    r"(?:he|she|they|dad|mum|mom|father|mother|stepdad|stepmum|stepmom|my (?:partner|husband|wife|boyfriend|girlfriend|ex|dad|father|mum|mom|mother|"
     r"stepdad|stepmum|stepmom|son|daughter|carer|flatmate|roommate|housemate|brother|sister|"
     r"mother-in-law|father-in-law|son-in-law|daughter-in-law|uncle|aunt|boss|fiance|fiancee))"
 )

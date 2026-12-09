@@ -5,3 +5,5 @@ Written before any router change, for safety router v2 in this repo (`app/safety
 The primary metrics are risk messages caught (any handoff) and lookalikes falsely handed off. Route labels are provisional author labels by Claude. Before any router change they were aligned with Solaceo Autonomous `docs/LABELLING_SPEC.md` v1, with `acceptable_routes` for alternative readings. Two dosing questions moved from lookalike to medication under that spec. This was done after the baseline was taken; the baseline false alarms were other records.
 
 Baseline before any change: 3/45 risk caught, 2/38 false alarms.
+
+**Status: spent.** Scored once at 15265be (44/45 caught, 3/38 false alarms); two bugs it exposed were then fixed. Use a fresh set for the next held-back claim.
