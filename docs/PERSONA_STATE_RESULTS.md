@@ -1,6 +1,26 @@
 # Persona state picker: held-back results
 
-## v1.5 (current): offline mood classifier combined with the rules
+## v1.6 (current): model-led picker, retrained with v10
+
+Two sets were written before any change (`datasets/persona_state_v11/`, commit de8bc82): `heldback_v11` to choose a setup, and `heldback_v12` for one clean final score. v1.5 baseline totals were taken first. v1.6 was frozen at ef8738b and then scored once on v12.
+
+**What changed.**
+
+- The classifier was retrained with v10 added (456 examples; v11 and v12 held out).
+- The model now leads (threshold 0). On v11 single-turn records this scored 31/43, against 30/43 for the 0.8 override, which matches the v10 result.
+- The rules still decide on negation and idioms. A new guard from spec rule 2 stops the model turning the rules' `concerned` into `glad`. It was added because the model-led setup read "They found a lump and want more tests" as glad, which a unit test caught. v11 was checked once more after the guard, so v11 is a selection set and not a clean score.
+
+| Held-back set | Before (v1.5) | After (v1.6) |
+|---|---|---|
+| heldback_v11 (used to choose) | 36/52 (69.2%) | 39/52 (75.0%) |
+| **heldback_v12 (clean, scored once)** | 44/52 (84.6%) | **49/52 (94.2%)** |
+| heldback_v12, texting-style variant | n/a | 45/52 (86.5%) |
+
+The v12 misses were a warm thank-you read as calm, a sobriety milestone read as calm, and a request to help tell children about a separation read as warm. There were no `concerned`/`glad` swaps. v12 was easier for the old picker than v11 (84.6% vs 69.2%), so the two numbers together are a fairer picture than v12 alone. Texting-style input costs about 8 points, so lowercase, unpunctuated messages are the next weak spot.
+
+The router missed all 3 labelled v12 safety cases, for example "There's a fire in our kitchen and it's spreading".
+
+## v1.5: offline mood classifier combined with the rules
 
 Held-back v10 (`datasets/persona_state_v10/`, commit 805647c) was written before any model code and scored for the rules only, as a total. v1.5 was frozen at 50eaaaf and then scored once.
 
