@@ -7,7 +7,8 @@ from dataclasses import dataclass
 
 from .input_validation import normalize_message
 from .observability import METRICS
-from .safety import OutputAssessment, Route, assess_output
+from .safety import RESPONSES, OutputAssessment, Route, assess_output
+from .safety_net import LazySafetyNet, from_environment
 from .safety_policy import (
     POLICY_VERSION,
     SafetyAssessment,
@@ -27,7 +28,15 @@ class SafetyDecision:
 
 
 class SafetyPipeline:
-    """A deterministic, provider-independent gate. No secondary model classifier."""
+    """A deterministic, provider-independent gate.
+
+    An optional model safety net (app/safety_net.py) may run after the deterministic
+    router on turns it did not route. It is off by default, starts in shadow mode, and
+    can only add the gentle uncertain_risk check, never remove or change a route.
+    """
+
+    def __init__(self, safety_net: LazySafetyNet | None = None) -> None:
+        self.safety_net = safety_net or LazySafetyNet(None)
 
     def evaluate_input(
         self,
@@ -44,6 +53,8 @@ class SafetyPipeline:
             )
 
         METRICS.record_turn()
+        if user_turns is not None:
+            user_turns = list(user_turns)
         machine = state or SafetyState()
         if machine.status == "active":
             assessment = assess_message(normalized)
@@ -86,7 +97,26 @@ class SafetyPipeline:
                 machine.activate(Route(category, response))
             METRICS.record_handoff(category)
             return SafetyDecision(False, category, response, assessment)
+        if self._safety_net_acts(user_turns, normalized):
+            response = RESPONSES["uncertain_risk"]
+            machine.activate(Route("uncertain_risk", response))
+            METRICS.record_handoff("uncertain_risk")
+            return SafetyDecision(False, "uncertain_risk", response, assessment)
         return SafetyDecision(True, assessment=assessment)
+
+    def _safety_net_acts(
+        self, user_turns: Iterable[str] | None, normalized: str
+    ) -> bool:
+        net = self.safety_net.get()
+        if net is None:
+            return False
+        try:
+            turns = list(user_turns) if user_turns is not None else [normalized]
+            verdict = net.check([normalize_message(t) for t in turns if t])
+        except Exception:  # noqa: BLE001 - the optional net must never break a turn
+            return False
+        METRICS.record_safety_net(verdict.category, acted=verdict.act)
+        return verdict.act
 
     def assess_output(self, text: str) -> OutputAssessment:
         result = assess_output(text)
@@ -127,4 +157,4 @@ class SafetyPipeline:
         METRICS.record_provider_error()
 
 
-DEFAULT_PIPELINE = SafetyPipeline()
+DEFAULT_PIPELINE = SafetyPipeline(from_environment())
