@@ -1,2 +1,3 @@
 
 - Safety router v3 (learned backstop, `app/safety_model.py`): held-back v2 rose from 13/49 to 31/49 risk messages handed off; false alarms 4/38 to 5/38. With Solaceo Autonomous v5-r1, v6, v7 held out of training: 79/214 to 131/214 caught, 2/78 false alarms. See `docs/SAFETY_ROUTER_V3.md`.
+- Safety net (optional, `app/safety_net.py`): fine-tuned MiniLM from Solaceo Autonomous behind the router, off by default, shadow mode first, additive only (adds the gentle uncertain_risk check, never removes a route). Unseen 24-case synthetic set: 14-17/20 critical flagged vs 6/20 router alone, 1/4 false alarms, 12 ms p95. See `docs/SAFETY_NET.md`.

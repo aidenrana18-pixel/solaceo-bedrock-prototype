@@ -37,6 +37,9 @@ class TelemetryRegistry:
             self._fallbacks = 0
             self._disagreements = 0
             self._transcript_log_errors = 0
+            self._safety_net_checks = 0
+            self._safety_net_flags: dict[str, int] = {}
+            self._safety_net_actions = 0
 
     def record_turn(self) -> None:
         with self._lock:
@@ -70,6 +73,16 @@ class TelemetryRegistry:
         with self._lock:
             self._transcript_log_errors += 1
 
+    def record_safety_net(self, category: str | None, *, acted: bool) -> None:
+        """Content-free: counts checks, would-be flags by category, and flags acted on."""
+        with self._lock:
+            self._safety_net_checks += 1
+            if category is not None:
+                label = category if category in self._CATEGORIES else "unknown"
+                self._safety_net_flags[label] = self._safety_net_flags.get(label, 0) + 1
+            if acted:
+                self._safety_net_actions += 1
+
     def snapshot(self) -> dict[str, object]:
         with self._lock:
             turns = self._turns
@@ -84,6 +97,9 @@ class TelemetryRegistry:
                 "graceful_fallbacks": self._fallbacks,
                 "classifier_disagreements": self._disagreements,
                 "transcript_log_errors_total": self._transcript_log_errors,
+                "safety_net_checks_total": self._safety_net_checks,
+                "safety_net_flags_by_category": dict(self._safety_net_flags),
+                "safety_net_actions_total": self._safety_net_actions,
                 "alerts": [
                     name
                     for name, rate, threshold in (
@@ -105,6 +121,9 @@ class TelemetryRegistry:
                 "ProviderErrors": self._provider_errors,
                 "Fallbacks": self._fallbacks,
                 "TranscriptLogErrors": self._transcript_log_errors,
+                "SafetyNetChecks": self._safety_net_checks,
+                "SafetyNetFlags": sum(self._safety_net_flags.values()),
+                "SafetyNetActions": self._safety_net_actions,
             }
             for category in self._CATEGORIES:
                 values[f"SafetyHandoff_{category}"] = self._handoffs.get(category, 0)
