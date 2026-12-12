@@ -73,3 +73,24 @@ export function regionColor(percent: number | null | undefined): string {
   if (percent >= 50) return "#fbbf24";
   return "#f87171";
 }
+
+// The neural page's own colour for each region, so the list matches the brain.
+export const REGION_COLORS: Record<string, string> = {
+  router: "#00e5ff",
+  backstop: "#d946ef",
+  crisis_recall: "#f43f5e",
+  calm: "#10b981",
+  dev_benchmark: "#e2e8f0",
+  intent: "#f59e0b",
+  heldout: "#3b82f6",
+  gates: "#a78bfa",
+  loop: "#facc15",
+  reply_quality: "#f97316",
+  empathy: "#ec4899",
+  memory: "#84cc16",
+  personality: "#14b8a6",
+};
+
+export function regionHue(region: NeuralRegion): string {
+  return typeof region.percent === "number" ? REGION_COLORS[region.id] || "#00e5ff" : "#4b5262";
+}

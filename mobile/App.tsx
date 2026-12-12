@@ -16,6 +16,8 @@ import {
   clearCloudConfig,
   clearCloudSession,
   loadSavedCloudConfig,
+  signInToSolaceo,
+  isLiveSolaceo,
 } from "./config";
 
 type Screen = "home" | "privacy";
@@ -36,7 +38,13 @@ const STARTER_CHIPS = [
   },
 ];
 
-export default function SolaceoChat() {
+type ChatProps = {
+  // Solaceo Autonomous's overall score, shown on the Mind button in the header.
+  mindPercent?: number | null;
+  onOpenMind?: () => void;
+};
+
+export default function SolaceoChat({ mindPercent = null, onOpenMind }: ChatProps = {}) {
   const initialConfig = getPreviewConfig();
   const [screen, setScreen] = useState<Screen>("home");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -49,7 +57,13 @@ export default function SolaceoChat() {
   const [showServerPanel, setShowServerPanel] = useState(
     !initialConfig.previewToken && !(initialConfig.mode === "cloud" && initialConfig.cloudApiUrl)
   );
-  const [connectionMode, setConnectionMode] = useState<"local" | "cloud">(initialConfig.mode);
+  const [connectionMode, setConnectionMode] = useState<"solaceo" | "local" | "cloud">(
+    initialConfig.mode === "cloud" && !isLiveSolaceo(initialConfig.cloudApiUrl) ? "cloud" : "solaceo"
+  );
+  const [signedIn, setSignedIn] = useState(false);
+  const [accountUser, setAccountUser] = useState("");
+  const [accountPassword, setAccountPassword] = useState("");
+  const [signingIn, setSigningIn] = useState(false);
   const [serverUrl, setServerUrl] = useState(initialConfig.apiBase);
   const [serverToken, setServerToken] = useState(initialConfig.previewToken);
   const [cloudApiUrl, setCloudApiUrl] = useState(initialConfig.cloudApiUrl);
@@ -78,9 +92,12 @@ export default function SolaceoChat() {
 
   useEffect(() => {
     void loadSavedCloudConfig().then((saved) => {
-      if (saved.apiUrl) setCloudApiUrl(saved.apiUrl);
-      setConnectionMode(saved.mode);
-      if (saved.mode === "cloud" && !saved.hasToken) setShowServerPanel(true);
+      const live = saved.mode === "cloud" && isLiveSolaceo(saved.apiUrl);
+      if (saved.apiUrl && !live) setCloudApiUrl(saved.apiUrl);
+      setConnectionMode(saved.mode === "cloud" && !live ? "cloud" : "solaceo");
+      setSignedIn(live && saved.hasToken);
+      if (saved.mode === "cloud" && saved.hasToken) setShowServerPanel(false);
+      else setShowServerPanel(true);
     }).catch(() => {
       setError("Could not read saved cloud connection settings from secure storage.");
     });
@@ -88,12 +105,23 @@ export default function SolaceoChat() {
 
   const saveServerConfig = async () => {
     try {
-      if (connectionMode === "cloud") {
+      if (connectionMode === "solaceo") {
+        setSigningIn(true);
+        try {
+          await signInToSolaceo(accountUser, accountPassword);
+        } finally {
+          setSigningIn(false);
+        }
+        setAccountPassword("");
+        setSignedIn(true);
+      } else if (connectionMode === "cloud") {
         await saveCloudConfig(cloudApiUrl, cloudAccessToken);
+        setSignedIn(false);
         setCloudAccessToken("");
         setServerToken("");
       } else {
         await setPreviewConfig(serverUrl, serverToken);
+        setSignedIn(false);
       }
       setSessionId(newSessionId());
       setMessages([]);
@@ -202,11 +230,24 @@ export default function SolaceoChat() {
           <Pressable onPress={() => setScreen("home")} style={[styles.navItem, screen === "home" && styles.navActive]}>
             <Text style={[styles.navText, screen === "home" && styles.navTextActive]}>Chat</Text>
           </Pressable>
+          {onOpenMind ? (
+            <Pressable
+              onPress={onOpenMind}
+              style={[styles.navItem, styles.mindNav]}
+              accessibilityRole="button"
+              accessibilityLabel="Open Solaceo's mind, the live Solaceo Autonomous brain"
+            >
+              <View style={styles.mindDot} />
+              <Text style={styles.mindText}>
+                Mind{typeof mindPercent === "number" ? ` ${Math.round(mindPercent)}%` : ""}
+              </Text>
+            </Pressable>
+          ) : null}
           <Pressable onPress={() => setScreen("privacy")} style={[styles.navItem, screen === "privacy" && styles.navActive]}>
             <Text style={[styles.navText, screen === "privacy" && styles.navTextActive]}>Privacy</Text>
           </Pressable>
           <Pressable onPress={() => setShowServerPanel((v) => !v)} style={[styles.navItem, showServerPanel && styles.navActive]}>
-            <Text style={[styles.navText, showServerPanel && styles.navTextActive]}>Server</Text>
+            <Text style={[styles.navText, showServerPanel && styles.navTextActive]}>Account</Text>
           </Pressable>
         </View>
       </View>
@@ -216,9 +257,12 @@ export default function SolaceoChat() {
           <ScrollView style={styles.flex} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
             {showServerPanel && (
               <View style={styles.serverCard}>
-                <Text style={styles.cardTitle}>Connection settings</Text>
-                <Text style={styles.cardBody}>Choose the local research preview or the authenticated cloud API.</Text>
+                <Text style={styles.cardTitle}>Connect to Solaceo</Text>
+                <Text style={styles.cardBody}>Sign in to live Solaceo AI, or use the local research preview or your own cloud API.</Text>
                 <View style={styles.connectionModes}>
+                  <Pressable onPress={() => setConnectionMode("solaceo")} style={[styles.modeButton, connectionMode === "solaceo" && styles.modeButtonActive]}>
+                    <Text style={[styles.modeButtonText, connectionMode === "solaceo" && styles.modeButtonTextActive]}>Solaceo AI</Text>
+                  </Pressable>
                   <Pressable onPress={() => setConnectionMode("local")} style={[styles.modeButton, connectionMode === "local" && styles.modeButtonActive]}>
                     <Text style={[styles.modeButtonText, connectionMode === "local" && styles.modeButtonTextActive]}>Local preview</Text>
                   </Pressable>
@@ -226,7 +270,50 @@ export default function SolaceoChat() {
                     <Text style={[styles.modeButtonText, connectionMode === "cloud" && styles.modeButtonTextActive]}>Cloud API</Text>
                   </Pressable>
                 </View>
-                {connectionMode === "local" ? (
+                {connectionMode === "solaceo" ? (
+                  <>
+                    <Text style={styles.cardBody}>
+                      {signedIn
+                        ? "You are signed in to live Solaceo AI. Sign-in lasts 8 hours and is kept in the iOS Keychain."
+                        : "Sign in with your Solaceo owner account. Your password is sent once over HTTPS and is never stored; the app keeps only an 8-hour session in the iOS Keychain."}
+                    </Text>
+                    {!signedIn ? (
+                      <>
+                        <TextInput
+                          value={accountUser}
+                          onChangeText={setAccountUser}
+                          placeholder="Username"
+                          placeholderTextColor="#6c7587"
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          textContentType="username"
+                          style={styles.serverInput}
+                        />
+                        <TextInput
+                          value={accountPassword}
+                          onChangeText={setAccountPassword}
+                          placeholder="Password"
+                          placeholderTextColor="#6c7587"
+                          secureTextEntry
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          textContentType="password"
+                          style={styles.serverInput}
+                        />
+                      </>
+                    ) : (
+                      <Pressable onPress={() => { void clearCloudConfig().then(() => {
+                        setSignedIn(false);
+                        setSessionId(newSessionId());
+                        setMessages([]);
+                        setSafetyLocked(false);
+                        setResetSignal((n) => n + 1);
+                      }); }} style={styles.modeButton}>
+                        <Text style={styles.modeButtonText}>Sign out</Text>
+                      </Pressable>
+                    )}
+                  </>
+                ) : connectionMode === "local" ? (
                   <>
                 <Text style={styles.cardBody}>Enter your Mac URL and local preview token. The token stays in memory only.</Text>
                 <TextInput
@@ -285,9 +372,13 @@ export default function SolaceoChat() {
                     </Pressable>
                   </>
                 )}
-                <Pressable onPress={() => { void saveServerConfig(); }} style={styles.serverSave}>
-                  <Text style={styles.serverSaveText}>Use connection</Text>
-                </Pressable>
+                {!(connectionMode === "solaceo" && signedIn) ? (
+                  <Pressable onPress={() => { void saveServerConfig(); }} disabled={signingIn} style={styles.serverSave}>
+                    <Text style={styles.serverSaveText}>
+                      {connectionMode === "solaceo" ? (signingIn ? "Signing in… (Solaceo may take a minute to wake)" : "Sign in") : "Use connection"}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
             )}
 
@@ -445,6 +536,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    flexWrap: "wrap",
+    rowGap: 8,
   },
   brandRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   brandOrb: { width: 18, height: 18, borderRadius: 6, backgroundColor: "#4fd1c5" },
@@ -465,6 +558,9 @@ const styles = StyleSheet.create({
   navActive: { backgroundColor: "#232732" },
   navText: { color: "#9aa3b2", fontSize: 12, fontWeight: "600" },
   navTextActive: { color: "#eef1f6" },
+  mindNav: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderColor: "rgba(0,229,255,0.35)" },
+  mindDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#00e5ff" },
+  mindText: { color: "#7ee8f5", fontSize: 12, fontWeight: "700" },
   container: { padding: 16, paddingBottom: 32, maxWidth: 640, width: "100%", alignSelf: "center" },
   serverCard: {
     backgroundColor: "#15171c",

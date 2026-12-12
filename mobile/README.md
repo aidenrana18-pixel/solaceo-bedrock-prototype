@@ -42,12 +42,12 @@ App.tsx provides text chat, connection settings and transcript-confirmed on-devi
 ## Native configuration and toolchain verification
 The iOS project is checked in and manually maintained rather than regenerated during CI. Expo Doctor's broad app-config-sync check is therefore intentionally disabled; a focused regression test compares the app.json privacy and speech-recognition permission strings with the native Info.plist. Other Expo Doctor checks, TypeScript typecheck, web export and the full npm dependency audit are run in CI. The latest full dependency audit reported zero vulnerabilities. A local unsigned iOS Simulator build also succeeded after installing the locked CocoaPods dependencies. No app was installed on a physical device, and microphone permission, on-device recognition and speech output still require device testing.
 
-## One app: Solaceo AI, Solaceo Autonomous and the neural map
-`index.ts` registers `Root.tsx`, a three-tab shell:
-1. **Solaceo AI**: the existing chat in `App.tsx`, unchanged apart from its component name.
-2. **Autonomous**: `autonomous/AutonomousScreen.tsx` reads the public `status.json` of the Solaceo Autonomous neural site and shows the overall score, verified runs, registry state and every region. It refreshes every minute while on screen, and on pull-down.
-3. **Neural map**: `autonomous/NeuralMapScreen.tsx` shows the live 3D neural page in a locked-down WebView (`react-native-webview`); links that leave the site open in Safari. The web export uses an iframe instead.
+## One Solaceo: Solaceo AI with Solaceo Autonomous as its mind
+`index.ts` registers `Root.tsx`. The chat (`App.tsx`) is the app. Solaceo Autonomous lives inside it as **Solaceo's mind**, opened from the **Mind** button in the chat header, which shows its live overall score.
 
-The site defaults to `https://solaceo-neural.onrender.com`; set `EXPO_PUBLIC_SOLACEO_NEURAL_BASE` to use another host such as a custom domain. The app only reads aggregate percentages, run ids and timestamps from it and sends nothing.
+- **Chat** signs in to live Solaceo AI with the owner account (Account > Solaceo AI). The app calls the Solaceo website's `/ai/login`, keeps only the 8-hour session it returns in the iOS Keychain, and sends turns to `/ai/chat`, which relays them to the Solaceo chat service with the same signed-history contract as the cloud mode. The password is never stored. Local preview and a custom cloud API are still available.
+- **Solaceo's mind** (`autonomous/MindScreen.tsx`) shows the live 3D brain from the Solaceo Autonomous neural site in a locked-down WebView, with the page's own panels hidden, and the overall score, verified runs, record state and every region natively underneath. Tapping a region in the brain opens it in the list, and tapping one in the list lights it up in the brain. It refreshes every minute while the app is open.
 
-`react-native-webview` is a native module, so after pulling this change run `npx expo run:ios` (it installs the new pod) instead of reusing an old build.
+Hosts: `EXPO_PUBLIC_SOLACEO_LIVE_BASE` (default `https://solaceo-launch-preview.onrender.com`) and `EXPO_PUBLIC_SOLACEO_NEURAL_BASE` (default `https://solaceo-neural.onrender.com`). The neural site only serves aggregate percentages, run ids and timestamps; the app sends nothing to it.
+
+`react-native-webview` is a native module, so build with `npx expo run:ios` (it installs the new pod) rather than reusing an old build or Expo Go.

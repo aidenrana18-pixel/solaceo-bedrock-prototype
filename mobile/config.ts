@@ -48,6 +48,37 @@ function pruneCloudSessions(now = Date.now()): void {
   }
 }
 
+// Live Solaceo AI: the Solaceo website relays chat to the Solaceo chat service with
+// its own service credential. The app signs in as the owner and holds only the
+// short-lived (8 hour) session the site issues, in the platform secure store.
+export const SOLACEO_LIVE_BASE = (
+  process.env.EXPO_PUBLIC_SOLACEO_LIVE_BASE || "https://solaceo-launch-preview.onrender.com"
+).replace(/\/+$/, "");
+export const SOLACEO_LIVE_CHAT_URL = `${SOLACEO_LIVE_BASE}/ai/chat`;
+
+export function isLiveSolaceo(apiUrl: string): boolean {
+  return apiUrl.replace(/\/+$/, "") === SOLACEO_LIVE_CHAT_URL;
+}
+
+export async function signInToSolaceo(username: string, password: string): Promise<void> {
+  if (!username.trim() || !password) throw new Error("Enter your Solaceo username and password.");
+  let response: Response;
+  try {
+    response = await fetch(`${SOLACEO_LIVE_BASE}/ai/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: username.trim(), password }),
+    });
+  } catch {
+    throw new Error("Solaceo could not be reached. It can take a minute to wake up; try again.");
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || typeof data.token !== "string") {
+    throw new Error(data.error || "Sign-in failed. Try again.");
+  }
+  await saveCloudConfig(SOLACEO_LIVE_CHAT_URL, data.token);
+}
+
 export function getPreviewConfig(): {
   mode: ConnectionMode;
   apiBase: string;
@@ -100,7 +131,7 @@ export async function saveCloudConfig(apiUrl: string, accessToken: string): Prom
   const cleanToken = accessToken.trim();
   if (cleanToken) {
     if (cleanToken.split(".").length !== 3) {
-      throw new Error("Enter an OIDC JWT access token. The token is stored in device secure storage.");
+      throw new Error("Enter a valid access token. The token is stored in device secure storage.");
     }
     if (Platform.OS === "web") {
       webMemoryToken = cleanToken;
@@ -216,7 +247,11 @@ export async function postChatTurn(
     throw new Error("This cloud conversation is out of date. Start a new conversation before sending another message.");
   }
   if (response.status === 401 || response.status === 403) {
-    throw new Error("Cloud sign-in expired or was rejected. Paste a fresh OIDC access token in Server settings.");
+    throw new Error(
+      isLiveSolaceo(runtimeCloudApiUrl)
+        ? "Your Solaceo sign-in has expired. Sign in again from the account settings."
+        : "Cloud sign-in expired or was rejected. Paste a fresh OIDC access token in Server settings."
+    );
   }
   if (!response.ok) throw new Error(data.error || "Cloud Solaceo API unavailable.");
   if (
