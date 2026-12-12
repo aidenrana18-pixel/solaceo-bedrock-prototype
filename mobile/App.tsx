@@ -36,7 +36,7 @@ const STARTER_CHIPS = [
   },
 ];
 
-export default function App() {
+export default function SolaceoChat() {
   const initialConfig = getPreviewConfig();
   const [screen, setScreen] = useState<Screen>("home");
   const [messages, setMessages] = useState<Message[]>([]);
