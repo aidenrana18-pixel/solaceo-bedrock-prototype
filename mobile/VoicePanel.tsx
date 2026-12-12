@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { View, Text, Pressable, ActivityIndicator, StyleSheet, TextInput } from "react-native";
 import * as Speech from "expo-speech";
 import { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 import { postChatTurn } from "./config";
+import { FONTS, Palette, useTheme } from "./ui/theme";
 
 type VoicePanelProps = {
   sessionId: string;
@@ -21,6 +22,8 @@ export default function VoicePanel({
   onSafetyLock,
   onClose,
 }: VoicePanelProps) {
+  const { t } = useTheme();
+  const styles = useMemo(() => makeStyles(t), [t]);
   const [active, setActive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [review, setReview] = useState(false);
@@ -247,7 +250,7 @@ export default function VoicePanel({
             accessibilityLabel="Edit recognized speech before sending"
             style={styles.transcriptInput}
             placeholder="Recognized speech will appear here"
-            placeholderTextColor="#6c7587"
+            placeholderTextColor={t.muted}
           />
           <View style={styles.row}>
             <Pressable disabled={busy || !transcriptDraft.trim()} onPress={sendConfirmedTranscript} style={[styles.button, (busy || !transcriptDraft.trim()) && styles.disabled]}>
@@ -263,7 +266,7 @@ export default function VoicePanel({
           <Pressable disabled={busy || safetyLocked} onPress={active ? finish : start} style={[styles.button, (busy || safetyLocked) && styles.disabled]}>
             <Text style={styles.buttonText}>{active ? "Finish & review" : "Start voice"}</Text>
           </Pressable>
-          {busy ? <ActivityIndicator color="#4fd1c5" /> : null}
+          {busy ? <ActivityIndicator color={t.accent} /> : null}
           <Pressable disabled={busy} onPress={stopSpeech} style={styles.secondaryButton}>
             <Text style={styles.secondaryText}>Stop speech</Text>
           </Pressable>
@@ -274,21 +277,23 @@ export default function VoicePanel({
   );
 }
 
-const styles = StyleSheet.create({
-  card: { backgroundColor: "#15171c", borderColor: "rgba(255,255,255,0.1)", borderWidth: 1, padding: 14, borderRadius: 14, marginBottom: 14 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { color: "#eef1f6", fontWeight: "700", fontSize: 13 },
-  close: { color: "#9aa3b2", fontSize: 12, fontWeight: "600" },
-  body: { color: "#9aa3b2", fontSize: 12, lineHeight: 19, marginTop: 6 },
-  status: { color: "#4fd1c5", fontSize: 12, lineHeight: 18, marginTop: 12 },
-  review: { marginTop: 12 },
-  reviewTitle: { color: "#eef1f6", fontSize: 12, fontWeight: "700", marginBottom: 7 },
-  transcriptInput: { minHeight: 82, maxHeight: 150, borderWidth: 1, borderColor: "rgba(255,255,255,0.14)", borderRadius: 10, padding: 10, color: "#eef1f6", backgroundColor: "#0d0e11", fontSize: 14, lineHeight: 20, textAlignVertical: "top" },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12, flexWrap: "wrap" },
-  button: { backgroundColor: "#4fd1c5", borderRadius: 11, paddingHorizontal: 16, paddingVertical: 12 },
-  buttonText: { color: "#071b1a", fontSize: 12, fontWeight: "700" },
-  secondaryButton: { borderWidth: 1, borderColor: "rgba(255,255,255,0.18)", borderRadius: 11, paddingHorizontal: 16, paddingVertical: 12 },
-  secondaryText: { color: "#c6ced9", fontSize: 12, fontWeight: "700" },
-  disabled: { opacity: 0.45 },
-  error: { color: "#f87171", fontSize: 12, marginTop: 10 },
-});
+function makeStyles(t: Palette) {
+  return StyleSheet.create({
+    card: { backgroundColor: t.surface, borderColor: t.border, borderWidth: 1, padding: 16, borderRadius: 18, marginHorizontal: 12, marginBottom: 8 },
+    header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+    title: { color: t.ink, fontFamily: FONTS.displayMedium, fontSize: 17 },
+    close: { color: t.muted, fontSize: 13, fontFamily: FONTS.textSemi },
+    body: { color: t.inkSoft, fontSize: 13, lineHeight: 19, marginTop: 6, fontFamily: FONTS.text },
+    status: { color: t.accent, fontSize: 13, lineHeight: 18, marginTop: 12, fontFamily: FONTS.textMedium },
+    review: { marginTop: 12 },
+    reviewTitle: { color: t.ink, fontSize: 13, fontFamily: FONTS.textSemi, marginBottom: 7 },
+    transcriptInput: { minHeight: 82, maxHeight: 150, borderWidth: 1, borderColor: t.border, borderRadius: 12, padding: 10, color: t.ink, backgroundColor: t.bg, fontSize: 15, lineHeight: 21, textAlignVertical: "top", fontFamily: FONTS.text },
+    row: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12, flexWrap: "wrap" },
+    button: { backgroundColor: t.accent, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12 },
+    buttonText: { color: t.accentInk, fontSize: 14, fontFamily: FONTS.textSemi },
+    secondaryButton: { borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 12 },
+    secondaryText: { color: t.ink, fontSize: 14, fontFamily: FONTS.textSemi },
+    disabled: { opacity: 0.45 },
+    error: { color: t.danger, fontSize: 13, marginTop: 10, fontFamily: FONTS.text },
+  });
+}

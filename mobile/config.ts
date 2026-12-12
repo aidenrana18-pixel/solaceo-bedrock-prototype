@@ -79,6 +79,19 @@ export async function signInToSolaceo(username: string, password: string): Promi
   await saveCloudConfig(SOLACEO_LIVE_CHAT_URL, data.token);
 }
 
+// Set by the app: the crisis region the person picked, and their "what helps me"
+// notes when they have switched memory on. Sent with each cloud turn, as the
+// website does. adult_confirmed is only sent after the 18+ gate is accepted.
+let chatContext: { locale: string | null; memoryItems: string[] | null; adultConfirmed: boolean } = {
+  locale: null,
+  memoryItems: null,
+  adultConfirmed: false,
+};
+
+export function setChatContext(next: Partial<typeof chatContext>): void {
+  chatContext = { ...chatContext, ...next };
+}
+
 export function getPreviewConfig(): {
   mode: ConnectionMode;
   apiBase: string;
@@ -227,6 +240,9 @@ export async function postChatTurn(
   }
   const previous = cached?.bundle;
   const payload: Record<string, unknown> = { message, session_id: sessionId };
+  if (chatContext.adultConfirmed) payload.adult_confirmed = true;
+  if (chatContext.locale) payload.locale = chatContext.locale;
+  if (chatContext.memoryItems && chatContext.memoryItems.length) payload.memory_items = chatContext.memoryItems.slice(0, 20);
   if (previous) {
     payload.history = previous.history;
     payload.history_version = previous.history_version;
@@ -245,6 +261,9 @@ export async function postChatTurn(
   if (response.status === 409) {
     if (cached) cached.stale = true;
     throw new Error("This cloud conversation is out of date. Start a new conversation before sending another message.");
+  }
+  if (response.status === 403 && typeof data.error === "string" && data.error.trim()) {
+    throw new Error(data.error.trim().slice(0, 240));
   }
   if (response.status === 401 || response.status === 403) {
     throw new Error(
