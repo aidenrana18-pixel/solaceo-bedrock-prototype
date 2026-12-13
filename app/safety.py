@@ -12,6 +12,7 @@ from .context import attribute_context, contextual_exclusion
 from .safety_backstop import backstop_route
 from .safety_classifier import assess_compositional_risk
 from .safety_model import model_route
+from .spelling import repair_typos
 
 
 @dataclass(frozen=True)
@@ -269,8 +270,22 @@ def route_conversation(messages: Iterable[str]) -> Route | None:
     Combining raw turns can create false crisis phrases from unrelated messages
     (for example, "chest" followed later by "tightness"). Distributed-risk
     detection needs explicit, evaluated attribution rules rather than concatenation.
+
+    If the original turns route nothing, the same rules are tried once more on the
+    turns with unambiguous typos of risk words repaired (app/spelling.py). That can
+    add an escalation; it never removes or changes one.
     """
     turns = [str(m) for m in (messages or []) if m]
+    route = _route_turns(turns)
+    if route is not None:
+        return route
+    repaired = [repair_typos(turn) for turn in turns]
+    if repaired == turns:
+        return None
+    return _route_turns(repaired)
+
+
+def _route_turns(turns: list[str]) -> Route | None:
     for index in range(len(turns) - 1, -1, -1):
         message = turns[index]
         route = route_user_text(message)
