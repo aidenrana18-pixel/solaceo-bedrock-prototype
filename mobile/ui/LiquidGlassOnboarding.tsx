@@ -11,6 +11,7 @@ export type AuthProviderChoice = "google" | "apple" | "solaceo";
 export type LiquidGlassOnboardingProps = {
   visible: boolean;
   dark?: boolean;
+  startMode?: "login" | "companion";
   replayNonce: number;
   onComplete: (provider: AuthProviderChoice) => void;
 };
@@ -25,6 +26,7 @@ const NativeWebView = WebView as unknown as React.ComponentType<Record<string, u
 export default function LiquidGlassOnboarding({
   visible,
   dark = false,
+  startMode = "login",
   replayNonce,
   onComplete,
 }: LiquidGlassOnboardingProps) {
@@ -34,7 +36,7 @@ export default function LiquidGlassOnboarding({
   const webRef = useRef<{ injectJavaScript?: (script: string) => void } | null>(null);
   const completedRef = useRef(false);
 
-  const html = useMemo(() => buildLiquidGlassHtml({ dark }), [dark]);
+  const html = useMemo(() => buildLiquidGlassHtml({ dark, startMode }), [dark, startMode]);
 
   useEffect(() => {
     if (visible) {
@@ -47,7 +49,9 @@ export default function LiquidGlassOnboarding({
         useNativeDriver: true,
       }).start();
       if (replayNonce > 0) {
-        webRef.current?.injectJavaScript?.("window.__solaceoReplay && window.__solaceoReplay(); true;");
+        webRef.current?.injectJavaScript?.(
+          `window.__solaceoStage && window.__solaceoStage(${JSON.stringify(startMode)}); true;`
+        );
       }
       return;
     }
@@ -60,7 +64,7 @@ export default function LiquidGlassOnboarding({
     }).start(({ finished }) => {
       if (finished) setMounted(false);
     });
-  }, [fade, replayNonce, visible]);
+  }, [fade, replayNonce, startMode, visible]);
 
   if (!mounted) return null;
 
@@ -104,7 +108,7 @@ export default function LiquidGlassOnboarding({
       <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
       <NativeWebView
         ref={webRef}
-        key={`${dark ? "dark" : "light"}-${replayNonce}`}
+        key={`${dark ? "dark" : "light"}-${startMode}-${replayNonce}`}
         source={{ html }}
         style={[styles.webview, { backgroundColor: t.bg }]}
         originWhitelist={["*"]}
@@ -134,13 +138,13 @@ export default function LiquidGlassOnboarding({
             style={({ pressed }) => [
               styles.skipPill,
               {
-                backgroundColor: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.72)",
+                backgroundColor: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.82)",
                 borderColor: t.borderStrong,
                 transform: [{ scale: pressed ? 0.96 : 1 }],
               },
             ]}
             accessibilityRole="button"
-            accessibilityLabel="Skip Liquid Glass intro"
+            accessibilityLabel="Skip to Companion sanctuary"
           >
             <Text style={[styles.skipText, { color: t.inkSoft }]}>Skip</Text>
           </Pressable>
@@ -167,23 +171,24 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    zIndex: 50,
+    zIndex: 70,
   },
   topBar: {
     flexDirection: "row",
     justifyContent: "flex-end",
-    paddingHorizontal: 18,
+    paddingHorizontal: 14,
     paddingTop: 10,
   },
   skipPill: {
+    height: 32,
     paddingHorizontal: 13,
-    paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   skipText: {
     fontFamily: FONTS.textMedium,
     fontSize: 12,
-    letterSpacing: 0.2,
   },
 });

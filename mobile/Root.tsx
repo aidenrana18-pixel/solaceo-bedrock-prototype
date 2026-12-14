@@ -4,7 +4,9 @@ import { useFonts } from "expo-font";
 import { InstrumentSerif_400Regular } from "@expo-google-fonts/instrument-serif/400Regular";
 import { InstrumentSerif_400Regular_Italic } from "@expo-google-fonts/instrument-serif/400Regular_Italic";
 import { Newsreader_300Light } from "@expo-google-fonts/newsreader/300Light";
+import { Newsreader_300Light_Italic } from "@expo-google-fonts/newsreader/300Light_Italic";
 import { Newsreader_400Regular } from "@expo-google-fonts/newsreader/400Regular";
+import { Newsreader_400Regular_Italic } from "@expo-google-fonts/newsreader/400Regular_Italic";
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
 import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium";
 import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
@@ -36,7 +38,9 @@ export default function Root() {
     InstrumentSerif_400Regular,
     InstrumentSerif_400Regular_Italic,
     Newsreader_300Light,
+    Newsreader_300Light_Italic,
     Newsreader_400Regular,
+    Newsreader_400Regular_Italic,
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
@@ -61,6 +65,7 @@ function Shell() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [command, setCommand] = useState<ChatCommand | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(true);
+  const [startMode, setStartMode] = useState<"login" | "companion">("login");
   const [replayNonce, setReplayNonce] = useState(0);
   const [authProvider, setAuthProvider] = useState<AuthProviderChoice | null>(null);
 
@@ -69,8 +74,15 @@ function Shell() {
     if (o?.kind === "mind") setMindMounted(true);
     setOverlay(o);
   };
+  const openLoginView = () => {
+    setOverlay(null);
+    setStartMode("login");
+    setReplayNonce((n) => n + 1);
+    setShowOnboarding(true);
+  };
   const replayIntro = () => {
     setOverlay(null);
+    setStartMode("companion");
     setReplayNonce((n) => n + 1);
     setShowOnboarding(true);
   };
@@ -101,6 +113,7 @@ function Shell() {
           onOpenMind={() => open({ kind: "mind" })}
           onOpenMenu={() => setMenuOpen(true)}
           onOpenHelp={() => open({ kind: "help" })}
+          onOpenLoginView={openLoginView}
           onReplayIntro={replayIntro}
           command={command}
         />
@@ -123,6 +136,7 @@ function Shell() {
       <LiquidGlassOnboarding
         visible={showOnboarding}
         dark={t.mode === "dark"}
+        startMode={startMode}
         replayNonce={replayNonce}
         onComplete={(provider) => {
           setAuthProvider(provider);
@@ -135,6 +149,6 @@ function Shell() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  center: { alignItems: "center", justifyContent: "center", backgroundColor: "#FAF7F4" },
+  center: { alignItems: "center", justifyContent: "center", backgroundColor: "#F7F3EE" },
   hidden: { display: "none" },
 });

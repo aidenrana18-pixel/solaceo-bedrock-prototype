@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { buildLiquidGlassHtml } from "./liquidGlassHtml";
-import { FONTS, useTheme } from "./theme";
 import type { AuthProviderChoice, LiquidGlassOnboardingProps } from "./LiquidGlassOnboarding";
+import { FONTS, useTheme } from "./theme";
 
 type OnboardingEvent = {
   type?: string;
@@ -13,6 +13,7 @@ type OnboardingEvent = {
 export default function LiquidGlassOnboarding({
   visible,
   dark = false,
+  startMode = "login",
   replayNonce,
   onComplete,
 }: LiquidGlassOnboardingProps) {
@@ -22,7 +23,7 @@ export default function LiquidGlassOnboarding({
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const completedRef = useRef(false);
 
-  const html = useMemo(() => buildLiquidGlassHtml({ dark }), [dark]);
+  const html = useMemo(() => buildLiquidGlassHtml({ dark, startMode }), [dark, startMode]);
 
   useEffect(() => {
     if (visible) {
@@ -36,10 +37,10 @@ export default function LiquidGlassOnboarding({
       }).start();
       if (replayNonce > 0) {
         try {
-          const win = iframeRef.current?.contentWindow as { __solaceoReplay?: () => void } | null;
-          win?.__solaceoReplay?.();
+          const win = iframeRef.current?.contentWindow as { __solaceoStage?: (m: string) => void } | null;
+          win?.__solaceoStage?.(startMode);
         } catch {
-          // Safe fallback: key change remounts iframe cleanly
+          // Key remounts cleanly
         }
       }
       return;
@@ -53,7 +54,7 @@ export default function LiquidGlassOnboarding({
     }).start(({ finished }) => {
       if (finished) setMounted(false);
     });
-  }, [fade, replayNonce, visible]);
+  }, [fade, replayNonce, startMode, visible]);
 
   useEffect(() => {
     if (!mounted) return;
@@ -91,7 +92,7 @@ export default function LiquidGlassOnboarding({
     >
       <iframe
         ref={iframeRef}
-        key={`${dark ? "dark" : "light"}-${replayNonce}`}
+        key={`${dark ? "dark" : "light"}-${startMode}-${replayNonce}`}
         title="Solaceo Liquid Glass Onboarding"
         srcDoc={html}
         style={{
@@ -108,13 +109,13 @@ export default function LiquidGlassOnboarding({
           style={({ pressed }) => [
             styles.skipPill,
             {
-              backgroundColor: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.78)",
+              backgroundColor: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.82)",
               borderColor: t.borderStrong,
               transform: [{ scale: pressed ? 0.96 : 1 }],
             },
           ]}
           accessibilityRole="button"
-          accessibilityLabel="Skip Liquid Glass intro"
+          accessibilityLabel="Skip to Companion sanctuary"
         >
           <Text style={[styles.skipText, { color: t.inkSoft }]}>Skip</Text>
         </Pressable>
@@ -134,19 +135,20 @@ const styles = StyleSheet.create({
   },
   topBar: {
     position: "absolute",
-    top: 16,
-    right: 18,
-    zIndex: 50,
+    top: 12,
+    right: 14,
+    zIndex: 70,
   },
   skipPill: {
+    height: 32,
     paddingHorizontal: 13,
-    paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
   skipText: {
     fontFamily: FONTS.textMedium,
     fontSize: 12,
-    letterSpacing: 0.2,
   },
 });
