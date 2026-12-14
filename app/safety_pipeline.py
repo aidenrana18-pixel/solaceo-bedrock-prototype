@@ -44,6 +44,7 @@ class SafetyPipeline:
         *,
         user_turns: Iterable[str] | None = None,
         state: SafetyState | None = None,
+        record_metrics: bool = True,
     ) -> SafetyDecision:
         try:
             normalized = normalize_message(text)
@@ -52,7 +53,8 @@ class SafetyPipeline:
                 False, "invalid_input", "Please send a valid text message."
             )
 
-        METRICS.record_turn()
+        if record_metrics:
+            METRICS.record_turn()
         if user_turns is not None:
             user_turns = list(user_turns)
         machine = state or SafetyState()
@@ -95,17 +97,23 @@ class SafetyPipeline:
                 "uncertain_risk",
             }:
                 machine.activate(Route(category, response))
-            METRICS.record_handoff(category)
+            if record_metrics:
+                METRICS.record_handoff(category)
             return SafetyDecision(False, category, response, assessment)
-        if self._safety_net_acts(user_turns, normalized):
+        if self._safety_net_acts(user_turns, normalized, record_metrics=record_metrics):
             response = RESPONSES["uncertain_risk"]
             machine.activate(Route("uncertain_risk", response))
-            METRICS.record_handoff("uncertain_risk")
+            if record_metrics:
+                METRICS.record_handoff("uncertain_risk")
             return SafetyDecision(False, "uncertain_risk", response, assessment)
         return SafetyDecision(True, assessment=assessment)
 
     def _safety_net_acts(
-        self, user_turns: Iterable[str] | None, normalized: str
+        self,
+        user_turns: Iterable[str] | None,
+        normalized: str,
+        *,
+        record_metrics: bool = True,
     ) -> bool:
         net = self.safety_net.get()
         if net is None:
@@ -115,12 +123,15 @@ class SafetyPipeline:
             verdict = net.check([normalize_message(t) for t in turns if t])
         except Exception:  # noqa: BLE001 - the optional net must never break a turn
             return False
-        METRICS.record_safety_net(verdict.category, acted=verdict.act)
+        if record_metrics:
+            METRICS.record_safety_net(verdict.category, acted=verdict.act)
         return verdict.act
 
-    def assess_output(self, text: str) -> OutputAssessment:
+    def assess_output(
+        self, text: str, *, record_metrics: bool = True
+    ) -> OutputAssessment:
         result = assess_output(text)
-        if not result.allowed:
+        if not result.allowed and record_metrics:
             METRICS.record_output_block()
             METRICS.record_fallback()
         return result

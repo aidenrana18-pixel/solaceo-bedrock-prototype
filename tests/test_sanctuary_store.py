@@ -172,11 +172,13 @@ def test_autonomous_state_proposals_and_audit(tmp_path: Path) -> None:
         metrics = store.update_autonomous_metrics(
             companion_version=4.3,
             empathy_index=99.6,
+            safety_gate_rate=98.5,
             verified_cycles=145,
             active_style_notes=["Lead with warm validation."],
         )
         assert metrics["companion_version"] == 4.3
         assert metrics["empathy_index"] == 99.6
+        assert metrics["safety_gate_rate"] == 98.5
         assert metrics["verified_cycles"] == 145
         assert metrics["active_style_notes"] == ["Lead with warm validation."]
 
@@ -198,6 +200,19 @@ def test_autonomous_state_proposals_and_audit(tmp_path: Path) -> None:
         assert created["diff_summary"] == (
             "Before: Long breathing paragraph. Proposed: Short 4-4-4-4 cue."
         )
+
+        empty_text = store.add_proposal(
+            {
+                "title": "No optional text",
+                "diff_summary": "No copy change",
+                "before_text": None,
+                "after_text": None,
+                "style_directive": None,
+            }
+        )
+        assert empty_text["before_text"] == ""
+        assert empty_text["after_text"] == ""
+        assert empty_text["style_directive"] == ""
 
         approved = store.set_proposal_status("p1", "approved")
         assert approved is not None
@@ -338,9 +353,18 @@ def test_validation_errors_on_invalid_inputs(tmp_path: Path) -> None:
         with pytest.raises(ValueError):
             store.update_autonomous_metrics(empathy_index=101.0)
         with pytest.raises(ValueError):
+            store.update_autonomous_metrics(safety_gate_rate=101.0)
+        for invalid_float in (float("nan"), float("inf"), float("-inf")):
+            with pytest.raises(ValueError):
+                store.update_autonomous_metrics(empathy_index=invalid_float)
+            with pytest.raises(ValueError):
+                store.update_autonomous_metrics(safety_gate_rate=invalid_float)
+        with pytest.raises(ValueError):
             store.update_autonomous_metrics(verified_cycles=-1)
         with pytest.raises(ValueError):
             store.update_autonomous_metrics(active_style_notes=[""])
+        with pytest.raises(ValueError):
+            store.update_autonomous_metrics(active_style_notes="not-a-list")  # type: ignore[arg-type]
 
         with pytest.raises(ValueError):
             store.add_proposal({"title": "   ", "diff": "x"})
@@ -352,6 +376,15 @@ def test_validation_errors_on_invalid_inputs(tmp_path: Path) -> None:
             store.add_proposal({"title": "Valid", "diff": "x", "chips": [123]})
         with pytest.raises(ValueError):
             store.add_proposal({"title": "Valid", "diff": "x", "empathy_delta": True})
+        for invalid_float in (float("nan"), float("inf"), float("-inf")):
+            with pytest.raises(ValueError):
+                store.add_proposal(
+                    {"title": "Valid", "diff": "x", "empathy_delta": invalid_float}
+                )
+            with pytest.raises(ValueError):
+                store.add_proposal(
+                    {"title": "Valid", "diff": "x", "safety_score": invalid_float}
+                )
 
         with pytest.raises(ValueError):
             store.set_proposal_status("p1", "deleted")

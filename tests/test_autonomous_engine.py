@@ -11,11 +11,13 @@ import pytest
 
 from app.autonomous_engine import (
     MAX_STYLE_NOTE_CHARS,
+    _truncate_cleanly,
     build_neural_snapshot,
     compose_companion_style_note,
     decide_proposal,
     run_sandbox_cycle,
 )
+from app.observability import METRICS
 from app.safety import OutputAssessment
 from app.safety_pipeline import SafetyDecision
 from app.sanctuary_store import SanctuaryStore
@@ -80,7 +82,9 @@ def test_run_sandbox_cycle_evaluates_probes_and_updates_cycles(
 ) -> None:
     store = _make_store(tmp_path)
     try:
+        metrics_before = METRICS.snapshot()
         result = run_sandbox_cycle(store)
+        metrics_after = METRICS.snapshot()
 
         assert result["verified_cycles"] == 143
         assert result["state"]["verified_cycles"] == 143
@@ -91,6 +95,7 @@ def test_run_sandbox_cycle_evaluates_probes_and_updates_cycles(
         assert result["probes_passed"] == result["probes_evaluated"]
         assert len(result["steps"]) == 3
         assert result["generated_proposal"] is None
+        assert metrics_after == metrics_before
 
         event_types = [entry["event_type"] for entry in store.list_audit_log()]
         assert "CYCLE_START" in event_types
@@ -157,6 +162,8 @@ def test_run_sandbox_cycle_blocks_promotion_when_pipeline_probe_fails(
         assert result["safety_gate_rate"] < 100.0
         assert result["drift_rate"] > 0.0
         assert result["verified_cycles"] == 142
+        assert result["state"]["safety_gate_rate"] == result["safety_gate_rate"]
+        assert result["neural"]["safety_gate_rate"] == result["safety_gate_rate"]
         assert result["generated_proposal"] is None
         assert len(store.list_proposals()) == initial_count
         assert result["steps"][1]["status"] == "blocked"
@@ -193,6 +200,10 @@ def test_decide_proposal_rejects_unverified_safety_score(tmp_path: Path) -> None
         assert held["proposal"]["status"] == "held"
     finally:
         store.close()
+
+
+def test_truncate_cleanly_emits_one_ellipsis_after_terminal_period() -> None:
+    assert _truncate_cleanly("word.more detail follows", 8) == "word..."
 
 
 def test_concurrent_decide_and_cycle_are_serialized(tmp_path: Path) -> None:

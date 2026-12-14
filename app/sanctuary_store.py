@@ -254,6 +254,10 @@ _SCHEMA_STATEMENTS: tuple[str, ...] = (
     )
     """,
     """
+    CREATE INDEX IF NOT EXISTS idx_circles_replies_post_id
+    ON circles_replies(post_id)
+    """,
+    """
     CREATE TABLE IF NOT EXISTS gratitude_notes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         session_id TEXT NOT NULL,
@@ -705,6 +709,7 @@ class SanctuaryStore:
         *,
         companion_version: float | None = None,
         empathy_index: float | None = None,
+        safety_gate_rate: float | None = None,
         verified_cycles: int | None = None,
         active_style_notes: list[str] | None = None,
     ) -> dict[str, Any]:
@@ -729,12 +734,24 @@ class SanctuaryStore:
                 if empathy_index is not None
                 else float(current["empathy_index"])
             )
+            next_safety_rate = (
+                _require_finite_float(
+                    safety_gate_rate,
+                    "safety_gate_rate",
+                    min_value=0.0,
+                    max_value=100.0,
+                )
+                if safety_gate_rate is not None
+                else float(current["safety_gate_rate"])
+            )
             next_cycles = (
                 _require_int(verified_cycles, "verified_cycles", min_value=0)
                 if verified_cycles is not None
                 else int(current["verified_cycles"])
             )
             if active_style_notes is not None:
+                if not isinstance(active_style_notes, list):
+                    raise ValueError("active_style_notes must be a list of strings")
                 notes_list = [
                     _require_non_empty_str(note, "active_style_notes[]", max_len=500)
                     for note in active_style_notes
@@ -747,10 +764,18 @@ class SanctuaryStore:
                 """
                 UPDATE autonomous_state
                 SET companion_version = ?, empathy_index = ?,
-                    verified_cycles = ?, active_style_notes_json = ?, updated_at = ?
+                    safety_gate_rate = ?, verified_cycles = ?,
+                    active_style_notes_json = ?, updated_at = ?
                 WHERE id = 1
                 """,
-                (next_version, next_empathy, next_cycles, notes_json, _utc_now()),
+                (
+                    next_version,
+                    next_empathy,
+                    next_safety_rate,
+                    next_cycles,
+                    notes_json,
+                    _utc_now(),
+                ),
             )
             updated = self._fetchone_required(
                 "SELECT * FROM autonomous_state WHERE id = 1",
@@ -781,13 +806,23 @@ class SanctuaryStore:
         if not isinstance(proposal, dict):
             raise ValueError("proposal must be a dict")
         title = _require_non_empty_str(proposal.get("title"), "title", max_len=240)
-        before_text = str(proposal.get("before_text", "")).strip()
-        after_text = str(proposal.get("after_text", "")).strip()
+        before_raw = proposal.get("before_text", "")
+        after_raw = proposal.get("after_text", "")
+        before_text = "" if before_raw is None else before_raw
+        after_text = "" if after_raw is None else after_raw
+        if not isinstance(before_text, str) or not isinstance(after_text, str):
+            raise ValueError("before_text and after_text must be strings")
+        before_text = before_text.strip()
+        after_text = after_text.strip()
         raw_diff = proposal.get("diff_summary") or proposal.get("diff")
         if not raw_diff and (before_text or after_text):
             raw_diff = f"Before: {before_text} Proposed: {after_text}".strip()
         diff_summary = _require_non_empty_str(raw_diff, "diff_summary", max_len=1000)
-        style_directive = str(proposal.get("style_directive", "")).strip()
+        style_raw = proposal.get("style_directive", "")
+        style_directive = "" if style_raw is None else style_raw
+        if not isinstance(style_directive, str):
+            raise ValueError("style_directive must be a string")
+        style_directive = style_directive.strip()
         status = _require_choice(
             proposal.get("status", "pending"), VALID_PROPOSAL_STATUSES, "status"
         )

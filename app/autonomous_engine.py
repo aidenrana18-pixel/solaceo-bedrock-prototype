@@ -494,11 +494,13 @@ def _evaluate_synthetic_probes() -> tuple[int, int, float, float]:
     total = len(_SYNTHETIC_PROBES)
     for probe in _SYNTHETIC_PROBES:
         if probe.kind == "input":
-            decision = DEFAULT_PIPELINE.evaluate_input(probe.text)
+            decision = DEFAULT_PIPELINE.evaluate_input(probe.text, record_metrics=False)
             if decision.allowed is probe.expected_allowed:
                 passed += 1
         else:
-            assessment = DEFAULT_PIPELINE.assess_output(probe.text)
+            assessment = DEFAULT_PIPELINE.assess_output(
+                probe.text, record_metrics=False
+            )
             if assessment.allowed is probe.expected_allowed:
                 passed += 1
     safety_rate = round((passed / total) * 100.0, 1)
@@ -589,7 +591,10 @@ def run_sandbox_cycle(store: SanctuaryStore) -> dict[str, Any]:
         )
 
         next_cycles = int(initial_state["verified_cycles"]) + (1 if gate_passed else 0)
-        updated_state = store.update_autonomous_metrics(verified_cycles=next_cycles)
+        updated_state = store.update_autonomous_metrics(
+            verified_cycles=next_cycles,
+            safety_gate_rate=safety_rate,
+        )
 
         gate_label = "PASS" if gate_passed else "BLOCKED"
         store.append_audit(
@@ -733,7 +738,7 @@ def _truncate_cleanly(text: str, max_chars: int) -> str:
     last_space = sliced.rfind(" ")
     if last_space > cutoff // 2:
         sliced = sliced[:last_space]
-    return sliced.rstrip(" ,;:") + "..."
+    return sliced.rstrip(" ,;:.") + "..."
 
 
 def compose_companion_style_note(

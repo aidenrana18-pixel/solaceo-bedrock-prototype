@@ -66,7 +66,7 @@ class ProviderTransportFailureTests(unittest.TestCase):
         response.__enter__.return_value.read.return_value = raw
         return response
 
-    def test_gemini_and_groq_sanitize_malformed_payloads_and_transport_failures(
+    def test_claude_gemini_and_groq_sanitize_malformed_payloads_and_transport_failures(
         self,
     ) -> None:
         cases = (
