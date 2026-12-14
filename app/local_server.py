@@ -12,13 +12,16 @@ import json
 import mimetypes
 import os
 import secrets
+import socket
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import RLock
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
+from .app_routes import AppRouter
+from .configuration import load_local_env
 from .conversation import Conversation
 from .input_validation import normalize_message
 from .local_state import LocalStateCapacityError, LocalStateIndex
@@ -29,6 +32,7 @@ from .safety_state import SafetyState
 HOST = "127.0.0.1"
 PORT = 8765
 MAX_BODY = 8_000
+APP_MAX_BODY = 16_000
 MAX_MESSAGE = 4_000
 ALLOWED_BROWSER_ORIGINS = frozenset(
     {
@@ -36,6 +40,13 @@ ALLOWED_BROWSER_ORIGINS = frozenset(
         "http://localhost:8765",
     }
 )
+EXPO_WEB_ORIGINS = frozenset(
+    {
+        "http://localhost:8081",
+        "http://127.0.0.1:8081",
+    }
+)
+APP_PATH_PREFIX = "/api/app/"
 MOBILE_CHAT_PATHS = frozenset(
     {"/api/mobile-chat", "/api/mobile-chat-stream", "/api/mobile-reset"}
 )
@@ -70,6 +81,75 @@ def _allowed_browser_origin(origin: str | None) -> bool:
     return isinstance(origin, str) and origin in ALLOWED_BROWSER_ORIGINS
 
 
+def _is_lan_bind() -> bool:
+    bind = os.getenv("SOLACEO_MOBILE_BIND", "127.0.0.1").strip()
+    return bind not in ("", "127.0.0.1", "::1", "localhost")
+
+
+def _is_private_peer(peer: str) -> bool:
+    try:
+        addr = ipaddress.ip_address(peer)
+        return addr.is_private and not addr.is_unspecified
+    except ValueError:
+        return False
+
+
+def _allowed_app_origin(origin: str | None, *, allow_lan: bool = False) -> bool:
+    if not isinstance(origin, str) or not origin:
+        return False
+    if origin in ALLOWED_BROWSER_ORIGINS or origin in EXPO_WEB_ORIGINS:
+        return True
+    if not allow_lan:
+        return False
+    try:
+        parsed = urlparse(origin)
+        _ = parsed.port
+    except ValueError:
+        return False
+    if (
+        parsed.scheme != "http"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path
+        or parsed.params
+        or parsed.query
+        or parsed.fragment
+    ):
+        return False
+    return _is_private_peer(parsed.hostname)
+
+
+def _has_valid_preview_token(headers: Any) -> bool:
+    expected = os.getenv("SOLACEO_MOBILE_PREVIEW_TOKEN", "").strip()
+    supplied = headers.get("X-Solaceo-Preview", "")
+    return bool(expected) and secrets.compare_digest(supplied, expected)
+
+
+def _resolve_lan_ip(bind_host: str) -> str:
+    try:
+        addr = ipaddress.ip_address(bind_host)
+        if not addr.is_unspecified:
+            return bind_host
+    except ValueError:
+        return bind_host
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.connect(("10.255.255.255", 1))
+            local_ip = sock.getsockname()[0]
+            if isinstance(local_ip, str) and local_ip:
+                return local_ip
+    except OSError:
+        pass
+    try:
+        host_ip = socket.gethostbyname(socket.gethostname())
+        if host_ip and not host_ip.startswith("127."):
+            return host_ip
+    except OSError:
+        pass
+    return "127.0.0.1"
+
+
 def _read_session_cookie(cookie_header: str) -> str | None:
     matches = []
     for part in (cookie_header or "").split(";"):
@@ -95,6 +175,15 @@ _voice_history: dict[str, deque[str]] = {}
 _voice_safety: dict[str, SafetyState] = {}
 _mobile_sessions: dict[str, Conversation] = {}
 _local_state_index = LocalStateIndex(idle_ttl=900, absolute_ttl=7200, max_entries=120)
+_app_router: AppRouter | None = None
+
+
+def _get_app_router() -> AppRouter:
+    global _app_router
+    with _sessions_lock:
+        if _app_router is None:
+            _app_router = AppRouter()
+        return _app_router
 
 
 def _drop_local_maps(key: str) -> None:
@@ -181,9 +270,18 @@ class Handler(BaseHTTPRequestHandler):
             "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"
         )
         request_origin = self.headers.get("Origin") or ""
-        if _allowed_browser_origin(request_origin):
+        request_path = urlparse(getattr(self, "path", "")).path
+        is_app_path = request_path.startswith(APP_PATH_PREFIX)
+        origin_allowed = (
+            _allowed_app_origin(request_origin, allow_lan=self._handler_allows_lan())
+            if is_app_path
+            else _allowed_browser_origin(request_origin)
+        )
+        if origin_allowed:
             self.send_header("Access-Control-Allow-Origin", request_origin)
             self.send_header("Vary", "Origin")
+            if is_app_path:
+                self.send_header("Access-Control-Allow-Credentials", "true")
         if token:
             self.send_header(
                 "Set-Cookie",
@@ -193,11 +291,55 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _handler_allows_lan(self) -> bool:
+        if not _is_lan_bind():
+            return False
+        server = getattr(self, "server", None)
+        if server is None:
+            return False
+        addr = getattr(server, "server_address", ("127.0.0.1", 0))
+        bind_host = str(addr[0]) if addr else "127.0.0.1"
+        return bind_host not in ("", "127.0.0.1", "::1", "localhost")
+
+    def _authorize_app_request(self) -> bool:
+        allow_lan = self._handler_allows_lan()
+        origin = self.headers.get("Origin")
+        if origin is not None and not _allowed_app_origin(origin, allow_lan=allow_lan):
+            self._send(403, {"error": "Origin not allowed."})
+            return False
+        peer = self.client_address[0]
+        if peer in ("127.0.0.1", "::1"):
+            return True
+        if not (allow_lan and _is_private_peer(peer)):
+            self._send(403, {"error": "Local preview access only."})
+            return False
+        if not _has_valid_preview_token(self.headers):
+            self._send(403, {"error": "This private device preview is not authorized."})
+            return False
+        return True
+
     def do_GET(self) -> None:
-        if self.client_address[0] not in ("127.0.0.1", "::1"):
+        parsed = urlparse(getattr(self, "path", ""))
+        path = parsed.path
+        if path.startswith(APP_PATH_PREFIX):
+            if not self._authorize_app_request():
+                return
+            query = parse_qs(parsed.query, keep_blank_values=True)
+            try:
+                status, payload = _get_app_router().handle_get(path, query)
+            except Exception:
+                self._send(503, {"error": "Local service temporarily unavailable."})
+                return
+            self._send(status, payload)
+            return
+
+        peer = self.client_address[0]
+        peer_allowed = peer in ("127.0.0.1", "::1") or (
+            self._handler_allows_lan() and _is_private_peer(peer)
+        )
+        if not peer_allowed:
             self._send(403, {"error": "Loopback access only."})
             return
-        path = urlparse(self.path).path
         allowed = {
             "/": "index.html",
             "/index.html": "index.html",
@@ -230,14 +372,29 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_OPTIONS(self) -> None:
+        path = urlparse(getattr(self, "path", "")).path
         origin = self.headers.get("Origin") or ""
-        if not _allowed_browser_origin(origin):
+        is_app_path = path.startswith(APP_PATH_PREFIX)
+        allowed = (
+            _allowed_app_origin(origin, allow_lan=self._handler_allows_lan())
+            if is_app_path
+            else _allowed_browser_origin(origin)
+        )
+        if not allowed:
             self._send(403, {"error": "Origin not allowed."})
             return
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", origin)
-        self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        if is_app_path:
+            self.send_header(
+                "Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, OPTIONS"
+            )
+            self.send_header(
+                "Access-Control-Allow-Headers", "Content-Type, X-Solaceo-Preview"
+            )
+        else:
+            self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.send_header("Access-Control-Allow-Credentials", "true")
         self.send_header("Vary", "Origin")
         self.end_headers()
@@ -283,7 +440,7 @@ class Handler(BaseHTTPRequestHandler):
                 return False
         return True
 
-    def _read_json_payload(self) -> dict[str, Any] | None:
+    def _read_json_payload(self, max_body: int = MAX_BODY) -> dict[str, Any] | None:
         content_lengths = self.headers.get_all("Content-Length", [])
         if (
             len(content_lengths) != 1
@@ -299,7 +456,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             self._send(400, {"error": "Invalid request."})
             return None
-        if length < 1 or length > MAX_BODY:
+        if length < 1 or length > max_body:
             self._send(413, {"error": "Request size is invalid."})
             return None
         try:
@@ -601,8 +758,38 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._handle_browser_chat(path, payload, token, conversation)
 
+    def _handle_app_write(self, method: str) -> None:
+        path = urlparse(self.path).path
+        if not path.startswith(APP_PATH_PREFIX):
+            self._send(404, {"error": "Not found."})
+            return
+        try:
+            if not self._authorize_app_request():
+                return
+            router = _get_app_router()
+            route_error = router.check_write_route(method, path)
+            if route_error is not None:
+                self._send(route_error[0], route_error[1])
+                return
+            payload = self._read_json_payload(max_body=APP_MAX_BODY)
+            if payload is None:
+                return
+            status, body = router.handle_write(method, path, payload)
+            self._send(status, body)
+        except Exception:
+            self._send(503, {"error": "Local service temporarily unavailable."})
+
+    def do_PUT(self) -> None:
+        self._handle_app_write("PUT")
+
+    def do_PATCH(self) -> None:
+        self._handle_app_write("PATCH")
+
     def do_POST(self) -> None:
         path = urlparse(self.path).path
+        if path.startswith(APP_PATH_PREFIX):
+            self._handle_app_write("POST")
+            return
         mobile_path = path in MOBILE_PATHS
         token: str | None = None
         try:
@@ -631,8 +818,16 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    bind_host = os.getenv("SOLACEO_MOBILE_BIND", "127.0.0.1").strip()
+    load_local_env()
+    bind_host = os.getenv("SOLACEO_MOBILE_BIND", "127.0.0.1").strip() or "127.0.0.1"
     print(f"Solaceo local preview: http://{bind_host}:{PORT}")
+    if _is_lan_bind():
+        token = os.getenv("SOLACEO_MOBILE_PREVIEW_TOKEN", "").strip()
+        if not token:
+            token = secrets.token_urlsafe(24)
+            os.environ["SOLACEO_MOBILE_PREVIEW_TOKEN"] = token
+        lan_ip = _resolve_lan_ip(bind_host)
+        print(f"Solaceo iPhone LAN URL: http://{lan_ip}:{PORT}/?token={token}")
     print(
         "Private LAN device route enabled only with preview token. Synthetic test content only. Press Ctrl+C to stop."
     )
