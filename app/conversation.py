@@ -80,7 +80,7 @@ class Conversation:
                 )
             return decision
 
-    def reply(self, user_text: str) -> str:
+    def reply(self, user_text: str, *, style_note: str | None = None) -> str:
         try:
             text = normalize_message(user_text)
         except ValueError:
@@ -88,9 +88,9 @@ class Conversation:
         if len(text) > 4_000:
             return "That message is too long. Please shorten it and try again."
         with self._lock:
-            return self._reply_locked(text)
+            return self._reply_locked(text, style_note=style_note)
 
-    def _reply_locked(self, text: str) -> str:
+    def _reply_locked(self, text: str, *, style_note: str | None = None) -> str:
         """Process one turn while holding the conversation state lock."""
         self._messages.append({"role": "user", "content": text})
         decision = DEFAULT_PIPELINE.evaluate_input(
@@ -114,14 +114,16 @@ class Conversation:
                 )
             except (OSError, ValueError):
                 reference_context = ""
+            extra: dict[str, str] = {}
             if reference_context:
-                answer = generate(
-                    text,
-                    history=self._provider_history(),
-                    reference_context=reference_context,
-                )
-            else:
-                answer = generate(text, history=self._provider_history())
+                extra["reference_context"] = reference_context
+            if style_note:
+                extra["style_note"] = style_note
+            answer = generate(
+                text,
+                history=self._provider_history(),
+                **extra,
+            )
         except Exception:
             DEFAULT_PIPELINE.record_provider_error()
             self._messages.pop()
