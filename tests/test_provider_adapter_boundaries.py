@@ -7,12 +7,12 @@ import unittest
 from unittest.mock import MagicMock, patch
 from urllib.error import URLError
 
-from app import bedrock, gemini, groq
+from app import bedrock, claude, gemini, groq
 
 
 class ProviderHistoryBoundaryTests(unittest.TestCase):
     def test_all_adapters_reject_malformed_or_oversized_histories(self) -> None:
-        adapters = (bedrock, gemini, groq)
+        adapters = (bedrock, claude, gemini, groq)
         invalid_histories = (
             "not-a-history",
             [{}],
@@ -40,7 +40,7 @@ class ProviderHistoryBoundaryTests(unittest.TestCase):
     def test_all_adapters_reject_invalid_input_and_reference_context_overflow(
         self,
     ) -> None:
-        for adapter in (bedrock, gemini, groq):
+        for adapter in (bedrock, claude, gemini, groq):
             with self.subTest(adapter=adapter.__name__):
                 with self.assertRaises(ValueError):
                     adapter._validate_messages(" ")
@@ -53,7 +53,7 @@ class ProviderHistoryBoundaryTests(unittest.TestCase):
                     )
 
     def test_all_adapters_accept_empty_and_tuple_history(self) -> None:
-        for adapter in (bedrock, gemini, groq):
+        for adapter in (bedrock, claude, gemini, groq):
             with self.subTest(adapter=adapter.__name__):
                 result = adapter._validate_messages("synthetic", ())
                 self.assertTrue(result)
@@ -78,7 +78,11 @@ class ProviderTransportFailureTests(unittest.TestCase):
                 "invalid response shape",
             ),
         )
-        for adapter, key_name in ((gemini, "GEMINI_API_KEY"), (groq, "GROQ_API_KEY")):
+        for adapter, key_name in (
+            (claude, "ANTHROPIC_API_KEY"),
+            (gemini, "GEMINI_API_KEY"),
+            (groq, "GROQ_API_KEY"),
+        ):
             for raw, error_type, message in cases:
                 with self.subTest(adapter=adapter.__name__, raw=raw[:20]):
                     with (

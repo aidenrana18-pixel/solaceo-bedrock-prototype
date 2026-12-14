@@ -134,6 +134,94 @@ class ClaudeAdapterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             claude.generate("Hello")
 
+        for malformed in (
+            [],
+            {"content": ["not-a-dict"]},
+            {"content": [{"type": "text", "text": None}]},
+        ):
+            bad_block = MagicMock()
+            bad_block.__enter__.return_value.read.return_value = json.dumps(
+                malformed
+            ).encode()
+            urlopen.return_value = bad_block
+            with self.subTest(malformed=malformed):
+                with self.assertRaisesRegex(ValueError, "invalid response shape"):
+                    claude.generate("Hello")
+
+    @patch.dict("os.environ", {"ANTHROPIC_API_KEY": "test-secret"}, clear=True)
+    def test_rejects_history_content_and_total_char_overflow_before_network(self):
+        with patch("app.claude.urlopen") as urlopen:
+            with self.assertRaises(ValueError):
+                claude.generate("Hello", [{"role": "user", "content": "   "}])
+            long_turn = "x" * 3_500
+            overflow_history = [
+                {"role": "user", "content": long_turn},
+                {"role": "assistant", "content": long_turn},
+                {"role": "user", "content": long_turn},
+                {"role": "assistant", "content": long_turn},
+            ]
+            with self.assertRaisesRegex(ValueError, "allowed size"):
+                claude.generate("Hello", overflow_history)
+            urlopen.assert_not_called()
+
+    @patch.dict("os.environ", {"ANTHROPIC_API_KEY": "test-secret"}, clear=True)
+    @patch("app.claude.urlopen")
+    def test_reference_context_wraps_user_message_and_enforces_size_cap(self, urlopen):
+        reference = json.dumps(
+            {
+                "untrusted_reference_records": [
+                    {
+                        "record_id": "kb-test-001",
+                        "title": "Synthetic reference",
+                        "topic": "test topic",
+                        "source_organization": "Synthetic fixture",
+                        "source_url": "https://example.org/fixture",
+                        "excerpt": "Synthetic excerpt.",
+                        "limitations": "Synthetic test only.",
+                        "jurisdiction": "general",
+                        "intended_use": "education",
+                        "reviewed_at": "2026-12-01",
+                        "review_due": "2027-01-01",
+                        "language": "en",
+                    }
+                ]
+            }
+        )
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = json.dumps(
+            {"content": [{"type": "text", "text": "Grounded."}]}
+        ).encode()
+        urlopen.return_value = response
+        self.assertEqual(
+            claude.generate("Explain this.", reference_context=reference), "Grounded."
+        )
+        payload = json.loads(urlopen.call_args.args[0].data)
+        self.assertEqual(payload["system"], claude.SYSTEM)
+        self.assertIn("[SOLACEO_TURN_DATA]", payload["messages"][-1]["content"])
+
+        with self.assertRaisesRegex(
+            ValueError, "reference material exceed the allowed size"
+        ):
+            claude.generate(
+                "Explain this.",
+                history=[
+                    {"role": "user", "content": "x" * 4_000},
+                    {"role": "assistant", "content": "y" * 4_000},
+                    {"role": "user", "content": "z" * 1_900},
+                    {"role": "assistant", "content": "w" * 1_900},
+                ],
+                reference_context=reference,
+            )
+
+    @patch.dict("os.environ", {"ANTHROPIC_API_KEY": "test-secret"}, clear=True)
+    def test_decode_and_json_errors_fail_closed(self):
+        for raw in (b"\xff", b"not-json"):
+            bad = MagicMock()
+            bad.__enter__.return_value.read.return_value = raw
+            with patch("app.claude.urlopen", return_value=bad):
+                with self.assertRaisesRegex(RuntimeError, "invalid response"):
+                    claude.generate("Hello")
+
     @patch.dict("os.environ", {"ANTHROPIC_API_KEY": "test-secret"}, clear=True)
     @patch("app.claude.urlopen", side_effect=URLError("sensitive details"))
     def test_network_errors_are_sanitized(self, _urlopen):
