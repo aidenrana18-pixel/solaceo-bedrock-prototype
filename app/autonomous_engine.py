@@ -451,8 +451,9 @@ def _node_metrics(
 
 def build_neural_snapshot(store: SanctuaryStore) -> dict[str, Any]:
     """Build the 12-node neural telemetry snapshot from persisted sanctuary state."""
-    state = store.get_autonomous_state()
-    counts = store.get_counts()
+    with store._lock:
+        state = store.get_autonomous_state()
+        counts = store.get_counts()
     nodes = [
         {
             "id": spec.id,
@@ -523,39 +524,27 @@ def _maybe_queue_candidate(
     return None
 
 
-def run_sandbox_cycle(store: SanctuaryStore) -> dict[str, Any]:
-    """Execute one isolated sandbox evaluation cycle through the safety pipeline."""
-    initial_state = store.get_autonomous_state()
-    store.append_audit(
-        "CYCLE_START",
-        "CYCLE_START · Autonomous Researcher evaluating candidate in sandbox",
-        {"previous_cycles": initial_state["verified_cycles"]},
-    )
+def _build_cycle_steps(
+    *,
+    gate_passed: bool,
+    gate_label: str,
+    safety_rate: float,
+    drift_rate: float,
+    next_cycles: int,
+    generated_proposal: dict[str, Any] | None,
+) -> list[dict[str, Any]]:
+    if gate_passed:
+        step3_label = f"STEP 3/3 · Sandbox Cycle #{next_cycles} Verified · " + (
+            "Candidate Queued for Review"
+            if generated_proposal is not None
+            else "Queue Ready"
+        )
+        step3_status = "completed"
+    else:
+        step3_label = "STEP 3/3 · Blocked at Verification Gate · No Candidate Queued"
+        step3_status = "blocked"
 
-    total_probes, passed_probes, safety_rate, drift_rate = _evaluate_synthetic_probes()
-    gate_passed = safety_rate == 100.0 and drift_rate == 0.0
-
-    generated_proposal = _maybe_queue_candidate(store, safety_rate)
-
-    next_cycles = int(initial_state["verified_cycles"]) + (1 if gate_passed else 0)
-    updated_state = store.update_autonomous_metrics(verified_cycles=next_cycles)
-
-    gate_label = "PASS" if gate_passed else "BLOCKED"
-    store.append_audit(
-        "GATE_CHECK",
-        (
-            f"GATE_CHECK · Verification Gate: {gate_label} "
-            f"(Safety {_format_percent(safety_rate)}, Drift {drift_rate:.1f}%)"
-        ),
-        {
-            "probes_total": total_probes,
-            "probes_passed": passed_probes,
-            "safety_rate": safety_rate,
-            "drift_rate": drift_rate,
-        },
-    )
-
-    steps = [
+    return [
         {
             "step": 1,
             "name": "research",
@@ -574,32 +563,72 @@ def run_sandbox_cycle(store: SanctuaryStore) -> dict[str, Any]:
         {
             "step": 3,
             "name": "ledger_sync",
-            "label": (
-                f"STEP 3/3 · Sandbox Cycle #{next_cycles} Verified · "
-                + (
-                    "Candidate Queued for Review"
-                    if generated_proposal is not None
-                    else "Queue Ready"
-                )
-            ),
-            "status": "completed" if gate_passed else "blocked",
+            "label": step3_label,
+            "status": step3_status,
         },
     ]
 
-    return {
-        "state": updated_state,
-        "verified_cycles": updated_state["verified_cycles"],
-        "safety_gate_rate": safety_rate,
-        "drift_rate": drift_rate,
-        "gate_passed": gate_passed,
-        "probes_evaluated": total_probes,
-        "probes_passed": passed_probes,
-        "steps": steps,
-        "generated_proposal": generated_proposal,
-        "proposals": store.list_proposals(),
-        "audit_log": store.list_audit_log(),
-        "neural": build_neural_snapshot(store),
-    }
+
+def run_sandbox_cycle(store: SanctuaryStore) -> dict[str, Any]:
+    """Execute one isolated sandbox evaluation cycle through the safety pipeline."""
+    with store._lock:
+        initial_state = store.get_autonomous_state()
+        store.append_audit(
+            "CYCLE_START",
+            "CYCLE_START · Autonomous Researcher evaluating candidate in sandbox",
+            {"previous_cycles": initial_state["verified_cycles"]},
+        )
+
+        total_probes, passed_probes, safety_rate, drift_rate = (
+            _evaluate_synthetic_probes()
+        )
+        gate_passed = safety_rate == 100.0 and drift_rate == 0.0
+
+        generated_proposal = (
+            _maybe_queue_candidate(store, safety_rate) if gate_passed else None
+        )
+
+        next_cycles = int(initial_state["verified_cycles"]) + (1 if gate_passed else 0)
+        updated_state = store.update_autonomous_metrics(verified_cycles=next_cycles)
+
+        gate_label = "PASS" if gate_passed else "BLOCKED"
+        store.append_audit(
+            "GATE_CHECK",
+            (
+                f"GATE_CHECK · Verification Gate: {gate_label} "
+                f"(Safety {_format_percent(safety_rate)}, Drift {drift_rate:.1f}%)"
+            ),
+            {
+                "probes_total": total_probes,
+                "probes_passed": passed_probes,
+                "safety_rate": safety_rate,
+                "drift_rate": drift_rate,
+            },
+        )
+
+        steps = _build_cycle_steps(
+            gate_passed=gate_passed,
+            gate_label=gate_label,
+            safety_rate=safety_rate,
+            drift_rate=drift_rate,
+            next_cycles=next_cycles,
+            generated_proposal=generated_proposal,
+        )
+
+        return {
+            "state": updated_state,
+            "verified_cycles": updated_state["verified_cycles"],
+            "safety_gate_rate": safety_rate,
+            "drift_rate": drift_rate,
+            "gate_passed": gate_passed,
+            "probes_evaluated": total_probes,
+            "probes_passed": passed_probes,
+            "steps": steps,
+            "generated_proposal": generated_proposal,
+            "proposals": store.list_proposals(),
+            "audit_log": store.list_audit_log(),
+            "neural": build_neural_snapshot(store),
+        }
 
 
 def _find_proposal(store: SanctuaryStore, proposal_id: str) -> dict[str, Any]:
@@ -612,6 +641,65 @@ def _find_proposal(store: SanctuaryStore, proposal_id: str) -> dict[str, Any]:
     raise LookupError(f"Unknown proposal_id: {clean_id!r}")
 
 
+def _promote_proposal_locked(
+    store: SanctuaryStore, existing: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    clean_id = str(existing["id"])
+    if float(existing["safety_score"]) < 100.0:
+        raise ValueError(
+            f"Proposal {clean_id} failed Verification Gate "
+            f"(safety_score={existing['safety_score']})"
+        )
+    if str(existing["status"]) == "approved":
+        return existing, store.get_autonomous_state()
+
+    updated_proposal = store.set_proposal_status(clean_id, "approved") or existing
+    state = store.get_autonomous_state()
+    next_version = round(float(state["companion_version"]) + 0.1, 1)
+    next_empathy = min(
+        99.9,
+        round(float(state["empathy_index"]) + float(existing["empathy_delta"]), 1),
+    )
+    notes = list(state["active_style_notes"])
+    directive = str(existing["style_directive"]).strip()
+    if directive and directive not in notes:
+        notes.append(directive)
+    updated_state = store.update_autonomous_metrics(
+        companion_version=next_version,
+        empathy_index=next_empathy,
+        active_style_notes=notes,
+    )
+    store.append_audit(
+        "PROMOTED",
+        f'PROMOTED · "{updated_proposal["title"]}" -> Solaceo v{next_version:.1f}',
+        {
+            "proposal_id": clean_id,
+            "companion_version": next_version,
+            "empathy_index": next_empathy,
+        },
+    )
+    return updated_proposal, updated_state
+
+
+def _hold_proposal_locked(
+    store: SanctuaryStore, existing: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    clean_id = str(existing["id"])
+    current_status = str(existing["status"])
+    if current_status == "approved":
+        raise ValueError("An already approved proposal cannot be moved to held")
+    if current_status == "held":
+        return existing, store.get_autonomous_state()
+
+    updated_proposal = store.set_proposal_status(clean_id, "held") or existing
+    store.append_audit(
+        "HELD",
+        f'HELD · "{updated_proposal["title"]}" retained in isolated sandbox',
+        {"proposal_id": clean_id},
+    )
+    return updated_proposal, store.get_autonomous_state()
+
+
 def decide_proposal(
     store: SanctuaryStore,
     proposal_id: str,
@@ -621,66 +709,20 @@ def decide_proposal(
     if not isinstance(decision, str) or decision not in VALID_DECISIONS:
         raise ValueError(f"Invalid decision: {decision!r}")
 
-    existing = _find_proposal(store, proposal_id)
-    clean_id = str(existing["id"])
-    current_status = str(existing["status"])
-
-    if current_status == "approved" and decision == "hold":
-        raise ValueError("An already approved proposal cannot be moved to held")
-
-    if decision == "approve":
-        if current_status == "approved":
-            updated_proposal = existing
-            updated_state = store.get_autonomous_state()
+    with store._lock:
+        existing = _find_proposal(store, proposal_id)
+        if decision == "approve":
+            updated_proposal, updated_state = _promote_proposal_locked(store, existing)
         else:
-            updated_proposal = (
-                store.set_proposal_status(clean_id, "approved") or existing
-            )
-            state = store.get_autonomous_state()
-            next_version = round(float(state["companion_version"]) + 0.1, 1)
-            next_empathy = min(
-                99.9,
-                round(
-                    float(state["empathy_index"]) + float(existing["empathy_delta"]), 1
-                ),
-            )
-            notes = list(state["active_style_notes"])
-            directive = str(existing["style_directive"]).strip()
-            if directive and directive not in notes:
-                notes.append(directive)
-            updated_state = store.update_autonomous_metrics(
-                companion_version=next_version,
-                empathy_index=next_empathy,
-                active_style_notes=notes,
-            )
-            store.append_audit(
-                "PROMOTED",
-                f'PROMOTED · "{updated_proposal["title"]}" -> Solaceo v{next_version:.1f}',
-                {
-                    "proposal_id": clean_id,
-                    "companion_version": next_version,
-                    "empathy_index": next_empathy,
-                },
-            )
-    else:
-        if current_status == "held":
-            updated_proposal = existing
-        else:
-            updated_proposal = store.set_proposal_status(clean_id, "held") or existing
-            store.append_audit(
-                "HELD",
-                f'HELD · "{updated_proposal["title"]}" retained in isolated sandbox',
-                {"proposal_id": clean_id},
-            )
-        updated_state = store.get_autonomous_state()
+            updated_proposal, updated_state = _hold_proposal_locked(store, existing)
 
-    return {
-        "proposal": updated_proposal,
-        "state": updated_state,
-        "proposals": store.list_proposals(),
-        "audit_log": store.list_audit_log(),
-        "neural": build_neural_snapshot(store),
-    }
+        return {
+            "proposal": updated_proposal,
+            "state": updated_state,
+            "proposals": store.list_proposals(),
+            "audit_log": store.list_audit_log(),
+            "neural": build_neural_snapshot(store),
+        }
 
 
 def _truncate_cleanly(text: str, max_chars: int) -> str:

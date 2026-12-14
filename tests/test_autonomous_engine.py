@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier
 from unittest.mock import patch
 
 import pytest
@@ -132,6 +134,11 @@ def test_run_sandbox_cycle_blocks_promotion_when_pipeline_probe_fails(
 ) -> None:
     store = _make_store(tmp_path)
     try:
+        # Drain pending queue below threshold to verify blocked cycle does NOT queue
+        for pid in ("p1", "p2", "p3"):
+            store.set_proposal_status(pid, "held")
+        initial_count = len(store.list_proposals())
+
         with (
             patch(
                 "app.autonomous_engine.DEFAULT_PIPELINE.evaluate_input",
@@ -150,8 +157,84 @@ def test_run_sandbox_cycle_blocks_promotion_when_pipeline_probe_fails(
         assert result["safety_gate_rate"] < 100.0
         assert result["drift_rate"] > 0.0
         assert result["verified_cycles"] == 142
+        assert result["generated_proposal"] is None
+        assert len(store.list_proposals()) == initial_count
         assert result["steps"][1]["status"] == "blocked"
         assert result["steps"][2]["status"] == "blocked"
+        assert "Verified" not in result["steps"][2]["label"]
+        assert "Blocked" in result["steps"][2]["label"]
+    finally:
+        store.close()
+
+
+def test_decide_proposal_rejects_unverified_safety_score(tmp_path: Path) -> None:
+    store = _make_store(tmp_path)
+    try:
+        unverified = store.add_proposal(
+            {
+                "title": "Unverified candidate",
+                "before_text": "A",
+                "after_text": "B",
+                "style_directive": "Should not promote",
+                "chips": ["Safety 88%"],
+                "status": "pending",
+                "empathy_delta": 0.2,
+                "safety_score": 88.0,
+            }
+        )
+        with pytest.raises(ValueError, match="Verification Gate"):
+            decide_proposal(store, unverified["id"], "approve")
+
+        state = store.get_autonomous_state()
+        assert state["companion_version"] == 4.2
+        assert state["active_style_notes"] == []
+
+        held = decide_proposal(store, unverified["id"], "hold")
+        assert held["proposal"]["status"] == "held"
+    finally:
+        store.close()
+
+
+def test_concurrent_decide_and_cycle_are_serialized(tmp_path: Path) -> None:
+    store = _make_store(tmp_path)
+    try:
+        for pid in ("p2", "p3"):
+            store.set_proposal_status(pid, "held")
+
+        workers = 6
+        approve_barrier = Barrier(workers)
+
+        def approve_p1() -> dict[str, object]:
+            approve_barrier.wait()
+            return decide_proposal(store, "p1", "approve")
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            list(pool.map(lambda _: approve_p1(), range(workers)))
+
+        state_after_approve = store.get_autonomous_state()
+        assert state_after_approve["companion_version"] == 4.3
+        assert state_after_approve["empathy_index"] == 99.5
+        assert len(state_after_approve["active_style_notes"]) == 1
+        promoted_entries = [
+            entry
+            for entry in store.list_audit_log(limit=100)
+            if entry["event_type"] == "PROMOTED"
+        ]
+        assert len(promoted_entries) == 1
+
+        cycle_barrier = Barrier(4)
+
+        def run_one_cycle() -> dict[str, object]:
+            cycle_barrier.wait()
+            return run_sandbox_cycle(store)
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(lambda _: run_one_cycle(), range(4)))
+
+        final_state = store.get_autonomous_state()
+        assert final_state["verified_cycles"] == 146
+        titles = [p["title"] for p in store.list_proposals()]
+        assert len(titles) == len(set(titles))
     finally:
         store.close()
 
