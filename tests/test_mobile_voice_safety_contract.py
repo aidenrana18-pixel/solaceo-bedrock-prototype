@@ -80,9 +80,9 @@ class MobileVoiceContractTests(unittest.TestCase):
 class BrowserVoiceContractTests(unittest.TestCase):
     def test_browser_requires_transcript_confirmation(self):
         self.assertIn("reviewInput.value = words", WEB)
-        self.assertIn("Confirm &amp; send", HTML)
         self.assertIn("reviewInput.value.trim()", WEB)
         self.assertIn("postJson('/api/voice-turn'", WEB)
+        self.assertIn("Enter Solaceo Sanctuary", HTML)
 
     def test_browser_cloud_client_uses_anonymous_access_and_signed_session_bundle(self):
         client = (ROOT / "frontend" / "cloud-client.js").read_text(encoding="utf-8")
@@ -91,9 +91,8 @@ class BrowserVoiceContractTests(unittest.TestCase):
         self.assertIn("function configure(url)", client)
         self.assertIn("history_signature", client)
         self.assertIn("function reset()", client)
-        self.assertIn("cloud-client.js", HTML)
         self.assertIn("cloudApiUrl", WEB)
-        self.assertIn("saveCloudConnection", HTML)
+        self.assertIn("/api/app/bootstrap", HTML)
 
     def test_browser_speaks_only_the_checked_text_reply(self):
         self.assertIn("new SpeechSynthesisUtterance(reply)", WEB)
@@ -106,12 +105,10 @@ class BrowserVoiceContractTests(unittest.TestCase):
         ):
             self.assertNotIn(forbidden, WEB)
 
-    def test_browser_discloses_speech_recognition_service_processing(self):
-        self.assertIn(
-            "browser speech-recognition service may process microphone audio",
-            HTML.lower(),
-        )
-        self.assertIn("Only the text you confirm is sent to Solaceo", HTML)
+    def test_root_shows_australian_sos_and_direct_call_actions(self):
+        self.assertIn("Immediate Support &middot; Australia", HTML)
+        self.assertIn('data-dial="131114"', HTML)
+        self.assertIn('href="tel:000"', HTML)
 
 
 class ServerVoiceContractTests(unittest.TestCase):

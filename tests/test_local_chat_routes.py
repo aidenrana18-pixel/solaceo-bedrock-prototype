@@ -112,17 +112,18 @@ class LocalChatRouteTests(unittest.TestCase):
         self.assertEqual(response.status, 403)
         conn.close()
 
-    def test_root_serves_transferred_workspace_ui(self):
+    def test_root_serves_liquid_glass_app_ui(self):
         conn = HTTPConnection("127.0.0.1", self.port, timeout=3)
         conn.request("GET", "/")
         response = conn.getresponse()
         body = response.read().decode("utf-8")
         conn.close()
         self.assertEqual(response.status, 200)
-        self.assertIn("Privacy &amp; boundaries", body)
-        self.assertIn("SELF-GUIDED TOOLS", body)
-        self.assertIn("voice-review-panel", body)
-        self.assertIn("cloud-client.js", body)
+        self.assertIn("Meet ", body)
+        self.assertIn("Solaceo.", body)
+        self.assertIn("Enter Solaceo Sanctuary", body)
+        self.assertIn('id="neural-canvas"', body)
+        self.assertIn("/api/app/bootstrap", body)
 
     def test_cloud_client_script_is_served_by_local_preview(self):
         conn = HTTPConnection("127.0.0.1", self.port, timeout=3)

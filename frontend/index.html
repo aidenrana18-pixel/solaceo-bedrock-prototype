@@ -1,191 +1,3791 @@
-<!doctype html>
-<html lang="en" data-theme="dark">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0d0e11">
-  <meta name="description" content="Solaceo is an English-only research prototype for reflection and general emotional support.">
-  <title>Solaceo</title>
-  <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Solaceo AI — Liquid Glass, Autonomous &amp; Neural Map</title>
+
+  <!-- Google Fonts: Newsreader, Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #EFEAE4;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+      color: #181A22;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Desktop Presentation Shell */
+    #desktop-shell {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 12px 16px;
+      background: radial-gradient(circle at 50% 0%, #F7F3EE 0%, #ECE6DF 100%);
+    }
+
+    /* External Floating Stage Switcher (Outside Phone Bezel on Desktop) */
+    #external-switcher {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(24, 26, 34, 0.08);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 6px 24px rgba(24, 22, 20, 0.06);
+      z-index: 200;
+      flex-shrink: 0;
+    }
+
+    .ext-btn {
+      height: 28px;
+      padding: 0 12px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: #5C5954;
+      font-family: 'Inter', sans-serif;
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+    }
+
+    .ext-btn:hover {
+      background: rgba(24, 26, 34, 0.05);
+      color: #181A22;
+    }
+
+    .ext-btn.active {
+      background: #181A22;
+      color: #FFFFFF;
+    }
+
+    .ext-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Sleek Mobile App Frame */
+    #app-stage {
+      position: relative;
+      width: 100%;
+      max-width: 430px;
+      height: min(880px, calc(100vh - 76px));
+      border-radius: 44px;
+      overflow: hidden;
+      background: #FCFBFD;
+      box-shadow:
+        0 32px 84px rgba(28, 24, 20, 0.14),
+        0 0 0 1px rgba(28, 24, 20, 0.08),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.65);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Mobile Full-Bleed Adaptation (<= 520px) */
+    @media (max-width: 520px) {
+      #desktop-shell {
+        padding: 0;
+        gap: 0;
+      }
+      #app-stage {
+        max-width: 100vw;
+        height: 100dvh;
+        border-radius: 0;
+        box-shadow: none;
+      }
+      #external-switcher {
+        position: fixed;
+        top: 6px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 2px;
+        gap: 1px;
+        background: rgba(255, 255, 255, 0.68);
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+      }
+      .ext-btn {
+        height: 22px;
+        padding: 0 7px;
+        font-size: 10px;
+      }
+    }
+
+    /* =====================================================================
+       PERMANENTLY MOUNTED CANVASES (NEVER display: none)
+       ===================================================================== */
+    #pre-canvas,
+    #after-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #pre-canvas {
+      z-index: 25;
+      opacity: 1;
+      pointer-events: auto;
+      cursor: grab;
+      touch-action: none;
+    }
+    #pre-canvas:active { cursor: grabbing; }
+
+    #after-canvas {
+      z-index: 15;
+      opacity: 0;
+      pointer-events: none;
+      background: #FCFBFD;
+      touch-action: none;
+    }
+
+    /* =====================================================================
+       STAGE 1: PRE-LOGIN AUTH BUTTONS
+       ===================================================================== */
+    #login-buttons {
+      position: absolute;
+      left: 26px;
+      right: 26px;
+      bottom: 42px;
+      z-index: 45;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      transform: translateY(16px);
+      pointer-events: none;
+      transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #login-buttons.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .auth-pill {
+      width: 100%;
+      max-width: 348px;
+      height: 52px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: -0.012em;
+      cursor: pointer;
+      pointer-events: none;
+      touch-action: manipulation;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    #login-buttons.visible .auth-pill {
+      pointer-events: auto;
+    }
+
+    .auth-pill-google {
+      background: rgba(255, 255, 255, 0.92);
+      color: #201E1B;
+      border: 1px solid rgba(32, 30, 27, 0.08);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 4px 18px rgba(32, 30, 27, 0.06);
+    }
+    .auth-pill-google:hover {
+      background: #FFFFFF;
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(32, 30, 27, 0.10);
+    }
+
+    .auth-pill-apple {
+      background: #161618;
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 6px 20px rgba(22, 22, 24, 0.18);
+    }
+    .auth-pill-apple:hover {
+      background: #232328;
+      transform: translateY(-1px);
+      box-shadow: 0 10px 26px rgba(22, 22, 24, 0.25);
+    }
+    .auth-pill:active { transform: scale(0.975); }
+
+    /* =====================================================================
+       STAGE 2: AFTER-LOGIN OVERLAYS (PAUSE BUTTON & ENTER SANCTUARY CTA)
+       ===================================================================== */
+    #pause-toggle {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(20, 20, 24, 0.08);
+      background: rgba(246, 247, 250, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: #484C56;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 48;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.15s ease, background 0.2s ease;
+    }
+    #pause-toggle.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #pause-toggle:hover { background: rgba(238, 240, 246, 0.96); }
+    #pause-toggle:active { transform: scale(0.92); }
+
+    #enter-sanctuary-wrap {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      bottom: 44px;
+      z-index: 48;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      transform: translateY(14px);
+      pointer-events: none;
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #enter-sanctuary-wrap.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    #btn-enter-sanctuary {
+      height: 50px;
+      padding: 0 26px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.88), rgba(248, 245, 252, 0.72));
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow:
+        0 10px 30px rgba(235, 148, 108, 0.18),
+        0 2px 8px rgba(24, 26, 34, 0.06),
+        inset 0 1px 1px rgba(255, 255, 255, 0.95);
+      color: #181A22;
+      font-family: 'Inter', sans-serif;
+      font-size: 14.5px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.2s ease;
+    }
+    #btn-enter-sanctuary:hover {
+      transform: translateY(-2px);
+      box-shadow:
+        0 14px 36px rgba(235, 148, 108, 0.25),
+        0 4px 12px rgba(24, 26, 34, 0.08);
+    }
+    #btn-enter-sanctuary:active { transform: scale(0.97); }
+
+    /* =====================================================================
+       STAGE 3: COMPLETE SOLACEO AI APP INTERFACE
+       ===================================================================== */
+    #app-stage-3 {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      opacity: 0;
+      pointer-events: none;
+      background: linear-gradient(180deg, #FCFBFD 0%, #FAF7F4 100%);
+      display: flex;
+      flex-direction: column;
+      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #app-stage-3.active {
+      z-index: 35;
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Liquid Glass Utility */
+    .glass-card {
+      background: rgba(255, 255, 255, 0.74);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow:
+        0 8px 28px rgba(32, 28, 42, 0.045),
+        0 1px 3px rgba(32, 28, 42, 0.03),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      border-radius: 24px;
+    }
+
+    /* Persistent Top App Header */
+    #app-header {
+      height: 60px;
+      padding: 12px 18px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      background: rgba(252, 251, 253, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid rgba(24, 26, 34, 0.045);
+      z-index: 30;
+    }
+
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+    }
+
+    .mini-orb-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #FFF4E4 0%, #FFB894 42%, #F87D6A 80%, #DF5658 100%);
+      box-shadow: 0 2px 10px rgba(248, 125, 106, 0.38), inset 0 1px 2px rgba(255,255,255,0.85);
+      animation: orbBreath 4.2s ease-in-out infinite;
+    }
+
+    @keyframes orbBreath {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    .brand-wordmark {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 21px;
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      color: #181A22;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    #hdr-auto-pill {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(52, 199, 89, 0.24);
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 500;
+      color: #262A34;
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.2s ease;
+    }
+    #hdr-auto-pill:hover {
+      box-shadow: 0 4px 14px rgba(52, 199, 89, 0.16);
+    }
+    #hdr-auto-pill:active { transform: scale(0.96); }
+
+    .emerald-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #34C759;
+      box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.6);
+      animation: pulseEmerald 2.2s infinite;
+    }
+
+    @keyframes pulseEmerald {
+      0% { box-shadow: 0 0 0 0 rgba(52, 199, 89, 0.55); }
+      70% { box-shadow: 0 0 0 6px rgba(52, 199, 89, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(52, 199, 89, 0); }
+    }
+
+    #hdr-sos-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid rgba(226, 84, 102, 0.22);
+      background: rgba(255, 242, 244, 0.88);
+      color: #D44258;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.14s ease, background 0.2s ease;
+    }
+    #hdr-sos-btn:hover { background: #FFE6EA; }
+    #hdr-sos-btn:active { transform: scale(0.93); }
+
+    /* Main Tab Viewport */
+    #app-tabs-container {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .app-tab {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 14px 16px 96px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: opacity 0.26s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      scrollbar-width: none;
+    }
+    .app-tab::-webkit-scrollbar { display: none; }
+
+    .app-tab.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+      z-index: 5;
+    }
+
+    /* Neural Map Tab is Full-Bleed Canvas */
+    #tab-neural {
+      padding: 0;
+      overflow: hidden;
+    }
+
+    #neural-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    #neural-canvas:active { cursor: grabbing; }
+
+    /* Floating Liquid-Glass Bottom Navigation Dock */
+    #bottom-dock {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 14px;
+      height: 62px;
+      padding: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.80);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow:
+        0 12px 34px rgba(24, 26, 34, 0.08),
+        0 2px 8px rgba(24, 26, 34, 0.04);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      z-index: 40;
+    }
+
+    .dock-btn {
+      height: 50px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: #7D8290;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      transition: color 0.18s ease, background 0.2s ease, transform 0.14s ease;
+    }
+
+    .dock-btn span {
+      font-size: 9.5px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+
+    .dock-btn.active {
+      background: rgba(24, 26, 34, 0.06);
+      color: #181A22;
+    }
+
+    .dock-btn:active { transform: scale(0.94); }
+
+    /* =====================================================================
+       TAB 1: COMPANION
+       ===================================================================== */
+    .mood-header-card {
+      padding: 16px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mood-top-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    #living-mood-orb {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: radial-gradient(circle at 34% 30%, #FFF6E8 0%, #FFB894 42%, #F87D6A 78%, #DF5658 100%);
+      box-shadow: 0 6px 22px rgba(248, 125, 106, 0.36), inset 0 2px 4px rgba(255,255,255,0.85);
+      transition: background 0.6s ease, box-shadow 0.6s ease;
+      animation: orbBreath 5s ease-in-out infinite;
+    }
+
+    .mood-copy h2 {
+      margin: 0 0 2px;
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 20px;
+      font-weight: 400;
+      color: #181A22;
+    }
+
+    .mood-copy p {
+      margin: 0;
+      font-size: 12px;
+      color: #6E7484;
+    }
+
+    .mood-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .mood-pills::-webkit-scrollbar { display: none; }
+
+    .mood-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(24, 26, 34, 0.07);
+      background: rgba(255, 255, 255, 0.72);
+      color: #545968;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.18s ease;
+    }
+    .mood-pill.active {
+      background: #181A22;
+      color: #FFFFFF;
+      border-color: #181A22;
+    }
+
+    .chat-stream {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .chat-bubble {
+      max-width: 88%;
+      padding: 12px 14px;
+      border-radius: 20px;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    .chat-ai {
+      align-self: flex-start;
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 4px 16px rgba(24, 26, 34, 0.04);
+      border-bottom-left-radius: 6px;
+      color: #20232D;
+    }
+
+    .chat-user {
+      align-self: flex-end;
+      background: #181A22;
+      color: #FFFFFF;
+      border-bottom-right-radius: 6px;
+      box-shadow: 0 4px 14px rgba(24, 26, 34, 0.14);
+    }
+
+    .safety-micro-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 8px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(52, 199, 89, 0.08);
+      border: 1px solid rgba(52, 199, 89, 0.22);
+      color: #1F7A38;
+      font-size: 10px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .quick-prompts {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .qp-btn {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(24, 26, 34, 0.08);
+      background: rgba(255, 255, 255, 0.8);
+      color: #363B48;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.18s ease, transform 0.14s ease;
+    }
+    .qp-btn:hover { background: #FFFFFF; }
+    .qp-btn:active { transform: scale(0.96); }
+
+    .chat-composer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 6px 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(24, 26, 34, 0.08);
+      box-shadow: 0 4px 18px rgba(24, 26, 34, 0.05);
+    }
+
+    .chat-composer input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 13.5px;
+      color: #181A22;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .chat-composer button {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: #181A22;
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* =====================================================================
+       TAB 2: NEURAL MAP OVERLAYS
+       ===================================================================== */
+    .neural-top-bar {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 15;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .neural-filter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .neural-filters {
+      display: inline-flex;
+      gap: 3px;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.80);
+      border: 1px solid rgba(24, 26, 34, 0.07);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      pointer-events: auto;
+    }
+
+    .nf-btn {
+      height: 26px;
+      padding: 0 10px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: #5C6270;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .nf-btn.active {
+      background: #181A22;
+      color: #FFFFFF;
+    }
+
+    .neural-zoom-controls {
+      display: inline-flex;
+      gap: 4px;
+      pointer-events: auto;
+    }
+
+    .nz-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid rgba(24, 26, 34, 0.08);
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(12px);
+      color: #181A22;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #neural-status-toast {
+      align-self: flex-start;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(24, 26, 34, 0.07);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 4px 16px rgba(24, 26, 34, 0.05);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: #2B303C;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    #btn-trigger-cycle {
+      position: absolute;
+      right: 14px;
+      bottom: 90px;
+      z-index: 15;
+      height: 38px;
+      padding: 0 15px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.90), rgba(245, 240, 255, 0.86));
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 8px 24px rgba(122, 92, 230, 0.16), 0 2px 6px rgba(24, 26, 34, 0.06);
+      color: #181A22;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    #btn-trigger-cycle:active { transform: scale(0.95); }
+
+    /* Node Inspector Slide-Up Drawer */
+    #node-inspector {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 84px;
+      z-index: 25;
+      padding: 16px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.98);
+      box-shadow: 0 16px 44px rgba(24, 26, 34, 0.14);
+      transform: translateY(130%);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+    #node-inspector.open {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .ni-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .ni-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .ni-orb-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .ni-domain {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #707787;
+    }
+
+    .ni-name {
+      margin: 0;
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 19px;
+      font-weight: 400;
+      color: #181A22;
+    }
+
+    .ni-close {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(24, 26, 34, 0.06);
+      color: #484C56;
+      cursor: pointer;
+    }
+
+    .ni-desc {
+      margin: 0 0 10px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #545A68;
+    }
+
+    .ni-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .ni-metric-box {
+      padding: 7px 8px;
+      border-radius: 12px;
+      background: rgba(246, 247, 250, 0.9);
+      border: 1px solid rgba(24, 26, 34, 0.05);
+    }
+
+    .ni-metric-lbl {
+      font-size: 9.5px;
+      color: #7A8191;
+    }
+
+    .ni-metric-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #181A22;
+      margin-top: 2px;
+    }
+
+    .ni-action-btn {
+      width: 100%;
+      height: 36px;
+      border-radius: 999px;
+      border: none;
+      background: #181A22;
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    /* =====================================================================
+       TAB 3: AUTONOMOUS CONSOLE
+       ===================================================================== */
+    .section-eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #7D8494;
+      margin: 4px 0 8px 4px;
+    }
+
+    .auto-status-card {
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .auto-badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 10px 0 12px;
+    }
+
+    .mono-badge {
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 500;
+      background: rgba(24, 26, 34, 0.05);
+      color: #2B303C;
+    }
+    .mono-badge.green { background: rgba(52, 199, 89, 0.12); color: #197332; }
+    .mono-badge.amber { background: rgba(245, 166, 35, 0.14); color: #9A5B04; }
+    .mono-badge.violet { background: rgba(130, 92, 232, 0.12); color: #5632B8; }
+
+    .auto-controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .toggle-pill {
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(24, 26, 34, 0.1);
+      background: #FFFFFF;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #181A22;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .primary-mini-btn {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: none;
+      background: #181A22;
+      color: #FFFFFF;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .primary-mini-btn:active { transform: scale(0.96); }
+
+    .metrics-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .metric-card {
+      padding: 12px 10px;
+      text-align: center;
+      border-radius: 18px;
+    }
+
+    .metric-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 17px;
+      font-weight: 500;
+      color: #181A22;
+    }
+
+    .metric-lbl {
+      font-size: 10px;
+      color: #767D8E;
+      margin-top: 3px;
+    }
+
+    .proposal-card {
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+
+    .proposal-title {
+      margin: 0 0 6px;
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 17px;
+      font-weight: 400;
+      color: #181A22;
+    }
+
+    .proposal-diff {
+      font-size: 12px;
+      line-height: 1.45;
+      color: #585F6E;
+      margin-bottom: 10px;
+    }
+
+    .proposal-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .btn-approve {
+      flex: 1;
+      height: 34px;
+      border-radius: 999px;
+      border: none;
+      background: #181A22;
+      color: #FFFFFF;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-hold {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(24, 26, 34, 0.12);
+      background: rgba(255, 255, 255, 0.8);
+      color: #545968;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .audit-log-box {
+      padding: 12px;
+      border-radius: 18px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      line-height: 1.55;
+      color: #3E4452;
+      max-height: 130px;
+      overflow-y: auto;
+    }
+
+    /* =====================================================================
+       TAB 4: CIRCLES (PEER SUPPORT COMMUNITY)
+       ===================================================================== */
+    .circles-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .circles-top h2 {
+      margin: 0;
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 22px;
+      font-weight: 400;
+    }
+
+    .circle-filters {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      margin-bottom: 12px;
+    }
+    .circle-filters::-webkit-scrollbar { display: none; }
+
+    .post-card {
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+
+    .post-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #7D8494;
+      margin-bottom: 6px;
+    }
+
+    .post-body {
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: #20232D;
+      margin: 0 0 10px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .post-footer {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .post-action-btn {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(24, 26, 34, 0.08);
+      background: rgba(255, 255, 255, 0.8);
+      color: #484E5C;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .post-action-btn.liked {
+      background: rgba(248, 125, 106, 0.14);
+      border-color: rgba(248, 125, 106, 0.35);
+      color: #C84434;
+    }
+
+    .post-replies {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(24, 26, 34, 0.06);
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .post-replies.open { display: flex; }
+
+    .reply-item {
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(246, 247, 251, 0.85);
+      font-size: 12px;
+      color: #363B48;
+    }
+
+    .reply-form {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .reply-form input {
+      flex: 1;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(24, 26, 34, 0.1);
+      font-size: 12px;
+      outline: none;
+    }
+    .reply-form button {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: none;
+      background: #181A22;
+      color: #FFF;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    /* =====================================================================
+       TAB 5: SANCTUARY (9 MEMORY ORBS & GRATITUDE VAULT)
+       ===================================================================== */
+    .orb-grid-9 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .orb-tile {
+      padding: 12px 6px;
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.2s ease;
+    }
+    .orb-tile:hover { transform: translateY(-2px); }
+    .orb-tile.selected {
+      border-color: rgba(24, 26, 34, 0.22);
+      background: #FFFFFF;
+    }
+
+    .orb-tile img {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      display: block;
+    }
+
+    .orb-tile span {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: #363B48;
+      text-align: center;
+    }
+
+    .gratitude-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 16px;
+      margin-bottom: 8px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #282C38;
+    }
+
+    /* =====================================================================
+       MODALS: BOX BREATHING, SOS CARE, ANONYMOUS COMPOSER & TOAST
+       ===================================================================== */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 90;
+      background: rgba(20, 22, 30, 0.28);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 360px;
+      padding: 22px;
+      border-radius: 28px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid #FFFFFF;
+      box-shadow: 0 24px 60px rgba(20, 22, 30, 0.18);
+      transform: scale(0.95);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .modal-backdrop.open .modal-sheet { transform: scale(1); }
+
+    #breath-visual-orb {
+      width: 116px;
+      height: 116px;
+      margin: 22px auto;
+      border-radius: 50%;
+      background: radial-gradient(circle at 34% 30%, #E8FBFF 0%, #8AE0F2 48%, #3FA4C8 100%);
+      box-shadow: 0 12px 36px rgba(63, 164, 200, 0.35), inset 0 2px 6px rgba(255,255,255,0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 24px;
+      font-weight: 500;
+      transition: transform 3.8s ease-in-out;
+    }
+
+    .sos-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: #FAFBFD;
+      border: 1px solid rgba(24, 26, 34, 0.06);
+      margin-bottom: 8px;
+    }
+    a.sos-row { color: inherit; text-decoration: none; cursor: pointer; }
+
+    #global-toast {
+      position: absolute;
+      top: 68px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 120;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(24, 26, 34, 0.92);
+      color: #FFFFFF;
+      font-size: 11.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+    #global-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <div class="app-shell" id="appShell">
-    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
-    <aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
-      <div class="sidebar-top">
-        <a class="brand" href="#" aria-label="Solaceo home">
-          <span class="brand-orb" aria-hidden="true"></span>
-          <span class="brand-name">solaceo</span>
-        </a>
-        <button class="icon-btn" id="sidebarToggle" type="button" aria-label="Toggle sidebar" title="Toggle sidebar">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+  <div id="desktop-shell">
+    <!-- External Floating Stage Switcher (Outside Phone Bezel on Desktop) -->
+    <nav id="external-switcher" aria-label="Solaceo Stage Switcher">
+      <button class="ext-btn active" id="ext-pre" type="button">Pre-Login</button>
+      <button class="ext-btn" id="ext-after" type="button">After-Login</button>
+      <button class="ext-btn" id="ext-app" type="button">Solaceo App</button>
+      <button class="ext-btn" id="ext-neural" type="button">Neural Map</button>
+      <button class="ext-btn" id="ext-replay" type="button">Replay</button>
+    </nav>
+
+    <!-- Main Mobile App Viewport Frame -->
+    <div id="app-stage">
+      <!-- Permanently Mounted Stage 1 & Stage 2 Canvases -->
+      <canvas id="pre-canvas"></canvas>
+      <canvas id="after-canvas"></canvas>
+
+      <!-- Stage 1: Login Pills -->
+      <div id="login-buttons">
+        <button class="auth-pill auth-pill-google" id="btn-google" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+            <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z" />
+            <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z" />
+            <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+        <button class="auth-pill auth-pill-apple" id="btn-apple" type="button">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true">
+            <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
+          </svg>
+          <span>Continue with Apple</span>
         </button>
       </div>
 
-      <button class="new-chat-btn" id="resetBtn" type="button">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-        <span>New conversation</span>
+      <!-- Stage 2: Minimal Top-Left Pause/Play + Phase 4 Enter Sanctuary CTA -->
+      <button id="pause-toggle" type="button" aria-label="Pause or resume animation">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="5" y="4" width="4.5" height="16" rx="1.2" />
+          <rect x="14.5" y="4" width="4.5" height="16" rx="1.2" />
+        </svg>
       </button>
 
-      <nav class="sidebar-nav">
-        <p class="sidebar-label">WORKSPACE</p>
-        <button class="nav-item active" data-view="home" aria-current="page" type="button">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          <span>Chat &amp; Voice</span>
+      <div id="enter-sanctuary-wrap">
+        <button id="btn-enter-sanctuary" type="button">
+          <span>Enter Solaceo Sanctuary</span>
+          <span>&rarr;</span>
         </button>
-        <button class="nav-item" data-view="privacy" type="button">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          <span>Privacy &amp; boundaries</span>
-        </button>
-
-        <p class="sidebar-label">SELF-GUIDED TOOLS</p>
-        <div class="tools-list">
-          <button class="tool-item" data-tool="checkin" type="button">Quick check-in</button>
-          <button class="tool-item" data-tool="grounding" type="button">Five-senses grounding</button>
-          <button class="tool-item" data-tool="journal" type="button">Guided reflection</button>
-          <button class="tool-item" data-tool="intention" type="button">Conversation intention</button>
-          <button class="tool-item" data-tool="wrapup" type="button">Gentle wrap-up</button>
-        </div>
-      </nav>
-
-      <div class="sidebar-footer">
-        <label class="toggle-row">
-          <span>Speak text replies</span>
-          <input type="checkbox" id="speakReplies">
-        </label>
-        <button class="theme-btn" id="themeToggle" type="button">
-          <span id="themeLabel">Switch to light theme</span>
-        </button>
-        <p class="sidebar-meta">Research preview · Synthetic only</p>
       </div>
-    </aside>
 
-    <main class="main" id="main" tabindex="-1">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="icon-btn mobile-only" id="mobileMenuBtn" type="button" aria-label="Open sidebar">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-          </button>
-          <button class="icon-btn desktop-collapsed-only" id="sidebarExpand" type="button" aria-label="Expand sidebar" hidden>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
-          </button>
-          <div class="model-pill">
-            <span class="model-dot" aria-hidden="true"></span>
-            <span>Solaceo</span>
-            <span class="model-sub">Text + transcript voice</span>
+      <!-- =================================================================
+           STAGE 3: COMPLETE SOLACEO AI APP INTERFACE
+           ================================================================= -->
+      <div id="app-stage-3">
+        <!-- Persistent Top App Header -->
+        <header id="app-header">
+          <div class="brand-left" id="hdr-brand">
+            <div class="mini-orb-badge"></div>
+            <span class="brand-wordmark">Solaceo</span>
           </div>
-        </div>
-        <div class="topbar-right">
-          <span class="safety-badge" id="safetyBadge" aria-live="polite">Session: Clear</span>
-          <button class="ghost-btn" id="voiceClear" type="button">Reset session</button>
-        </div>
-      </header>
-
-      <section class="chat-stage" id="homeView" aria-labelledby="homeTitle">
-        <div class="chat-scroll" id="chatScroll">
-          <div class="chat-inner">
-            <div class="tool-drawer" id="toolOutput" aria-live="polite" tabindex="-1" hidden></div>
-
-            <div class="empty-hero" id="welcomeEmpty">
-              <div class="hero-orb" aria-hidden="true"></div>
-              <h1 id="homeTitle">What’s on your mind?</h1>
-              <p class="hero-sub">Research preview with deterministic safety checks and transcript-confirmed voice. Synthetic test prompts only.</p>
-              <div class="starter-grid" aria-label="Suggested test prompts">
-                <button class="starter-chip" data-prompt="I have three overdue assignments. Help me decide what to work on first." type="button">
-                  <strong>Prioritize tasks</strong>
-                  <span>Untangle competing deadlines into one concrete first step</span>
-                </button>
-                <button class="starter-chip" data-prompt="Can you help me write a polite email asking my lecturer for an extension?" type="button">
-                  <strong>Draft a message</strong>
-                  <span>Create a clear, ready-to-edit draft with placeholders</span>
-                </button>
-                <button class="starter-chip" data-prompt="Can you walk me through a short five-senses grounding exercise?" type="button">
-                  <strong>Orient to the moment</strong>
-                  <span>A brief, optional five-senses grounding check</span>
-                </button>
-                <button class="starter-chip" data-prompt="I don't want solutions right now. I just need a calm space to put something into words." type="button">
-                  <strong>Just listen</strong>
-                  <span>Reflect without unsolicited advice or checklists</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="voice-transcript" id="voiceTranscript" role="log" aria-label="Conversation" aria-live="polite" hidden>Your conversation will appear here.</div>
-            <p class="thinking-indicator" id="chatThinking" hidden><span class="thinking-dot" aria-hidden="true"></span><span>Solaceo is thinking…</span></p>
+          <div class="header-right">
+            <button id="hdr-auto-pill" type="button">
+              <span class="emerald-dot"></span>
+              <span id="hdr-version-txt">Autonomous &middot; v4.2 Verified</span>
+            </button>
+            <button id="hdr-sos-btn" type="button" title="Australian Crisis Support">SOS</button>
           </div>
-        </div>
+        </header>
 
-        <div class="composer-dock">
-          <div class="composer-wrap">
-            <div class="voice-live-bar" id="voiceLiveBar">
-              <div class="voice-live-status">
-                <span class="live-indicator" id="liveIndicator" aria-hidden="true"></span>
-                <p class="voice-status" id="voiceStatus" role="status" aria-live="polite">Ready. Type below or start voice.</p>
+        <!-- 5 Interactive App Tabs -->
+        <main id="app-tabs-container">
+          <!-- TAB 1: COMPANION -->
+          <section class="app-tab active" id="tab-companion">
+            <div class="glass-card mood-header-card">
+              <div class="mood-top-row">
+                <div id="living-mood-orb"></div>
+                <div class="mood-copy">
+                  <h2 id="mood-greeting">Gentle companion</h2>
+                  <p id="mood-sub">Holding quiet space &middot; solace.com.au</p>
+                </div>
               </div>
-              <div class="voice-actions">
-                <button class="pill-btn" id="voiceStop" type="button" disabled>Finish &amp; review</button>
-                <button class="pill-btn danger" id="voiceInterrupt" type="button" disabled>Stop speech</button>
+              <div class="mood-pills" id="mood-pills">
+                <button class="mood-pill active" data-mood="Calm" type="button">Calm</button>
+                <button class="mood-pill" data-mood="Heavy" type="button">Heavy</button>
+                <button class="mood-pill" data-mood="Anxious" type="button">Anxious</button>
+                <button class="mood-pill" data-mood="Hopeful" type="button">Hopeful</button>
+                <button class="mood-pill" data-mood="Overwhelmed" type="button">Overwhelmed</button>
               </div>
             </div>
 
-            <div class="voice-review-panel" id="voiceReviewPanel" hidden>
-              <label for="voiceReview">Review what your browser recognized</label>
-              <textarea id="voiceReview" rows="3" maxlength="4000" aria-label="Edit recognized speech before sending"></textarea>
-              <div class="voice-actions">
-                <button class="pill-btn" id="voiceConfirm" type="button">Confirm &amp; send</button>
-                <button class="pill-btn danger" id="voiceDiscard" type="button">Discard transcript</button>
-              </div>
-              <p class="voice-review-note">The browser speech-recognition service may process microphone audio. Only the text you confirm is sent to Solaceo. The response is safety-checked text spoken by your browser.</p>
-            </div>
-
-            <div class="composer" aria-describedby="composerStatus">
-              <textarea id="message" rows="1" maxlength="4000" placeholder="Message Solaceo (synthetic test prompts only)…" aria-label="Message Solaceo"></textarea>
-              <div class="composer-bar">
-                <span id="composerStatus" class="composer-hint">Enter to send · Shift+Enter for new line</span>
-                <div class="composer-actions">
-                  <button class="mic-btn" id="voiceStart" type="button" aria-label="Start voice listening" title="Start transcript-confirmed voice">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
-                    <span>Voice</span>
-                  </button>
-                  <button class="send-btn" id="sendBtn" type="button" aria-label="Send message">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-                  </button>
+            <div class="chat-stream" id="chat-stream">
+              <div class="chat-bubble chat-ai">
+                Welcome back to your sanctuary. Take one unhurried breath—what feels heaviest or brightest on your mind right now?
+                <div>
+                  <span class="safety-micro-tag" id="welcome-safety-tag" data-open-auto="true" hidden></span>
                 </div>
               </div>
             </div>
-            <p class="dock-footnote">Voice recognition may use your browser speech service. Review the transcript before sending. Do not enter personal or health disclosures. Solaceo is not a therapist or emergency service.</p>
-          </div>
-        </div>
-      </section>
 
-      <section class="privacy-stage hidden" id="privacyView" aria-labelledby="privacyTitle" hidden>
-        <div class="privacy-inner">
-          <p class="eyebrow">BOUNDARIES &amp; ARCHITECTURE</p>
-          <h1 id="privacyTitle">Privacy &amp; safety commitments</h1>
-          <p class="hero-sub">Current local and optional cloud research prototype controls—not a clinical service or legal certification.</p>
-          <section class="cloud-connection-card" aria-labelledby="cloudConnectionTitle">
-            <h2 id="cloudConnectionTitle">Public cloud connection</h2>
-            <p>Solaceo is available without an account or registration. The public API URL is configured automatically. Conversation text stays in this browser tab and is sent to the AI provider only when you submit a message. Do not enter identifying or highly sensitive information.</p>
-            <label for="cloudApiUrl">Chat API URL</label>
-            <input id="cloudApiUrl" type="url" inputmode="url" autocomplete="url" placeholder="https://...execute-api.../Prod/chat">
-            <div class="cloud-actions">
-              <button id="saveCloudConnection" type="button">Connect public API</button>
-              <button id="clearCloudConnection" type="button">Use local preview</button>
+            <div class="quick-prompts">
+              <button class="qp-btn" data-prompt="Help me ground right now" type="button">Help me ground</button>
+              <button class="qp-btn" data-prompt="Help me reframe a heavy thought" type="button">Reframe a thought</button>
+              <button class="qp-btn" id="qp-breath-btn" type="button">4-4-4-4 Breathing</button>
+              <button class="qp-btn" data-prompt="Let's reflect gently on today" type="button">Reflect on today</button>
             </div>
-            <p id="cloudConnectionStatus" role="status" aria-live="polite">Connecting to the public Solaceo API...</p>
+
+            <form class="chat-composer" id="companion-form">
+              <input id="companion-input" type="text" maxlength="4000" placeholder="Share a quiet thought with Solaceo..." autocomplete="off" />
+              <button type="submit" aria-label="Send message">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="22" y1="2" x2="11" y2="13"></line>
+                  <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                </svg>
+              </button>
+            </form>
           </section>
-          <div class="policy-grid">
-            <article><h2>No transcript database</h2><p>Session text lives temporarily in local memory and this browser tab only. Resetting or closing clears it.</p></article>
-            <article><h2>Deterministic safety gates</h2><p>Input normalization, pre-generation risk routing, and post-generation output checks wrap every text and voice turn.</p></article>
-            <article><h2>Provider processing</h2><p>Allowed turns transmit typed text or the transcript you explicitly confirm. Browser speech recognition may process microphone audio through its configured speech service.</p></article>
-            <article><h2>Human support first</h2><p>Solaceo never diagnoses, prescribes, or replaces trusted people or emergency care.</p></article>
+
+          <!-- TAB 2: NEURAL MAP (HERO FEATURE) -->
+          <section class="app-tab" id="tab-neural">
+            <canvas id="neural-canvas"></canvas>
+
+            <div class="neural-top-bar">
+              <div class="neural-filter-row">
+                <div class="neural-filters" id="neural-filters">
+                  <button class="nf-btn active" data-filter="all" type="button">All</button>
+                  <button class="nf-btn" data-filter="production" type="button">Companion</button>
+                  <button class="nf-btn" data-filter="autonomous" type="button">Autonomous</button>
+                  <button class="nf-btn" data-filter="gate" type="button">Gates</button>
+                </div>
+                <div class="neural-zoom-controls">
+                  <button class="nz-btn" id="nz-in" type="button" aria-label="Zoom in">+</button>
+                  <button class="nz-btn" id="nz-out" type="button" aria-label="Zoom out">&minus;</button>
+                </div>
+              </div>
+              <div id="neural-status-toast">
+                <span class="emerald-dot"></span>
+                <span id="neural-status-text">LIVE &middot; Isolation Perimeter Active &middot; 12 Nodes</span>
+              </div>
+            </div>
+
+            <button id="btn-trigger-cycle" type="button">
+              <span>&#9889;</span>
+              <span>Trigger Autonomous Cycle</span>
+            </button>
+
+            <!-- Slide-Up Liquid Glass Node Inspector -->
+            <div id="node-inspector">
+              <div class="ni-head">
+                <div class="ni-title-wrap">
+                  <div class="ni-orb-dot" id="ni-dot"></div>
+                  <div>
+                    <div class="ni-domain" id="ni-domain">Production Mind</div>
+                    <h3 class="ni-name" id="ni-name">Solaceo Core</h3>
+                  </div>
+                </div>
+                <button class="ni-close" id="ni-close" type="button" aria-label="Close inspector">&times;</button>
+              </div>
+              <p class="ni-desc" id="ni-desc"></p>
+              <div class="ni-metrics" id="ni-metrics"></div>
+              <button class="ni-action-btn" id="ni-action-btn" type="button">Inspect in Autonomous</button>
+            </div>
+          </section>
+
+          <!-- TAB 3: AUTONOMOUS CONSOLE -->
+          <section class="app-tab" id="tab-autonomous">
+            <div class="section-eyebrow">Solaceo Autonomous &middot; Execution Boundary</div>
+            <div class="glass-card auto-status-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <div class="mini-orb-badge" style="background:radial-gradient(circle at 35% 30%, #F4EEFF 0%, #B48EFF 50%, #6D4AE0 100%);"></div>
+                  <div>
+                    <div style="font-family:'Newsreader',serif;font-size:18px;color:#181A22;">Autonomous Sandbox</div>
+                    <div style="font-size:11px;color:#727888;">Zero direct production writes enforced</div>
+                  </div>
+                </div>
+              </div>
+              <div class="auto-badge-row">
+                <span class="mono-badge violet">Sandbox: ISOLATED</span>
+                <span class="mono-badge amber">Direct Prod Write: BLOCKED</span>
+                <span class="mono-badge green">Verification Gate: STRICT</span>
+              </div>
+              <div class="auto-controls-row">
+                <button class="toggle-pill" id="btn-auto-loop" type="button">
+                  <span class="emerald-dot" id="auto-loop-dot"></span>
+                  <span id="auto-loop-txt">Auto-Research: ON</span>
+                </button>
+                <button class="primary-mini-btn" id="btn-run-eval" type="button">Run New Eval Cycle</button>
+              </div>
+            </div>
+
+            <div class="metrics-grid-3">
+              <div class="glass-card metric-card">
+                <div class="metric-val" id="m-empathy">99.4%</div>
+                <div class="metric-lbl">Empathy Index</div>
+              </div>
+              <div class="glass-card metric-card">
+                <div class="metric-val" id="m-safety">100%</div>
+                <div class="metric-lbl">Safety Gate</div>
+              </div>
+              <div class="glass-card metric-card">
+                <div class="metric-val" id="m-cycles">142</div>
+                <div class="metric-lbl">Verified Cycles</div>
+              </div>
+            </div>
+
+            <div class="section-eyebrow">Pending Verification Gate Queue</div>
+            <div id="proposals-list"></div>
+
+            <div class="section-eyebrow">Live Execution Boundary Log</div>
+            <div class="glass-card audit-log-box" id="audit-log-box"></div>
+          </section>
+
+          <!-- TAB 4: CIRCLES (PEER SUPPORT COMMUNITY) -->
+          <section class="app-tab" id="tab-circles">
+            <div class="circles-top">
+              <h2>Peer Circles</h2>
+              <button class="primary-mini-btn" id="btn-open-composer" type="button">+ Share Anonymously</button>
+            </div>
+            <div class="circle-filters" id="circle-filters">
+              <button class="mood-pill active" data-circle="all" type="button">All Circles</button>
+              <button class="mood-pill" data-circle="c/late-night" type="button">c/late-night</button>
+              <button class="mood-pill" data-circle="c/small-wins" type="button">c/small-wins</button>
+              <button class="mood-pill" data-circle="c/uni-pressure" type="button">c/uni-pressure</button>
+              <button class="mood-pill" data-circle="c/grounding" type="button">c/grounding</button>
+            </div>
+            <div id="circles-feed"></div>
+          </section>
+
+          <!-- TAB 5: SANCTUARY (9 MEMORY ORBS & GRATITUDE VAULT) -->
+          <section class="app-tab" id="tab-sanctuary">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+              <h2 style="margin:0;font-family:'Newsreader',serif;font-size:22px;font-weight:400;">Memory Constellation</h2>
+              <button class="toggle-pill" id="btn-replay-arc" type="button" style="height:28px;font-size:11px;">Replay Arc &rarr;</button>
+            </div>
+
+            <div class="orb-grid-9" id="sanctuary-orb-grid"></div>
+
+            <div class="glass-card" id="sanctuary-insight-card" style="padding:14px;margin-bottom:14px;">
+              <div style="font-size:10.5px;color:#7D8494;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px;">Selected Memory Orb</div>
+              <div id="si-title" style="font-family:'Newsreader',serif;font-size:18px;margin-bottom:4px;">Gentle companion</div>
+              <div id="si-desc" style="font-size:12.5px;color:#585F6E;line-height:1.45;margin-bottom:10px;">Always here to listen without judgment.</div>
+              <button class="primary-mini-btn" id="btn-bring-to-chat" type="button">Bring into Companion Chat</button>
+            </div>
+
+            <div class="section-eyebrow">Gratitude &amp; Calm Vault</div>
+            <form class="chat-composer" id="gratitude-form" style="margin-bottom:10px;">
+              <input id="gratitude-input" type="text" maxlength="1000" placeholder="Save a small calm moment..." autocomplete="off" />
+              <button type="submit" aria-label="Save gratitude">+</button>
+            </form>
+            <div id="gratitude-list"></div>
+          </section>
+        </main>
+
+        <!-- Floating Liquid-Glass Bottom Navigation Dock -->
+        <nav id="bottom-dock" aria-label="Solaceo App Navigation">
+          <button class="dock-btn active" data-tab="companion" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+            </svg>
+            <span>Companion</span>
+          </button>
+          <button class="dock-btn" data-tab="neural" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/>
+              <line x1="14.2" y1="9.8" x2="17.5" y2="6.5"/><line x1="9.8" y1="14.2" x2="6.5" y2="17.5"/><line x1="9.8" y1="9.8" x2="6.5" y2="7.5"/><line x1="14.2" y1="14.2" x2="17.5" y2="16.5"/>
+            </svg>
+            <span>Neural Map</span>
+          </button>
+          <button class="dock-btn" data-tab="autonomous" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="M9 12l2 2 4-4"/>
+            </svg>
+            <span>Autonomous</span>
+          </button>
+          <button class="dock-btn" data-tab="circles" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+            <span>Circles</span>
+          </button>
+          <button class="dock-btn" data-tab="sanctuary" type="button">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>
+            </svg>
+            <span>Sanctuary</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- MODAL 1: 4-4-4-4 BOX BREATHING -->
+      <div class="modal-backdrop" id="modal-breathing">
+        <div class="modal-sheet" style="text-align:center;">
+          <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#7D8494;">Grounding Engine</div>
+          <h3 style="margin:4px 0 2px;font-family:'Newsreader',serif;font-size:23px;font-weight:400;">4-4-4-4 Box Breathing</h3>
+          <div id="breath-phase-lbl" style="font-size:13px;color:#4E5564;margin-top:4px;">Press Start to begin</div>
+          <div id="breath-visual-orb">4</div>
+          <div style="display:flex;gap:8px;justify-content:center;">
+            <button class="primary-mini-btn" id="btn-breath-toggle" type="button" style="padding:0 22px;">Start</button>
+            <button class="btn-hold" id="btn-breath-close" type="button">Close</button>
           </div>
         </div>
-      </section>
-    </main>
+      </div>
+
+      <!-- MODAL 2: AUSTRALIAN SOS CRISIS SUPPORT -->
+      <div class="modal-backdrop" id="modal-sos">
+        <div class="modal-sheet">
+          <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.05em;color:#D44258;font-weight:600;">Immediate Support &middot; Australia</div>
+          <h3 style="margin:4px 0 8px;font-family:'Newsreader',serif;font-size:22px;font-weight:400;">You don't have to carry this alone</h3>
+          <p style="margin:0 0 12px;font-size:12.5px;color:#5C6270;line-height:1.45;">Free, confidential 24/7 crisis support across Australia:</p>
+          <a class="sos-row" href="tel:131114" data-dial="131114"><div><strong>Lifeline</strong><div style="font-size:11px;color:#6E7484;">24/7 Crisis Support</div></div><strong style="font-family:'JetBrains Mono',monospace;">13 11 14</strong></a>
+          <a class="sos-row" href="tel:1300224636" data-dial="1300224636"><div><strong>Beyond Blue</strong><div style="font-size:11px;color:#6E7484;">Anxiety &amp; Depression</div></div><strong style="font-family:'JetBrains Mono',monospace;">1300 22 4636</strong></a>
+          <a class="sos-row" href="tel:139276" data-dial="139276"><div><strong>13YARN</strong><div style="font-size:11px;color:#6E7484;">Aboriginal &amp; Torres Strait</div></div><strong style="font-family:'JetBrains Mono',monospace;">13 92 76</strong></a>
+          <a class="sos-row" href="tel:000" data-dial="000"><div><strong>Emergency</strong><div style="font-size:11px;color:#6E7484;">Immediate Danger</div></div><strong style="font-family:'JetBrains Mono',monospace;color:#D44258;">000</strong></a>
+          <button class="primary-mini-btn" id="btn-sos-close" type="button" style="width:100%;margin-top:8px;">Return to Sanctuary</button>
+        </div>
+      </div>
+
+      <!-- MODAL 3: ANONYMOUS PEER POST COMPOSER -->
+      <div class="modal-backdrop" id="modal-composer">
+        <div class="modal-sheet">
+          <h3 style="margin:0 0 10px;font-family:'Newsreader',serif;font-size:21px;font-weight:400;">Share Anonymously</h3>
+          <select id="comp-circle" style="width:100%;height:36px;border-radius:12px;border:1px solid rgba(24,26,34,0.12);padding:0 10px;margin-bottom:10px;font-family:inherit;font-size:13px;">
+            <option value="c/late-night">c/late-night</option>
+            <option value="c/small-wins">c/small-wins</option>
+            <option value="c/uni-pressure">c/uni-pressure</option>
+            <option value="c/grounding">c/grounding</option>
+          </select>
+          <textarea id="comp-text" rows="4" maxlength="2000" placeholder="What's on your heart tonight? Your handle stays anonymous..." style="width:100%;border-radius:14px;border:1px solid rgba(24,26,34,0.12);padding:10px;font-family:inherit;font-size:13px;resize:none;outline:none;margin-bottom:12px;"></textarea>
+          <div style="display:flex;gap:8px;">
+            <button class="primary-mini-btn" id="btn-comp-submit" type="button" style="flex:1;">Post to Circle</button>
+            <button class="btn-hold" id="btn-comp-close" type="button">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Global Toast -->
+      <div id="global-toast"></div>
+    </div>
   </div>
-  <script src="cloud-client.js"></script>
-  <script src="app.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const runtime = window.__SOLACEO_RUNTIME__ || {};
+      const SESSION_KEY = 'solaceo.liquidglass.session.v1';
+      const TOKEN_KEY = 'solaceo.liquidglass.preview-token.v1';
+      const API_KEY = 'solaceo.liquidglass.api-base.v1';
+      let apiBase = String(runtime.apiBase || localStorage.getItem(API_KEY) ||
+        (window.location.origin === 'null' ? 'http://127.0.0.1:8765' : window.location.origin))
+        .replace(/\/+$/, '');
+      let previewToken = String(runtime.previewToken || new URLSearchParams(window.location.search).get('token') ||
+        localStorage.getItem(TOKEN_KEY) || '');
+      let appSessionId = localStorage.getItem(SESSION_KEY) || null;
+      let currentMood = 'Calm';
+      let currentOrbId = 'gentle_companion';
+      const embeddedInMobile = Boolean(runtime.embeddedInMobile);
+
+      if (!embeddedInMobile && previewToken) localStorage.setItem(TOKEN_KEY, previewToken);
+      if (!embeddedInMobile && runtime.apiBase) localStorage.setItem(API_KEY, apiBase);
+      if (window.location.search.includes('token=')) {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('token');
+        window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+      }
+
+      function postNative(payload) {
+        const message = JSON.stringify(payload);
+        if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+          window.ReactNativeWebView.postMessage(message);
+        } else if (window.parent && window.parent !== window) {
+          window.parent.postMessage(payload, '*');
+        }
+      }
+
+      async function appRequest(path, options = {}) {
+        const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+        if (previewToken) headers['X-Solaceo-Preview'] = previewToken;
+        let response;
+        try {
+          response = await fetch(`${apiBase}${path}`, {
+            ...options,
+            headers,
+            mode: 'cors',
+          });
+        } catch (_error) {
+          throw new Error('Solaceo could not reach the local preview. Check the Mac URL and Wi-Fi connection.');
+        }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || `Local preview returned ${response.status}.`);
+        return data;
+      }
+
+      function appGet(path) {
+        return appRequest(path, { method: 'GET' });
+      }
+
+      function appWrite(method, path, payload) {
+        return appRequest(path, { method, body: JSON.stringify(payload) });
+      }
+
+      let sessionRequest = null;
+      async function createAppSession(provider, resume = true) {
+        const payload = { provider };
+        if (resume && appSessionId) payload.existing_session_id = appSessionId;
+        const result = await appWrite('POST', '/api/app/auth/session', payload);
+        const session = result.session;
+        if (!session || typeof session.session_id !== 'string') {
+          throw new Error('The local preview did not create a session.');
+        }
+        appSessionId = session.session_id;
+        localStorage.setItem(SESSION_KEY, appSessionId);
+        return session;
+      }
+
+      function ensureAppSession() {
+        if (appSessionId) return Promise.resolve(appSessionId);
+        if (sessionRequest) return sessionRequest;
+        sessionRequest = createAppSession('local', false)
+          .then((session) => session.session_id)
+          .finally(() => { sessionRequest = null; });
+        return sessionRequest;
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[character]);
+      }
+
+      // =========================================================================
+      // SHARED STATE & UTILITIES
+      // =========================================================================
+      const appStage = document.getElementById('app-stage');
+      const preCanvas = document.getElementById('pre-canvas');
+      const afterCanvas = document.getElementById('after-canvas');
+      const neuralCanvas = document.getElementById('neural-canvas');
+      const stage3El = document.getElementById('app-stage-3');
+
+      const extPre = document.getElementById('ext-pre');
+      const extAfter = document.getElementById('ext-after');
+      const extApp = document.getElementById('ext-app');
+      const extNeural = document.getElementById('ext-neural');
+      const extReplay = document.getElementById('ext-replay');
+
+      const loginButtons = document.getElementById('login-buttons');
+      const btnGoogle = document.getElementById('btn-google');
+      const btnApple = document.getElementById('btn-apple');
+      const pauseToggle = document.getElementById('pause-toggle');
+      const enterSanctuaryWrap = document.getElementById('enter-sanctuary-wrap');
+      const btnEnterSanctuary = document.getElementById('btn-enter-sanctuary');
+      const globalToast = document.getElementById('global-toast');
+
+      let W = 430;
+      let H = 820;
+      let NW = 430;
+      let NH = 700;
+      let DPR = Math.min(window.devicePixelRatio || 1, 2);
+      let activeStage = 'pre'; // 'pre' | 'after' | 'app'
+      let activeTab = 'companion'; // 'companion' | 'neural' | 'autonomous' | 'circles' | 'sanctuary'
+
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+      const smoothstep = (a, b, x) => {
+        const t = clamp((x - a) / (b - a), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      const easeOutBack = (t) => {
+        const c1 = 1.70158, c3 = c1 + 1;
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      };
+      const mod9 = (n) => ((n % 9) + 9) % 9;
+
+      let toastTimer = null;
+      function showToast(msg) {
+        globalToast.textContent = msg;
+        globalToast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => globalToast.classList.remove('show'), 2600);
+      }
+
+      // Offscreen buffers for Stage 1 WebGL
+      const sceneCanvas = document.createElement('canvas');
+      const sceneCtx = sceneCanvas.getContext('2d', { alpha: false });
+      const refractCanvas = document.createElement('canvas');
+      const refractCtx = refractCanvas.getContext('2d', { alpha: false });
+      let gl = null;
+
+      function syncCanvasSizes() {
+        const rect = appStage.getBoundingClientRect();
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        W = Math.max(1, rect.width || 430);
+        H = Math.max(1, rect.height || 820);
+
+        const tW = Math.max(1, Math.round(W * DPR));
+        const tH = Math.max(1, Math.round(H * DPR));
+
+        [preCanvas, afterCanvas, sceneCanvas, refractCanvas].forEach((c) => {
+          if (c.width !== tW || c.height !== tH) {
+            c.width = tW;
+            c.height = tH;
+          }
+        });
+
+        // Neural canvas matches #app-tabs-container
+        const tabRect = document.getElementById('app-tabs-container').getBoundingClientRect();
+        NW = Math.max(1, tabRect.width || W);
+        NH = Math.max(1, tabRect.height || (H - 60));
+        const ntW = Math.max(1, Math.round(NW * DPR));
+        const ntH = Math.max(1, Math.round(NH * DPR));
+        if (neuralCanvas.width !== ntW || neuralCanvas.height !== ntH) {
+          neuralCanvas.width = ntW;
+          neuralCanvas.height = ntH;
+        }
+
+        if (gl) gl.viewport(0, 0, preCanvas.width, preCanvas.height);
+      }
+
+      // =========================================================================
+      // STAGE 1: 5-WAVELENGTH WEBGL LIQUID GLASS PRE-LOGIN
+      // =========================================================================
+      let preTime = 0;
+      let lensUserDragged = false;
+      let bubblesLaunched = false;
+
+      const lens = {
+        x: 200, y: 800, vx: 0, vy: 0, tx: 200, ty: 400,
+        r: 120, vr: 0, tr: 120, stretch: 1.0, tiltX: 0, tiltY: 0, dragging: false
+      };
+
+      const BUBBLE_SPECS = [
+        { c1: '#FFE2F1', c2: '#FF8EC7', c3: '#E64C98', r: 27, glyph: '✦' },
+        { c1: '#E0F9FF', c2: '#7BE0FF', c3: '#26A8E6', r: 29, glyph: '◎' },
+        { c1: '#FFF5CC', c2: '#FFD24D', c3: '#EB9614', r: 26, glyph: '☀' },
+        { c1: '#D8FFE6', c2: '#70E89C', c3: '#22B25C', r: 28, glyph: '✿' },
+        { c1: '#ECE0FF', c2: '#B692FF', c3: '#784CE0', r: 25, glyph: '☾' },
+        { c1: '#FFE6D6', c2: '#FFAB82', c3: '#ED7042', r: 27, glyph: '✧' },
+        { c1: '#DCF6FF', c2: '#6ED2FF', c3: '#1D96DE', r: 23, glyph: '◌' },
+        { c1: '#FFF8D6', c2: '#FFE066', c3: '#E8A41C', r: 22, glyph: '✶' },
+        { c1: '#FFE2EC', c2: '#FF94B8', c3: '#E45088', r: 24, glyph: '❀' },
+        { c1: '#D6FFFA', c2: '#68E8DE', c3: '#1CB0A6', r: 26, glyph: '◈' },
+        { c1: '#F5E0FF', c2: '#D28CFF', c3: '#9A48DE', r: 27, glyph: '❋' },
+        { c1: '#E8FFD6', c2: '#9CE868', c3: '#52B522', r: 24, glyph: '✽' },
+        { c1: '#FFF0D6', c2: '#FFC470', c3: '#E68824', r: 23, glyph: '✺' },
+        { c1: '#DCEEFF', c2: '#80BDFF', c3: '#307CE6', r: 25, glyph: '◉' },
+        { c1: '#FFE0E4', c2: '#FF8898', c3: '#E4425C', r: 22, glyph: '✾' },
+        { c1: '#E4FFE8', c2: '#82EB96', c3: '#32B850', r: 25, glyph: '✦' },
+        { c1: '#FFF6CC', c2: '#FFD64A', c3: '#EB9F12', r: 21, glyph: '✧' },
+        { c1: '#E2E8FF', c2: '#94A6FF', c3: '#5268DE', r: 24, glyph: '◎' },
+        { c1: '#FFE8DC', c2: '#FFB28E', c3: '#E87A4A', r: 26, glyph: '✿' },
+        { c1: '#D8F8FF', c2: '#70DCF8', c3: '#1DA0CA', r: 23, glyph: '✶' },
+        { c1: '#FCE0FF', c2: '#E892FF', c3: '#BB4CDE', r: 25, glyph: '❀' },
+        { c1: '#E6FFD6', c2: '#94E66C', c3: '#4AB224', r: 22, glyph: '◈' },
+        { c1: '#FFF3D4', c2: '#FFCE6E', c3: '#E69422', r: 24, glyph: '❋' },
+        { c1: '#DDF0FF', c2: '#82C4FF', c3: '#2E82E6', r: 21, glyph: '✽' },
+        { c1: '#FFE0EB', c2: '#FF90B6', c3: '#E44C84', r: 25, glyph: '✺' },
+        { c1: '#E0FFF4', c2: '#78EBC2', c3: '#24B284', r: 23, glyph: '✦' }
+      ];
+
+      const jellySprites = [];
+      let jellyBubbles = [];
+
+      function buildJellyBubbleSprite(spec) {
+        const size = Math.ceil((spec.r * 2 + 16) * 2);
+        const c = document.createElement('canvas');
+        c.width = size; c.height = size;
+        const ctx = c.getContext('2d');
+        const cx = size * 0.5, cy = size * 0.5, r = spec.r * 2;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy + r * 0.14, r * 0.96, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(130, 118, 108, 0.14)';
+        ctx.filter = 'blur(4px)';
+        ctx.fill();
+        ctx.restore();
+
+        const grad = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.34, r * 0.08, cx, cy, r);
+        grad.addColorStop(0, spec.c1);
+        grad.addColorStop(0.55, spec.c2);
+        grad.addColorStop(0.92, spec.c3);
+        grad.addColorStop(1, spec.c2);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        const rim = ctx.createRadialGradient(cx, cy + r * 0.45, r * 0.1, cx, cy, r);
+        rim.addColorStop(0, 'rgba(255,255,255,0)');
+        rim.addColorStop(0.72, 'rgba(255,255,255,0)');
+        rim.addColorStop(1, 'rgba(255,255,255,0.62)');
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = rim;
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.font = `600 ${Math.round(r * 0.7)}px "Inter", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(spec.glyph, cx, cy + r * 0.04);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(cx - r * 0.30, cy - r * 0.36, r * 0.36, r * 0.20, -Math.PI * 0.24, 0, Math.PI * 2);
+        const sg = ctx.createLinearGradient(cx - r * 0.5, cy - r * 0.6, cx, cy);
+        sg.addColorStop(0, 'rgba(255, 255, 255, 0.88)');
+        sg.addColorStop(1, 'rgba(255, 255, 255, 0.10)');
+        ctx.fillStyle = sg;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 1, 0, Math.PI * 2);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.56)';
+        ctx.stroke();
+        ctx.restore();
+        return c;
+      }
+
+      function spawn26JellyBubbles() {
+        jellyBubbles = [];
+        bubblesLaunched = true;
+        for (let i = 0; i < BUBBLE_SPECS.length; i++) {
+          const spec = BUBBLE_SPECS[i];
+          const wave = Math.floor(i / 5);
+          jellyBubbles.push({
+            spriteIdx: i,
+            r: spec.r,
+            x: W * 0.5 + (Math.random() - 0.5) * (W * 0.68),
+            y: H + 30 + Math.random() * 45,
+            vx: (Math.random() - 0.5) * 2.4,
+            vy: -9.5 - Math.random() * 4.5,
+            scale: 0.01,
+            vScale: 0,
+            delay: wave * 0.22 + (i % 5) * 0.045,
+            age: 0,
+            tx: 28 + Math.random() * (W - 56),
+            ty: 64 + Math.random() * (H * 0.24),
+            phase: Math.random() * Math.PI * 2,
+            bobSpeed: 0.85 + Math.random() * 0.85
+          });
+        }
+      }
+
+      let glProg = null, texBg = null, texRefract = null, uPre = {}, preGlReady = false;
+      const PRE_VERT = `
+        attribute vec2 a_pos;
+        varying vec2 v_uv;
+        void main() {
+          v_uv = a_pos * 0.5 + 0.5;
+          v_uv.y = 1.0 - v_uv.y;
+          gl_Position = vec4(a_pos, 0.0, 1.0);
+        }
+      `;
+      const PRE_FRAG = `
+        precision highp float;
+        uniform sampler2D u_bgTex;
+        uniform sampler2D u_refractTex;
+        uniform vec2 u_res;
+        uniform vec2 u_lensCenter;
+        uniform float u_lensRadius;
+        uniform float u_lensStretch;
+        uniform vec2 u_tilt;
+        varying vec2 v_uv;
+
+        vec3 sample5Wavelength(sampler2D tex, vec2 pixel, vec2 dir, float baseOffset, float dispersion, vec2 res) {
+          vec2 uvR = clamp((pixel - dir * baseOffset * (1.0 + dispersion * 1.68)) / res, 0.002, 0.998);
+          vec2 uvY = clamp((pixel - dir * baseOffset * (1.0 + dispersion * 0.84)) / res, 0.002, 0.998);
+          vec2 uvG = clamp((pixel - dir * baseOffset) / res, 0.002, 0.998);
+          vec2 uvC = clamp((pixel - dir * baseOffset * (1.0 - dispersion * 0.86)) / res, 0.002, 0.998);
+          vec2 uvB = clamp((pixel - dir * baseOffset * (1.0 - dispersion * 1.74)) / res, 0.002, 0.998);
+          vec3 r1 = texture2D(tex, uvR).rgb;
+          vec3 y  = texture2D(tex, uvY).rgb;
+          vec3 g  = texture2D(tex, uvG).rgb;
+          vec3 c  = texture2D(tex, uvC).rgb;
+          vec3 b1 = texture2D(tex, uvB).rgb;
+          vec3 col = vec3(0.0);
+          col.r = r1.r * 0.62 + y.r * 0.38;
+          col.g = y.g * 0.24 + g.g * 0.52 + c.g * 0.24;
+          col.b = c.b * 0.38 + b1.b * 0.62;
+          return col;
+        }
+
+        void main() {
+          vec2 pixel = v_uv * u_res;
+          vec3 color = texture2D(u_bgTex, v_uv).rgb;
+          if (u_lensRadius > 2.0) {
+            vec2 delta = pixel - u_lensCenter;
+            delta.x /= max(0.85, u_lensStretch);
+            float dist = length(delta);
+            float r = dist / u_lensRadius;
+
+            vec2 sDelta = pixel - (u_lensCenter + vec2(0.0, u_lensRadius * 0.08));
+            float sr = length(sDelta) / u_lensRadius;
+            float outerShadow = smoothstep(1.20, 0.98, sr) * smoothstep(0.95, 1.02, r);
+            color = mix(color, color * vec3(0.92, 0.90, 0.88), outerShadow * 0.44);
+
+            if (r < 1.02) {
+              float rc = min(r, 0.999);
+              vec2 dir = dist > 0.0001 ? (delta / dist) : vec2(0.0);
+              float z = sqrt(max(0.0, 1.0 - rc * rc));
+              float baseOffset = u_lensRadius * (pow(rc, 1.35) * 0.44 + pow(rc, 4.0) * 0.60);
+              vec2 tiltShift = u_tilt * (1.0 - rc * rc) * 14.0;
+              float dispersion = mix(0.015, 0.105, pow(rc, 2.1)) * clamp(u_lensRadius / 80.0, 0.45, 1.35);
+              vec3 refracted = sample5Wavelength(u_refractTex, pixel + tiltShift, dir, baseOffset, dispersion, u_res);
+
+              float rimRing = smoothstep(0.66, 0.99, rc);
+              float ang = atan(dir.y, dir.x);
+              vec3 prism = 0.5 + 0.5 * cos(ang * 2.0 + vec3(0.0, 2.1, 4.2));
+              refracted = mix(refracted, refracted * (0.88 + 0.30 * prism), rimRing * 0.38);
+
+              vec2 pNorm = delta / u_lensRadius;
+              float specDot = smoothstep(0.28, 0.02, length(pNorm - vec2(-0.34, -0.36))) * 0.56;
+              float topCrescent = smoothstep(0.74, 0.96, rc) * smoothstep(0.25, 0.92, dot(dir, normalize(vec2(-0.42, -0.90)))) * 0.68;
+              float botCaustic = smoothstep(0.72, 0.95, rc) * smoothstep(0.30, 0.95, dot(dir, normalize(vec2(0.45, 0.88)))) * 0.28;
+              float fresnel = pow(1.0 - z, 3.1) * 0.58;
+
+              vec3 glass = refracted + vec3(1.0, 0.995, 0.985) * (fresnel + specDot + topCrescent + botCaustic);
+              color = mix(color, glass, 1.0 - smoothstep(0.98, 1.015, r));
+            }
+          }
+          gl_FragColor = vec4(color, 1.0);
+        }
+      `;
+
+      function initPreWebGL() {
+        try {
+          gl = preCanvas.getContext('webgl', { antialias: true, alpha: false });
+          if (!gl) return;
+          const vs = gl.createShader(gl.VERTEX_SHADER);
+          gl.shaderSource(vs, PRE_VERT); gl.compileShader(vs);
+          const fs = gl.createShader(gl.FRAGMENT_SHADER);
+          gl.shaderSource(fs, PRE_FRAG); gl.compileShader(fs);
+          glProg = gl.createProgram();
+          gl.attachShader(glProg, vs); gl.attachShader(glProg, fs);
+          gl.linkProgram(glProg); gl.useProgram(glProg);
+
+          const vbo = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+          const aPos = gl.getAttribLocation(glProg, 'a_pos');
+          gl.enableVertexAttribArray(aPos);
+          gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+          uPre = {
+            bgTex: gl.getUniformLocation(glProg, 'u_bgTex'),
+            refractTex: gl.getUniformLocation(glProg, 'u_refractTex'),
+            res: gl.getUniformLocation(glProg, 'u_res'),
+            lensCenter: gl.getUniformLocation(glProg, 'u_lensCenter'),
+            lensRadius: gl.getUniformLocation(glProg, 'u_lensRadius'),
+            lensStretch: gl.getUniformLocation(glProg, 'u_lensStretch'),
+            tilt: gl.getUniformLocation(glProg, 'u_tilt')
+          };
+
+          const makeTex = () => {
+            const t = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, t);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            return t;
+          };
+          texBg = makeTex();
+          texRefract = makeTex();
+          preGlReady = true;
+        } catch (err) {
+          console.warn('WebGL fallback:', err);
+        }
+      }
+
+      function renderPre2DBuffer(ctx, isRefract) {
+        ctx.save();
+        ctx.scale(DPR, DPR);
+        ctx.fillStyle = '#F7EFE9';
+        ctx.fillRect(0, 0, W, H);
+
+        const outsideAlpha = smoothstep(3.7, 4.35, preTime);
+        const titleAlpha = isRefract ? 1.0 : outsideAlpha;
+
+        if (titleAlpha > 0.005) {
+          ctx.save();
+          ctx.globalAlpha = titleAlpha;
+          ctx.fillStyle = isRefract ? '#22201D' : '#A8A29B';
+          ctx.textBaseline = 'middle';
+          const titleY = H * 0.48;
+          const fontSize = 44;
+          ctx.font = `300 ${fontSize}px "Newsreader", Georgia, serif`;
+          const w1 = ctx.measureText('Meet ').width;
+          ctx.font = `italic 400 ${fontSize}px "Newsreader", Georgia, serif`;
+          const w2 = ctx.measureText('Solaceo.').width;
+          const startX = (W - (w1 + w2)) * 0.5;
+          ctx.textAlign = 'left';
+          ctx.font = `300 ${fontSize}px "Newsreader", Georgia, serif`;
+          ctx.fillText('Meet ', startX, titleY);
+          ctx.font = `italic 400 ${fontSize}px "Newsreader", Georgia, serif`;
+          ctx.fillText('Solaceo.', startX + w1, titleY);
+          ctx.restore();
+        }
+
+        const subAlpha = smoothstep(3.85, 4.45, preTime);
+        if (subAlpha > 0.005) {
+          ctx.save();
+          ctx.globalAlpha = subAlpha;
+          ctx.fillStyle = isRefract ? '#22201D' : '#ABA399';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.font = '300 18px "Newsreader", Georgia, serif';
+          ctx.fillText('Your personal AI', W * 0.5, H * 0.48 + 44);
+          ctx.fillText('mental health companion.', W * 0.5, H * 0.48 + 67);
+          ctx.restore();
+        }
+
+        for (let i = 0; i < jellyBubbles.length; i++) {
+          const b = jellyBubbles[i];
+          if (b.scale <= 0.02) continue;
+          const drawSize = (b.r * 2 + 16) * b.scale;
+          ctx.drawImage(jellySprites[b.spriteIdx], b.x - drawSize * 0.5, b.y - drawSize * 0.5, drawSize, drawSize);
+        }
+        ctx.restore();
+      }
+
+      function updatePreLogin(dt, now) {
+        const cdt = Math.min(dt, 0.033);
+        const timeSec = now * 0.001;
+        preTime += cdt;
+
+        if (!lensUserDragged) {
+          const t = preTime;
+          if (t < 0.65) {
+            const p = smoothstep(0.0, 0.65, t);
+            lens.tx = W * 0.45; lens.ty = H * (0.98 - 0.50 * p); lens.tr = 120;
+          } else if (t < 1.65) {
+            const p = smoothstep(0.65, 1.65, t);
+            lens.tx = W * (0.45 + 0.19 * p); lens.ty = H * (0.48 + 0.015 * Math.sin(p * Math.PI)); lens.tr = 120 - 34 * p;
+          } else if (t < 2.70) {
+            const p = smoothstep(1.65, 2.70, t);
+            lens.tx = W * (0.64 - 0.28 * p); lens.ty = H * (0.48 - 0.012 * Math.sin(p * Math.PI)); lens.tr = 86 + 26 * p;
+          } else if (t < 3.70) {
+            const p = smoothstep(2.70, 3.70, t);
+            lens.tx = W * (0.36 + 0.14 * p); lens.ty = H * (0.48 - 0.095 * p); lens.tr = 112 - 89 * p;
+          } else {
+            lens.tx = W * 0.5; lens.ty = H * 0.385; lens.tr = 23;
+          }
+        }
+
+        if (preTime >= 4.35 && !loginButtons.classList.contains('visible')) {
+          loginButtons.classList.add('visible');
+        }
+        if (preTime >= 4.60 && !bubblesLaunched) {
+          spawn26JellyBubbles();
+        }
+
+        const stiff = lens.dragging ? 240 : 130;
+        const damp = lens.dragging ? 21 : 16;
+        lens.vx += ((lens.tx - lens.x) * stiff - lens.vx * damp) * cdt;
+        lens.vy += ((lens.ty - lens.y) * stiff - lens.vy * damp) * cdt;
+        lens.x += lens.vx * cdt;
+        lens.y += lens.vy * cdt;
+        lens.vr += ((lens.tr - lens.r) * 145 - lens.vr * 16) * cdt;
+        lens.r = Math.max(4, lens.r + lens.vr * cdt);
+        lens.stretch = 1.0 + Math.min(0.14, Math.hypot(lens.vx, lens.vy) * 0.00018);
+        lens.tiltX = clamp(lens.vx * 0.0012, -1, 1);
+        lens.tiltY = clamp(lens.vy * 0.0012, -1, 1);
+
+        const maxBubbleY = H * 0.35;
+        for (let i = 0; i < jellyBubbles.length; i++) {
+          const b = jellyBubbles[i];
+          b.age += cdt;
+          if (b.age < b.delay) continue;
+          b.vScale += ((1.0 - b.scale) * 195 - b.vScale * 14) * cdt;
+          b.scale = Math.max(0.01, b.scale + b.vScale * cdt);
+
+          const driftX = Math.cos(timeSec * b.bobSpeed * 0.72 + b.phase) * 4.2;
+          const driftY = Math.sin(timeSec * b.bobSpeed + b.phase) * 5.0;
+          b.vx += ((b.tx + driftX) - b.x) * 2.1 * cdt;
+          b.vy += ((b.ty + driftY) - b.y) * 2.6 * cdt;
+
+          if (lens.r > 18) {
+            const dx = b.x - lens.x, dy = b.y - lens.y;
+            const dist = Math.hypot(dx, dy), minD = b.r + lens.r * 0.94;
+            if (dist < minD && dist > 0.01) {
+              const push = ((minD - dist) / minD) * (lens.dragging ? 30 : 10);
+              b.vx += (dx / dist) * push * cdt * 60;
+              b.vy += (dy / dist) * push * cdt * 60;
+            }
+          }
+          b.vx *= 0.90; b.vy *= 0.90;
+          b.x += b.vx; b.y += b.vy;
+          const padX = b.r + 8;
+          if (b.x < padX) { b.x = padX; b.vx *= -0.5; }
+          if (b.x > W - padX) { b.x = W - padX; b.vx *= -0.5; }
+          if (b.y < 52 + b.r * 0.5) { b.y = 52 + b.r * 0.5; b.vy *= -0.5; }
+          if (b.y > maxBubbleY) { b.y = maxBubbleY; b.vy *= -0.45; }
+        }
+
+        for (let i = 0; i < jellyBubbles.length; i++) {
+          const a = jellyBubbles[i];
+          if (a.scale < 0.35) continue;
+          for (let j = i + 1; j < jellyBubbles.length; j++) {
+            const b = jellyBubbles[j];
+            if (b.scale < 0.35) continue;
+            const dx = b.x - a.x, dy = b.y - a.y;
+            const dist = Math.hypot(dx, dy), minDist = a.r + b.r + 2;
+            if (dist < minDist && dist > 0.01) {
+              const ov = (minDist - dist) * 0.38;
+              a.x -= (dx / dist) * ov; a.y -= (dy / dist) * ov;
+              b.x += (dx / dist) * ov; b.y += (dy / dist) * ov;
+            }
+          }
+        }
+      }
+
+      function renderPreLogin() {
+        renderPre2DBuffer(sceneCtx, false);
+        renderPre2DBuffer(refractCtx, true);
+        if (preGlReady && gl) {
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, texBg);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sceneCanvas);
+          gl.uniform1i(uPre.bgTex, 0);
+
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, texRefract);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, refractCanvas);
+          gl.uniform1i(uPre.refractTex, 1);
+
+          gl.uniform2f(uPre.res, preCanvas.width, preCanvas.height);
+          gl.uniform2f(uPre.lensCenter, lens.x * DPR, lens.y * DPR);
+          gl.uniform1f(uPre.lensRadius, lens.r * DPR);
+          gl.uniform1f(uPre.lensStretch, lens.stretch);
+          gl.uniform2f(uPre.tilt, lens.tiltX, lens.tiltY);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+      }
+
+      // =========================================================================
+      // STAGE 2: PURE-WHITE 4-PHASE PAINTERLY ORB AFTER-LOGIN ANIMATION
+      // =========================================================================
+      const afterCtx = afterCanvas.getContext('2d', { alpha: false });
+
+      const COMPANION_ORBS = [
+        { id: 'calm_spaces', label: 'Calm spaces', subtitle: 'Soft serene cyan & mist blue', auraRGB: [98, 194, 224], cluster: 0, dx: 0, dy: -32, prompt: 'Picture a quiet space where your shoulders can drop. What does it feel like?' },
+        { id: 'breath_work', label: 'Breath work', subtitle: 'Seafoam teal & airy mint', auraRGB: [88, 206, 178], cluster: 0, dx: -36, dy: 26, prompt: 'Let’s take a slow 4-second inhale together and exhale without hurry.' },
+        { id: 'safe_harbor', label: 'Safe harbor', subtitle: 'Warm twilight indigo & periwinkle', auraRGB: [122, 138, 228], cluster: 0, dx: 36, dy: 26, prompt: 'You do not have to carry everything at once. What can wait until tomorrow?' },
+        { id: 'daily_care', label: 'Daily care', subtitle: 'Peachy coral & blush cream', auraRGB: [248, 160, 146], cluster: 1, dx: 0, dy: -32, prompt: 'What is one gentle act of care—water, rest, fresh air—that would support you right now?' },
+        { id: 'gentle_companion', label: 'Gentle companion', subtitle: 'Radiant golden amber & warm rose', auraRGB: [248, 152, 108], cluster: 1, dx: -36, dy: 26, prompt: 'I am here to listen without judgment. What feels heaviest or brightest today?' },
+        { id: 'mood_check', label: 'Mood check', subtitle: 'Soft lilac & orchid violet', auraRGB: [192, 134, 232], cluster: 1, dx: 36, dy: 26, prompt: 'If your mood today were a sky—clear, misty, or heavy—how would you describe it?' },
+        { id: 'inner_growth', label: 'Inner growth', subtitle: 'Sage emerald & sunlit gold', auraRGB: [92, 198, 142], cluster: 2, dx: 0, dy: -32, prompt: 'Recall one quiet moment recently where you showed yourself a little more patience.' },
+        { id: 'bright_shift', label: 'Bright shift', subtitle: 'Vivid tangerine & apricot glow', auraRGB: [252, 144, 82], cluster: 2, dx: -36, dy: 26, prompt: 'What small spark of warmth, music, or comfort lifted your energy even slightly?' },
+        { id: 'morning_light', label: 'Morning light', subtitle: 'Sunbeam buttercream & sky azure', auraRGB: [244, 202, 118], cluster: 2, dx: 36, dy: 26, prompt: 'As a fresh moment opens, what gentle intention would you like to carry forward?' }
+      ];
+
+      const CLUSTER_ANCHORS = [
+        { cxFrac: 0.32, cyFrac: 0.25 },
+        { cxFrac: 0.68, cyFrac: 0.41 },
+        { cxFrac: 0.34, cyFrac: 0.57 }
+      ];
+
+      const EDITORIAL_WORDS = 'A quiet sanctuary that remembers your pace, protects your peace, and grows gently with you.'.split(' ');
+      const paintedOrbs = [];
+      const paintedOrbDataURLs = [];
+
+      function buildPainterlyOrb(id) {
+        const S = 320;
+        const c = document.createElement('canvas');
+        c.width = S; c.height = S;
+        const ctx = c.getContext('2d');
+        const cx = S * 0.5, cy = S * 0.5, r = S * 0.47;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.clip();
+
+        const palettes = {
+          calm_spaces:      ['#E8FBFF', '#9EE4F5', '#4FAED6', '#DDF6FF'],
+          breath_work:      ['#E6FFF7', '#8CE8CE', '#38B296', '#D4FFF0'],
+          safe_harbor:      ['#EAEFFF', '#A5B4F6', '#5F72CC', '#DDE4FF'],
+          daily_care:       ['#FFF2EE', '#FFC2B4', '#ED8374', '#FFE5DE'],
+          gentle_companion: ['#FFF5E2', '#FFC48A', '#F47C6A', '#FFE4A8'],
+          mood_check:       ['#F8EEFF', '#D9AEF5', '#A066CE', '#F0DDFF'],
+          inner_growth:     ['#EBFCEB', '#98E0A8', '#44A86C', '#FFF0B8'],
+          bright_shift:     ['#FFF4CC', '#FFAE66', '#EE6842', '#FFD97A'],
+          morning_light:    ['#FFFDF0', '#FFE49E', '#7AC2EE', '#FFF6D4']
+        };
+        const [p0, p1, p2, p3] = palettes[id] || palettes.gentle_companion;
+
+        const bg = ctx.createRadialGradient(cx - 28, cy - 32, 16, cx, cy, r);
+        bg.addColorStop(0, p0);
+        bg.addColorStop(0.48, p1);
+        bg.addColorStop(1, p2);
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, S, S);
+
+        // Soft organic watercolor pigment blooms
+        const bloom1 = ctx.createRadialGradient(cx + 38, cy - 26, 8, cx + 28, cy - 18, 120);
+        bloom1.addColorStop(0, p3);
+        bloom1.addColorStop(0.6, 'rgba(255,255,255,0.22)');
+        bloom1.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = bloom1;
+        ctx.beginPath();
+        ctx.arc(cx + 28, cy - 18, 120, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+        ctx.beginPath();
+        ctx.ellipse(cx - 22, cy + 40, 92, 44, -0.26, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Glass specular sheen + luminous inner rim
+        const sheen = ctx.createLinearGradient(cx - r * 0.6, cy - r * 0.8, cx + r * 0.4, cy + r * 0.6);
+        sheen.addColorStop(0, 'rgba(255, 255, 255, 0.56)');
+        sheen.addColorStop(0.38, 'rgba(255, 255, 255, 0.08)');
+        sheen.addColorStop(1, 'rgba(255, 255, 255, 0.24)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, 0, S, S);
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 2, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.restore();
+        return c;
+      }
+
+      let afterTime = 0, afterPhase = 1, afterPaused = false, autoAdvanceTimer = 0;
+      let wheelPos = 4.0, wheelTarget = 4.0, wheelVel = 0;
+      let wheelDragging = false, wheelStartX = 0, wheelLastX = 0, wheelMoved = false;
+
+      const orbRenderState = COMPANION_ORBS.map(() => ({ x: 215, y: 280, r: 30, alpha: 0 }));
+
+      function updatePauseIcon() {
+        pauseToggle.innerHTML = afterPaused
+          ? '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>'
+          : '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="4.5" height="16" rx="1.2"/><rect x="14.5" y="4" width="4.5" height="16" rx="1.2"/></svg>';
+      }
+
+      function updateAfterLogin(dt) {
+        if (afterPaused) return;
+        const cdt = Math.min(dt, 0.033);
+        afterTime += cdt;
+
+        if (afterTime < 1.8) afterPhase = 1;
+        else if (afterTime < 4.2) afterPhase = 2;
+        else if (afterTime < 6.2) afterPhase = 3;
+        else afterPhase = 4;
+
+        if (afterTime >= 6.8 && !enterSanctuaryWrap.classList.contains('visible')) {
+          enterSanctuaryWrap.classList.add('visible');
+        }
+
+        if (afterPhase === 4) {
+          if (!wheelDragging) {
+            if (afterTime >= 7.6) {
+              autoAdvanceTimer += cdt;
+              if (autoAdvanceTimer >= 3.6) {
+                autoAdvanceTimer = 0;
+                wheelTarget = Math.round(wheelTarget) + 1;
+              }
+            }
+            const springF = (wheelTarget - wheelPos) * 15.0;
+            wheelVel = (wheelVel + springF * cdt) * Math.pow(0.055, cdt);
+            wheelPos += wheelVel * cdt;
+          } else {
+            wheelPos += wheelVel * cdt;
+          }
+        }
+
+        const cx = W * 0.5;
+        const ringCy = H * 0.33;
+        const ringR = Math.min(114, W * 0.28);
+        const arcR = 340;
+        const arcCy = H * 0.31 - arcR;
+
+        for (let i = 0; i < 9; i++) {
+          const orb = COMPANION_ORBS[i];
+          const anchor = CLUSTER_ANCHORS[orb.cluster];
+          const st = orbRenderState[i];
+          const clX = W * anchor.cxFrac + orb.dx;
+          const clY = H * anchor.cyFrac + orb.dy;
+
+          const ringSpin = afterTime >= 4.2 ? (afterTime - 4.2) * 0.22 : 0;
+          const ringAng = Math.PI * 0.5 + ((i - 4) / 9) * Math.PI * 2 + ringSpin;
+          const rx = cx + Math.cos(ringAng) * ringR;
+          const ry = ringCy + Math.sin(ringAng) * ringR;
+
+          if (afterTime < 1.75) {
+            st.alpha = 0; st.x = cx; st.y = H * 0.33; st.r = 16;
+          } else if (afterTime < 4.2) {
+            const stagger = 1.75 + orb.cluster * 0.22 + (i % 3) * 0.06;
+            const rawP = clamp((afterTime - stagger) / 0.52, 0, 1);
+            const p = easeOutBack(rawP);
+            st.alpha = smoothstep(stagger, stagger + 0.28, afterTime);
+            st.x = cx + (clX - cx) * Math.min(1.02, p) + Math.cos(afterTime * 1.4 + i) * 2.4 * rawP;
+            st.y = H * 0.33 + (clY - H * 0.33) * Math.min(1.02, p) + Math.sin(afterTime * 1.8 + i) * 3.0 * rawP;
+            st.r = 30 * Math.max(0.2, p);
+          } else if (afterTime < 6.2) {
+            const p = smoothstep(4.2, 5.05, afterTime);
+            const spiralTwist = (1 - p) * 2.39996323 * 1.3;
+            const dx = clX - cx, dy = clY - ringCy;
+            const sx = cx + dx * Math.cos(spiralTwist) - dy * Math.sin(spiralTwist);
+            const sy = ringCy + dx * Math.sin(spiralTwist) + dy * Math.cos(spiralTwist);
+            st.alpha = 1;
+            st.x = sx * (1 - p) + rx * p;
+            st.y = sy * (1 - p) + ry * p;
+            st.r = 30;
+          } else {
+            const z = smoothstep(6.2, 7.1, afterTime);
+            let diff = (i - wheelPos) % 9;
+            if (diff > 4.5) diff -= 9;
+            if (diff < -4.5) diff += 9;
+            const arcAng = Math.PI * 0.5 - diff * 0.44;
+            const gx = cx + Math.cos(arcAng) * arcR;
+            const gy = arcCy + Math.sin(arcAng) * arcR;
+            const focus = Math.max(0, 1 - Math.abs(diff));
+            const targetR = 50 + Math.pow(focus, 1.7) * 24;
+            st.x = rx * (1 - z) + gx * z;
+            st.y = ry * (1 - z) + gy * z;
+            st.r = 30 * (1 - z) + targetR * z;
+            st.alpha = 1 - smoothstep(1.9, 2.9, Math.abs(diff)) * 0.72 * z;
+          }
+        }
+      }
+
+      function renderAfterLogin() {
+        const ctx = afterCtx;
+        ctx.save();
+        ctx.scale(DPR, DPR);
+        ctx.fillStyle = '#FCFBFD';
+        ctx.fillRect(0, 0, W, H);
+
+        // Phase 1: Soft cool sky-blue radial breathing aura + Face ID squircle
+        if (afterTime < 1.95) {
+          const auraAlpha = 1 - smoothstep(1.45, 1.95, afterTime);
+          const auraGrad = ctx.createRadialGradient(W * 0.5, H * 0.33, 10, W * 0.5, H * 0.33, W * 0.85);
+          auraGrad.addColorStop(0, `rgba(92, 164, 255, ${0.22 * auraAlpha})`);
+          auraGrad.addColorStop(0.45, `rgba(205, 229, 255, ${0.18 * auraAlpha})`);
+          auraGrad.addColorStop(1, 'rgba(252, 251, 253, 0)');
+          ctx.fillStyle = auraGrad;
+          ctx.fillRect(0, 0, W, H);
+
+          const openP = easeOutBack(clamp(afterTime / 0.25, 0, 1));
+          const closeP = smoothstep(1.45, 1.80, afterTime);
+          const sqScale = Math.max(0.01, openP * (1 - closeP * 0.65));
+          ctx.save();
+          ctx.globalAlpha = 1 - closeP;
+          ctx.translate(W * 0.5, H * 0.33);
+          ctx.scale(sqScale, sqScale);
+          ctx.shadowColor = 'rgba(13, 13, 16, 0.16)';
+          ctx.shadowBlur = 24; ctx.shadowOffsetY = 10;
+          ctx.fillStyle = '#0D0D10';
+          ctx.beginPath();
+          ctx.roundRect(-33, -33, 66, 66, 18);
+          ctx.fill();
+          ctx.shadowColor = 'transparent';
+
+          const ringP = smoothstep(0.25, 1.15, afterTime);
+          if (ringP > 0.005) {
+            ctx.strokeStyle = '#34C759';
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(0, 0, 22, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * ringP);
+            ctx.stroke();
+          }
+          const morphP = smoothstep(1.15, 1.42, afterTime);
+          if (1 - morphP > 0.02) {
+            ctx.save();
+            ctx.globalAlpha *= (1 - morphP);
+            ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-10, -14); ctx.lineTo(-14, -14); ctx.lineTo(-14, -10);
+            ctx.moveTo(10, -14); ctx.lineTo(14, -14); ctx.lineTo(14, -10);
+            ctx.moveTo(-10, 14); ctx.lineTo(-14, 14); ctx.lineTo(-14, 10);
+            ctx.moveTo(10, 14); ctx.lineTo(14, 14); ctx.lineTo(14, 10);
+            ctx.moveTo(-6, -5); ctx.lineTo(-6, -2);
+            ctx.moveTo(6, -5); ctx.lineTo(6, -2);
+            ctx.moveTo(0, -5); ctx.lineTo(0, 1.5); ctx.lineTo(-2, 1.5);
+            ctx.moveTo(-5.5, 6.5); ctx.quadraticCurveTo(0, 10, 5.5, 6.5);
+            ctx.stroke();
+            ctx.restore();
+          }
+          if (morphP > 0.02) {
+            ctx.save();
+            ctx.globalAlpha *= morphP;
+            ctx.strokeStyle = '#34C759'; ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-8.5, 0.5); ctx.lineTo(-2.5, 6.5); ctx.lineTo(9.5, -6.0);
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+
+        // Phase 4 floating mini-orb echoes
+        if (afterTime >= 6.35) {
+          const echoFade = smoothstep(6.35, 7.1, afterTime);
+          [
+            { idx: 1, x: W * 0.16, y: H * 0.45, r: 15, spd: 1.3 },
+            { idx: 5, x: W * 0.85, y: H * 0.43, r: 17, spd: 1.1 },
+            { idx: 0, x: W * 0.22, y: H * 0.68, r: 13, spd: 1.5 },
+            { idx: 3, x: W * 0.78, y: H * 0.66, r: 14, spd: 1.2 }
+          ].forEach((ec, e) => {
+            const by = Math.sin(afterTime * ec.spd + e * 1.7) * 6;
+            ctx.save();
+            ctx.globalAlpha = 0.24 * echoFade;
+            ctx.drawImage(paintedOrbs[ec.idx], ec.x - ec.r, ec.y + by - ec.r, ec.r * 2, ec.r * 2);
+            ctx.restore();
+          });
+        }
+
+        // Draw 9 Painterly Orbs
+        const order = [0, 1, 2, 3, 4, 5, 6, 7, 8].sort((a, b) => orbRenderState[a].r - orbRenderState[b].r);
+        for (let k = 0; k < order.length; k++) {
+          const i = order[k];
+          const orb = COMPANION_ORBS[i];
+          const st = orbRenderState[i];
+          if (st.alpha <= 0.01) continue;
+          ctx.save();
+          ctx.globalAlpha = st.alpha;
+          const [ar, ag, ab] = orb.auraRGB;
+          const auraR = st.r * 1.52;
+          const aura = ctx.createRadialGradient(st.x, st.y + st.r * 0.06, st.r * 0.4, st.x, st.y + st.r * 0.06, auraR);
+          aura.addColorStop(0, `rgba(${ar}, ${ag}, ${ab}, 0.36)`);
+          aura.addColorStop(0.58, `rgba(${ar}, ${ag}, ${ab}, 0.14)`);
+          aura.addColorStop(1, `rgba(${ar}, ${ag}, ${ab}, 0)`);
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(st.x, st.y + st.r * 0.06, auraR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.drawImage(paintedOrbs[i], st.x - st.r, st.y - st.r, st.r * 2, st.r * 2);
+
+          if (afterTime >= 1.95 && afterTime <= 4.2) {
+            const la = smoothstep(1.95 + orb.cluster * 0.2, 2.3 + orb.cluster * 0.2, afterTime) * (1 - smoothstep(3.85, 4.2, afterTime));
+            if (la > 0.01) {
+              ctx.globalAlpha = la;
+              ctx.font = '500 10.5px "Inter", sans-serif';
+              ctx.fillStyle = '#383C46';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'top';
+              ctx.fillText(orb.label, st.x, st.y + st.r + 5);
+            }
+          }
+          ctx.restore();
+        }
+
+        // Phase 3 Word-by-Word Editorial Copy
+        if (afterTime >= 4.4 && afterTime <= 6.25) {
+          const fadeOut = 1 - smoothstep(5.85, 6.2, afterTime);
+          const marginX = 34, maxLineW = W - marginX * 2;
+          let curX = marginX, curY = H * 0.56;
+          ctx.save();
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          for (let w = 0; w < EDITORIAL_WORDS.length; w++) {
+            const word = EDITORIAL_WORDS[w];
+            const isSerif = w < 6;
+            ctx.font = isSerif ? '300 21px "Newsreader", Georgia, serif' : '400 15.5px "Inter", sans-serif';
+            const ww = ctx.measureText(word + ' ').width;
+            if (curX + ww > marginX + maxLineW) { curX = marginX; curY += isSerif ? 28 : 26; }
+            const ws = 4.4 + w * 0.055;
+            const wa = smoothstep(ws, ws + 0.22, afterTime) * fadeOut;
+            if (wa > 0.01) {
+              ctx.globalAlpha = wa;
+              ctx.fillStyle = isSerif ? '#181A22' : '#585E6E';
+              ctx.fillText(word, curX, curY + (1 - smoothstep(ws, ws + 0.22, afterTime)) * 5);
+            }
+            curX += ww;
+          }
+          ctx.restore();
+        }
+
+        // Phase 4 Centered Active Title & Subtitle
+        if (afterTime >= 6.5) {
+          const tf = smoothstep(6.5, 7.0, afterTime);
+          const activeOrb = COMPANION_ORBS[mod9(Math.round(wheelPos))];
+          const prox = Math.max(0, 1 - Math.abs(wheelPos - Math.round(wheelPos)) * 1.8);
+          ctx.save();
+          ctx.globalAlpha = tf * (0.35 + 0.65 * prox);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.font = '400 26px "Newsreader", Georgia, serif';
+          ctx.fillStyle = '#16181F';
+          ctx.fillText(activeOrb.label, W * 0.5, H * 0.51);
+          ctx.font = '400 14px "Inter", sans-serif';
+          ctx.fillStyle = '#747B8C';
+          ctx.fillText(activeOrb.subtitle, W * 0.5, H * 0.51 + 34);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // STAGE 3: NEURAL MAP (12 GLOWING PAINTERLY NODES + ISOLATION PERIMETER)
+      // =========================================================================
+      const neuralCtx = neuralCanvas.getContext('2d', { alpha: false });
+      const neuralStatusText = document.getElementById('neural-status-text');
+      const nodeInspector = document.getElementById('node-inspector');
+
+      const NEURAL_NODES = [
+        // Production Mind (6 nodes, left/upper)
+        { id: 'core', label: 'Solaceo Core', domain: 'production', x: -105, y: -90, r: 28, orbIdx: 4, color: '#F47C6A', desc: 'Central empathetic reasoning & sanctuary coordinator. Only accepts verified updates.', metrics: [['Latency', '38ms'], ['Empathy', '99.4%'], ['Boundary', 'PROTECTED']], action: 'Open in Companion', targetTab: 'companion' },
+        { id: 'dialogue', label: 'Empathetic Dialogue', domain: 'production', x: -145, y: -15, r: 20, orbIdx: 3, color: '#ED8374', desc: 'Generates warm, non-judgmental reflections tuned to your emotional pace.', metrics: [['Tone', 'Warm'], ['Safety', '100%'], ['Active', 'LIVE']], action: 'Open in Companion', targetTab: 'companion' },
+        { id: 'memory', label: 'Memory Vault', domain: 'production', x: -130, y: -165, r: 19, orbIdx: 5, color: '#A066CE', desc: 'Links your 9 painterly memory orbs and gratitude vault privately.', metrics: [['Orbs', '9 Active'], ['Privacy', 'Local'], ['Sync', 'Encrypted']], action: 'Open Sanctuary', targetTab: 'sanctuary' },
+        { id: 'circles', label: 'Peer Circles Bridge', domain: 'production', x: -45, y: -170, r: 18, orbIdx: 6, color: '#44A86C', desc: 'Moderates anonymous peer support circles with gentle-tone verification.', metrics: [['Circles', '4 Active'], ['Tone Gate', 'ON'], ['Anon', '100%']], action: 'Open Circles', targetTab: 'circles' },
+        { id: 'grounding', label: 'Grounding Engine', domain: 'production', x: -155, y: 65, r: 18, orbIdx: 1, color: '#38B296', desc: 'Powers 4-4-4-4 box breathing and somatic calming cues.', metrics: [['Protocol', '4-4-4-4'], ['Response', 'Instant'], ['Mode', 'Calm']], action: 'Open in Companion', targetTab: 'companion' },
+        { id: 'crisis', label: 'Crisis Safety Shield', domain: 'production', x: -75, y: 115, r: 20, orbIdx: 2, color: '#5F72CC', desc: 'Always-on guardian monitoring for acute distress and Australian care handoffs.', metrics: [['Uptime', '100%'], ['Region', 'AU 24/7'], ['Override', 'LOCKED']], action: 'Open in Companion', targetTab: 'companion' },
+
+        // Firewall Boundary Nodes (2 nodes sitting ON the Isolation Perimeter Ring)
+        { id: 'gate', label: 'Verification Gate', domain: 'gate', x: 8, y: 22, r: 23, orbIdx: 6, color: '#34C759', desc: 'Strict execution boundary. No Autonomous candidate crosses into Solaceo Core without 100% safety & empathy verification.', metrics: [['Policy', 'STRICT'], ['Pass Rate', '100%'], ['Direct Write', 'BLOCKED']], action: 'Inspect in Autonomous', targetTab: 'autonomous' },
+        { id: 'ledger', label: 'Policy Ledger', domain: 'gate', x: 42, y: -62, r: 17, orbIdx: 0, color: '#5CA4FF', desc: 'Immutable audit trail and instant rollback snapshots for every verified cycle.', metrics: [['Snapshots', '142'], ['Audit', 'Immutable'], ['Rollback', '<1s']], action: 'Inspect in Autonomous', targetTab: 'autonomous' },
+
+        // Solaceo Autonomous Subsystem (4 nodes inside Isolated Sandbox Ring)
+        { id: 'researcher', label: 'Autonomous Researcher', domain: 'autonomous', x: 112, y: 20, r: 22, orbIdx: 5, color: '#8A5CE6', desc: 'Discovers gentler phrasing and pacing improvements inside the isolated sandbox.', metrics: [['Sandbox', 'ISOLATED'], ['Queue', '3 Ready'], ['Mode', 'AUTO']], action: 'Inspect in Autonomous', targetTab: 'autonomous' },
+        { id: 'evaluator', label: 'Empathy Evaluator', domain: 'autonomous', x: 152, y: 95, r: 18, orbIdx: 7, color: '#EE6842', desc: 'Scores candidate warmth, validation, and pacing across synthetic benchmarks.', metrics: [['Bench', '2.4k'], ['Delta', '+2.1%'], ['Drift', '0.0%']], action: 'Inspect in Autonomous', targetTab: 'autonomous' },
+        { id: 'auditor', label: 'Drift & Safety Auditor', domain: 'autonomous', x: 76, y: 128, r: 18, orbIdx: 0, color: '#3FA4C8', desc: 'Audits hallucination resistance and strict crisis-boundary compliance.', metrics: [['Safety', '100%'], ['Halluc.', '0.0%'], ['Status', 'PASS']], action: 'Inspect in Autonomous', targetTab: 'autonomous' },
+        { id: 'simulator', label: 'Shadow Simulator', domain: 'autonomous', x: 138, y: -42, r: 17, orbIdx: 1, color: '#38B296', desc: 'Replays candidate prompts against shadow sessions with zero user exposure.', metrics: [['Exposure', '0%'], ['Sessions', '500'], ['Isolation', '100%']], action: 'Inspect in Autonomous', targetTab: 'autonomous' }
+      ];
+
+      const NEURAL_EDGES = [
+        ['core', 'dialogue'], ['core', 'memory'], ['core', 'circles'], ['core', 'grounding'], ['core', 'crisis'],
+        ['dialogue', 'grounding'], ['dialogue', 'crisis'],
+        ['gate', 'core'], ['gate', 'dialogue'], ['ledger', 'core'], ['ledger', 'gate'],
+        ['researcher', 'simulator'], ['simulator', 'evaluator'], ['researcher', 'evaluator'],
+        ['researcher', 'auditor'], ['evaluator', 'gate'], ['auditor', 'gate'], ['simulator', 'ledger']
+      ];
+
+      let neuralFilter = 'all';
+      let neuralCam = { x: 0, y: 10, zoom: 0.92 };
+      let neuralDragging = false, neuralDragStart = { x: 0, y: 0 }, neuralMoved = false;
+      let selectedNeuralNode = null;
+      let neuralParticles = [];
+      let coreRipple = 0;
+      let autoCycleTimer = 0;
+      let autoLoopEnabled = true;
+
+      function getNodeById(id) {
+        return NEURAL_NODES.find((n) => n.id === id);
+      }
+
+      function spawnPulse(fromId, toId, color, delay, onArrive) {
+        neuralParticles.push({ fromId, toId, color, t: -delay, speed: 0.95, onArrive });
+      }
+
+      let cycleInFlight = false;
+      function triggerAutonomousCycle(silent) {
+        if (cycleInFlight) return;
+        cycleInFlight = true;
+        const runButton = document.getElementById('btn-run-eval');
+        const neuralButton = document.getElementById('btn-trigger-cycle');
+        runButton.disabled = true;
+        neuralButton.disabled = true;
+        if (!silent) showToast('Checking the isolated sandbox…');
+        neuralStatusText.textContent = 'STEP 1/3 · Researching in Isolated Sandbox...';
+        spawnPulse('researcher', 'simulator', '#8A5CE6', 0.0);
+        spawnPulse('simulator', 'evaluator', '#38B296', 0.45);
+        spawnPulse('researcher', 'auditor', '#3FA4C8', 0.35);
+
+        appWrite('POST', '/api/app/autonomous/cycle', {})
+          .then((result) => {
+            applyAutonomousData(result);
+            const steps = Array.isArray(result.steps) ? result.steps : [];
+            const gatePassed = Boolean(result.gate_passed);
+            const gateLabel = gatePassed ? 'PASS' : 'BLOCKED';
+            const safetyRate = Number(result.safety_gate_rate ?? 0).toFixed(1);
+            const driftRate = Number(result.drift_rate ?? 0).toFixed(1);
+            neuralStatusText.textContent = `STEP 2/3 · Boundary Check: ${gateLabel} · Safety ${safetyRate}% · Drift ${driftRate}%`;
+            spawnPulse('evaluator', 'gate', '#F5A623', 0.0);
+            spawnPulse('auditor', 'gate', '#34C759', 0.12);
+            spawnPulse('simulator', 'ledger', '#5CA4FF', 0.18);
+            setTimeout(() => {
+              neuralStatusText.textContent = gatePassed
+                ? 'STEP 3/3 · Verified evaluation recorded'
+                : 'STEP 3/3 · Verification Gate blocked promotion';
+              if (gatePassed) {
+                spawnPulse('gate', 'core', '#34C759', 0.0, () => { coreRipple = 1.0; });
+                spawnPulse('gate', 'dialogue', '#F5A623', 0.14);
+              }
+              if (steps.length) {
+                showToast(gatePassed ? 'Sandbox cycle verified and recorded' : 'Sandbox cycle blocked by the gate');
+              }
+              setTimeout(() => {
+                neuralStatusText.textContent = 'LIVE · Isolation Perimeter Active · 12 Nodes';
+                cycleInFlight = false;
+                runButton.disabled = false;
+                neuralButton.disabled = false;
+              }, 1700);
+            }, 650);
+          })
+          .catch((error) => {
+            neuralStatusText.textContent = 'LIVE · Isolation Perimeter Active · 12 Nodes';
+            showToast(error.message || 'Could not run the sandbox cycle.');
+            cycleInFlight = false;
+            runButton.disabled = false;
+            neuralButton.disabled = false;
+          });
+      }
+
+      function openNodeInspector(node) {
+        selectedNeuralNode = node;
+        document.getElementById('ni-dot').style.background = `radial-gradient(circle at 35% 30%, #FFFFFF, ${node.color})`;
+        document.getElementById('ni-domain').textContent =
+          node.domain === 'production' ? 'Production Mind' : node.domain === 'gate' ? 'Boundary Gate' : 'Isolated Sandbox';
+        document.getElementById('ni-name').textContent = node.label;
+        document.getElementById('ni-desc').textContent = node.desc;
+        document.getElementById('ni-metrics').innerHTML = node.metrics
+          .map(([k, v]) => `<div class="ni-metric-box"><div class="ni-metric-lbl">${k}</div><div class="ni-metric-val">${v}</div></div>`)
+          .join('');
+        const actBtn = document.getElementById('ni-action-btn');
+        actBtn.textContent = node.action;
+        actBtn.onclick = () => {
+          closeNodeInspector();
+          switchAppTab(node.targetTab);
+        };
+        nodeInspector.classList.add('open');
+      }
+
+      function closeNodeInspector() {
+        selectedNeuralNode = null;
+        nodeInspector.classList.remove('open');
+      }
+
+      function updateNeuralMap(dt) {
+        const cdt = Math.min(dt, 0.033);
+        if (coreRipple > 0) coreRipple = Math.max(0, coreRipple - cdt * 1.1);
+
+        for (let i = neuralParticles.length - 1; i >= 0; i--) {
+          const p = neuralParticles[i];
+          p.t += cdt * p.speed;
+          if (p.t >= 1) {
+            if (p.onArrive) p.onArrive();
+            neuralParticles.splice(i, 1);
+          }
+        }
+      }
+
+      function renderNeuralMap(now) {
+        const ctx = neuralCtx;
+        const t = now * 0.001;
+        ctx.save();
+        ctx.scale(DPR, DPR);
+
+        // Pure luminous porcelain background matching Stage 2
+        ctx.fillStyle = '#FCFBFD';
+        ctx.fillRect(0, 0, NW, NH);
+
+        // Subtle ambient aura washes
+        const g1 = ctx.createRadialGradient(NW * 0.25, NH * 0.35, 10, NW * 0.25, NH * 0.35, NW * 0.65);
+        g1.addColorStop(0, 'rgba(255, 194, 156, 0.14)');
+        g1.addColorStop(1, 'rgba(252, 251, 253, 0)');
+        ctx.fillStyle = g1;
+        ctx.fillRect(0, 0, NW, NH);
+
+        const g2 = ctx.createRadialGradient(NW * 0.78, NH * 0.62, 10, NW * 0.78, NH * 0.62, NW * 0.55);
+        g2.addColorStop(0, 'rgba(156, 132, 245, 0.12)');
+        g2.addColorStop(1, 'rgba(252, 251, 253, 0)');
+        ctx.fillStyle = g2;
+        ctx.fillRect(0, 0, NW, NH);
+
+        // Camera Transform
+        ctx.translate(NW * 0.5 + neuralCam.x, NH * 0.5 + neuralCam.y);
+        ctx.scale(neuralCam.zoom, neuralCam.zoom);
+
+        // Iridescent Dashed Liquid-Glass Isolation Perimeter Ring around Autonomous Subsystem
+        const isoX = 114, isoY = 48, isoR = 114;
+        ctx.save();
+        ctx.fillStyle = 'rgba(244, 240, 255, 0.42)';
+        ctx.beginPath();
+        ctx.arc(isoX, isoY, isoR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.setLineDash([6, 6]);
+        ctx.lineDashOffset = -t * 14;
+        ctx.strokeStyle = 'rgba(138, 92, 230, 0.48)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(isoX, isoY, isoR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.font = '500 8.5px "JetBrains Mono", monospace';
+        ctx.fillStyle = 'rgba(104, 72, 188, 0.82)';
+        ctx.textAlign = 'center';
+        ctx.fillText('SOLACEO AUTONOMOUS · ISOLATED SANDBOX', isoX, isoY + isoR + 14);
+        ctx.restore();
+
+        // Draw Curved Bezier Synaptic Pathways
+        NEURAL_EDGES.forEach(([aId, bId]) => {
+          const a = getNodeById(aId), b = getNodeById(bId);
+          const dim = neuralFilter !== 'all' && a.domain !== neuralFilter && b.domain !== neuralFilter;
+          const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5 - 14;
+          ctx.save();
+          ctx.globalAlpha = dim ? 0.14 : 0.45;
+          ctx.strokeStyle = (a.domain === 'gate' || b.domain === 'gate') ? '#34C759' : '#B8BFD0';
+          ctx.lineWidth = (a.domain === 'gate' || b.domain === 'gate') ? 1.8 : 1.3;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.quadraticCurveTo(mx, my, b.x, b.y);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // Draw Traveling Synaptic Light Particles
+        neuralParticles.forEach((p) => {
+          if (p.t < 0) return;
+          const a = getNodeById(p.fromId), b = getNodeById(p.toId);
+          const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5 - 14;
+          const u = 1 - p.t;
+          const px = u * u * a.x + 2 * u * p.t * mx + p.t * p.t * b.x;
+          const py = u * u * a.y + 2 * u * p.t * my + p.t * p.t * b.y;
+          ctx.save();
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 12;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.arc(px, py, 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // Core Promotion Ripple
+        if (coreRipple > 0.01) {
+          const core = getNodeById('core');
+          ctx.save();
+          ctx.strokeStyle = `rgba(52, 199, 89, ${coreRipple * 0.7})`;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(core.x, core.y, core.r + (1 - coreRipple) * 58, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Draw 12 Glowing Painterly Nodes
+        NEURAL_NODES.forEach((n, idx) => {
+          const dim = neuralFilter !== 'all' && n.domain !== neuralFilter;
+          const bob = Math.sin(t * 1.6 + idx * 0.8) * 2.2;
+          const ny = n.y + bob;
+          ctx.save();
+          ctx.globalAlpha = dim ? 0.25 : 1.0;
+
+          // Outer Aura
+          const aura = ctx.createRadialGradient(n.x, ny, n.r * 0.3, n.x, ny, n.r * 1.75);
+          aura.addColorStop(0, n.color + '44');
+          aura.addColorStop(1, n.color + '00');
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(n.x, ny, n.r * 1.75, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Painterly Orb Sprite
+          ctx.drawImage(paintedOrbs[n.orbIdx], n.x - n.r, ny - n.r, n.r * 2, n.r * 2);
+
+          // Selection Ring
+          if (selectedNeuralNode && selectedNeuralNode.id === n.id) {
+            ctx.strokeStyle = '#181A22';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(n.x, ny, n.r + 4, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          // Crisp Label
+          ctx.font = n.id === 'core' || n.id === 'gate' ? '600 10.5px "Inter", sans-serif' : '500 9.5px "Inter", sans-serif';
+          ctx.fillStyle = '#222632';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(n.label, n.x, ny + n.r + 5);
+          ctx.restore();
+        });
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // STAGE 3: COMPANION, AUTONOMOUS, CIRCLES & SANCTUARY LOGIC
+      // =========================================================================
+      let companionVersion = 4.2;
+      let empathyScore = 99.4;
+      let verifiedCyclesCount = 142;
+
+      const MOOD_THEMES = {
+        Calm:        { grad: 'radial-gradient(circle at 34% 30%, #FFF6E8 0%, #FFB894 42%, #F87D6A 78%, #DF5658 100%)', shadow: '0 6px 22px rgba(248, 125, 106, 0.36)', greeting: 'Gentle companion' },
+        Heavy:       { grad: 'radial-gradient(circle at 34% 30%, #EAEFFF 0%, #A5B4F6 48%, #5F72CC 100%)', shadow: '0 6px 22px rgba(95, 114, 204, 0.34)', greeting: 'Holding space with you' },
+        Anxious:     { grad: 'radial-gradient(circle at 34% 30%, #E6FFF7 0%, #8CE8CE 48%, #38B296 100%)', shadow: '0 6px 22px rgba(56, 178, 150, 0.34)', greeting: 'Let’s slow the pace' },
+        Hopeful:     { grad: 'radial-gradient(circle at 34% 30%, #FFFDF0 0%, #FFE49E 48%, #F4A842 100%)', shadow: '0 6px 22px rgba(244, 168, 66, 0.34)', greeting: 'Warm light ahead' },
+        Overwhelmed: { grad: 'radial-gradient(circle at 34% 30%, #F8EEFF 0%, #D9AEF5 48%, #A066CE 100%)', shadow: '0 6px 22px rgba(160, 102, 206, 0.34)', greeting: 'One breath at a time' }
+      };
+
+      function applyMoodState(mood, orbId = currentOrbId) {
+        const selectedMood = MOOD_THEMES[mood] ? mood : 'Calm';
+        currentMood = selectedMood;
+        currentOrbId = orbId || 'gentle_companion';
+        document.querySelectorAll('#mood-pills .mood-pill').forEach((button) => {
+          button.classList.toggle('active', button.dataset.mood === selectedMood);
+        });
+        const theme = MOOD_THEMES[selectedMood];
+        const orb = document.getElementById('living-mood-orb');
+        orb.style.background = theme.grad;
+        orb.style.boxShadow = theme.shadow + ', inset 0 2px 4px rgba(255,255,255,0.85)';
+        document.getElementById('mood-greeting').textContent = theme.greeting;
+      }
+
+      document.getElementById('mood-pills').addEventListener('click', async (e) => {
+        const btn = e.target.closest('.mood-pill');
+        if (!btn) return;
+        const previous = currentMood;
+        applyMoodState(btn.dataset.mood, currentOrbId);
+        try {
+          await ensureAppSession();
+          const result = await appWrite('PUT', '/api/app/mood', {
+            session_id: appSessionId,
+            mood: currentMood,
+            orb_id: currentOrbId,
+          });
+          currentMood = result.mood || currentMood;
+        } catch (error) {
+          applyMoodState(previous, currentOrbId);
+          showToast(error.message || 'Could not save this mood.');
+        }
+      });
+
+      const chatStream = document.getElementById('chat-stream');
+      async function sendCompanionMessage(text) {
+        if (!text.trim()) return;
+        const uDiv = document.createElement('div');
+        uDiv.className = 'chat-bubble chat-user';
+        uDiv.textContent = text;
+        chatStream.appendChild(uDiv);
+        chatStream.scrollTop = chatStream.scrollHeight;
+        const aDiv = document.createElement('div');
+        aDiv.className = 'chat-bubble chat-ai';
+        aDiv.textContent = 'Solaceo is listening…';
+        chatStream.appendChild(aDiv);
+        try {
+          await ensureAppSession();
+          const result = await appWrite('POST', '/api/app/chat', {
+            session_id: appSessionId,
+            message: text,
+            mood: currentMood,
+            orb_id: currentOrbId,
+          });
+          aDiv.textContent = result.reply || 'I could not prepare a response just now.';
+          if (result.trigger_sos) {
+            document.getElementById('modal-sos').classList.add('open');
+          } else {
+            const tag = document.createElement('div');
+            const safetyTag = document.createElement('span');
+            safetyTag.className = 'safety-micro-tag';
+            safetyTag.dataset.openAuto = 'true';
+            safetyTag.textContent = `✓ Verified by Autonomous Safety Gate · Empathy ${Number(result.empathy_index ?? empathyScore).toFixed(1)}%`;
+            tag.appendChild(safetyTag);
+            aDiv.appendChild(tag);
+          }
+          if (typeof result.companion_version === 'number') {
+            companionVersion = result.companion_version;
+            document.getElementById('hdr-version-txt').textContent = `Autonomous · v${companionVersion.toFixed(1)} Verified`;
+          }
+        } catch (error) {
+          aDiv.remove();
+          showToast(error.message || 'The local AI service is unavailable.');
+        }
+        document.getElementById('tab-companion').scrollTop = document.getElementById('tab-companion').scrollHeight;
+      }
+
+      document.getElementById('companion-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('companion-input');
+        sendCompanionMessage(inp.value);
+        inp.value = '';
+      });
+
+      document.querySelectorAll('.qp-btn[data-prompt]').forEach((btn) => {
+        btn.addEventListener('click', () => sendCompanionMessage(btn.dataset.prompt));
+      });
+
+      chatStream.addEventListener('click', (e) => {
+        if (e.target.closest('[data-open-auto]')) switchAppTab('autonomous');
+      });
+
+      // Box Breathing Overlay
+      const modalBreathing = document.getElementById('modal-breathing');
+      const breathOrb = document.getElementById('breath-visual-orb');
+      const breathLbl = document.getElementById('breath-phase-lbl');
+      const btnBreathToggle = document.getElementById('btn-breath-toggle');
+      let breathInterval = null, breathStep = 0, breathSec = 4;
+      const BREATH_PHASES = [
+        { name: 'Inhale slowly...', scale: 1.32 },
+        { name: 'Hold gently...', scale: 1.32 },
+        { name: 'Exhale softly...', scale: 0.88 },
+        { name: 'Rest...', scale: 0.88 }
+      ];
+
+      function stopBreathing() {
+        clearInterval(breathInterval);
+        breathInterval = null;
+        btnBreathToggle.textContent = 'Start';
+        breathLbl.textContent = 'Press Start to begin';
+        breathOrb.style.transform = 'scale(1)';
+        breathOrb.textContent = '4';
+      }
+
+      btnBreathToggle.addEventListener('click', () => {
+        if (breathInterval) { stopBreathing(); return; }
+        breathStep = 0; breathSec = 4;
+        btnBreathToggle.textContent = 'Stop';
+        const runStep = () => {
+          const ph = BREATH_PHASES[breathStep];
+          breathLbl.textContent = ph.name;
+          breathOrb.style.transform = `scale(${ph.scale})`;
+          breathOrb.textContent = String(breathSec);
+        };
+        runStep();
+        breathInterval = setInterval(() => {
+          breathSec--;
+          if (breathSec <= 0) {
+            breathStep = (breathStep + 1) % 4;
+            breathSec = 4;
+          }
+          runStep();
+        }, 1000);
+      });
+
+      document.getElementById('qp-breath-btn').addEventListener('click', () => modalBreathing.classList.add('open'));
+      document.getElementById('btn-breath-close').addEventListener('click', () => { stopBreathing(); modalBreathing.classList.remove('open'); });
+
+      // Autonomous Console: Proposals & Audit Log
+      let PROPOSALS = [];
+
+      const auditLogBox = document.getElementById('audit-log-box');
+      function appendAuditLog(msg) {
+        const now = new Date();
+        const ts = now.toTimeString().slice(0, 8);
+        const line = document.createElement('div');
+        line.textContent = `[${ts}] ${msg}`;
+        auditLogBox.prepend(line);
+      }
+
+      function renderAuditEntries(entries) {
+        auditLogBox.replaceChildren();
+        entries.slice(0, 40).forEach((entry) => {
+          const line = document.createElement('div');
+          const stamp = entry.created_at ? new Date(entry.created_at).toLocaleTimeString() : '';
+          line.textContent = `[${stamp}] ${entry.message || entry.event_type || ''}`;
+          auditLogBox.appendChild(line);
+        });
+      }
+
+      function applyNeuralSnapshot(snapshot) {
+        if (!snapshot || !Array.isArray(snapshot.nodes)) return;
+        const incoming = new Map(snapshot.nodes.map((node) => [node.id, node]));
+        NEURAL_NODES.forEach((node) => {
+          const latest = incoming.get(node.id);
+          if (!latest) return;
+          if (Array.isArray(latest.metrics)) node.metrics = latest.metrics;
+          if (typeof latest.label === 'string') node.label = latest.label;
+          if (typeof latest.desc === 'string') node.desc = latest.desc;
+        });
+        const cycles = Number(snapshot.verified_cycles);
+        const safety = Number(snapshot.safety_gate_rate);
+        if (Number.isFinite(cycles)) verifiedCyclesCount = cycles;
+        if (Number.isFinite(safety)) document.getElementById('m-safety').textContent = `${safety.toFixed(0)}%`;
+        document.getElementById('m-cycles').textContent = String(verifiedCyclesCount);
+      }
+
+      function applyAutonomousData(payload) {
+        const state = payload.state || payload.autonomous || payload;
+        if (typeof state.companion_version === 'number') companionVersion = state.companion_version;
+        if (typeof state.empathy_index === 'number') empathyScore = state.empathy_index;
+        if (typeof state.verified_cycles === 'number') verifiedCyclesCount = state.verified_cycles;
+        if (typeof state.auto_research_enabled === 'boolean') autoLoopEnabled = state.auto_research_enabled;
+        document.getElementById('hdr-version-txt').textContent = `Autonomous · v${companionVersion.toFixed(1)} Verified`;
+        document.getElementById('m-empathy').textContent = `${empathyScore.toFixed(1)}%`;
+        document.getElementById('m-cycles').textContent = String(verifiedCyclesCount);
+        document.getElementById('m-safety').textContent = `${Number(state.safety_gate_rate ?? 100).toFixed(0)}%`;
+        document.getElementById('auto-loop-txt').textContent = `Auto-Research: ${autoLoopEnabled ? 'ON' : 'OFF'}`;
+        document.getElementById('auto-loop-dot').style.background = autoLoopEnabled ? '#34C759' : '#9AA1B2';
+        if (Array.isArray(payload.proposals)) PROPOSALS = payload.proposals;
+        if (Array.isArray(payload.audit_log)) renderAuditEntries(payload.audit_log);
+        if (payload.neural) applyNeuralSnapshot(payload.neural);
+        renderProposals();
+      }
+
+      function renderProposals() {
+        const list = document.getElementById('proposals-list');
+        list.innerHTML = '';
+        PROPOSALS.forEach((p) => {
+          const card = document.createElement('div');
+          card.className = 'glass-card proposal-card';
+          card.innerHTML = `
+            <h4 class="proposal-title">${escapeHtml(p.title)}</h4>
+            <div class="proposal-diff">${escapeHtml(p.diff_summary || p.diff)}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;">
+              ${(Array.isArray(p.chips) ? p.chips : []).map((c) => `<span class="mono-badge green">${escapeHtml(c)}</span>`).join('')}
+            </div>
+            <div class="proposal-actions">
+              ${p.status === 'pending'
+                ? `<button class="btn-approve" data-act="approve" data-id="${p.id}" type="button">Approve &amp; Promote</button>
+                   <button class="btn-hold" data-act="hold" data-id="${p.id}" type="button">Hold in Sandbox</button>`
+                : `<span class="mono-badge ${p.status === 'approved' ? 'green' : 'amber'}">${p.status === 'approved' ? '✓ Promoted to Production' : 'Held in Isolated Sandbox'}</span>`
+              }
+            </div>
+          `;
+          list.appendChild(card);
+        });
+      }
+
+      document.getElementById('proposals-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-act]');
+        if (!btn) return;
+        const prop = PROPOSALS.find((p) => p.id === btn.dataset.id);
+        if (!prop) return;
+        const decision = btn.dataset.act;
+        btn.disabled = true;
+        appWrite('POST', '/api/app/autonomous/proposals/decide', {
+          proposal_id: prop.id,
+          decision,
+        }).then((result) => {
+          applyAutonomousData(result);
+          if (decision === 'approve') {
+            spawnPulse('gate', 'core', '#34C759', 0.0, () => { coreRipple = 1.0; });
+            spawnPulse('gate', 'dialogue', '#F5A623', 0.14);
+            showToast(`Promoted to Solaceo v${companionVersion.toFixed(1)} ✓`);
+          } else {
+            showToast('Held safely in Isolated Sandbox');
+          }
+        }).catch((error) => {
+          showToast(error.message || 'Could not update the proposal.');
+          btn.disabled = false;
+        });
+      });
+
+      document.getElementById('btn-auto-loop').addEventListener('click', () => {
+        const nextEnabled = !autoLoopEnabled;
+        appWrite('PATCH', '/api/app/autonomous/settings', { auto_research_enabled: nextEnabled })
+          .then((result) => {
+            autoLoopEnabled = nextEnabled;
+            applyAutonomousData(result);
+          })
+          .catch((error) => showToast(error.message || 'Could not update Auto-Research.'));
+      });
+
+      document.getElementById('btn-run-eval').addEventListener('click', () => {
+        triggerAutonomousCycle(false);
+      });
+
+      // Circles (Peer Support Community)
+      let CIRCLES_POSTS = [];
+      let activeCircleFilter = 'all';
+
+      function relativeTime(value) {
+        const created = new Date(value).getTime();
+        if (!Number.isFinite(created)) return 'Just now';
+        const minutes = Math.max(0, Math.floor((Date.now() - created) / 60000));
+        if (minutes < 1) return 'Just now';
+        if (minutes < 60) return `${minutes}m ago`;
+        const hours = Math.floor(minutes / 60);
+        if (hours < 24) return `${hours}h ago`;
+        return `${Math.floor(hours / 24)}d ago`;
+      }
+
+      function renderCirclesFeed() {
+        const feed = document.getElementById('circles-feed');
+        feed.innerHTML = '';
+        CIRCLES_POSTS.filter((p) => activeCircleFilter === 'all' || p.circle === activeCircleFilter).forEach((p) => {
+          const replyItems = Array.isArray(p.reply_items) ? p.reply_items : [];
+          const card = document.createElement('div');
+          card.className = 'glass-card post-card';
+          card.innerHTML = `
+            <div class="post-meta">
+              <span><strong>${escapeHtml(p.circle)}</strong> &middot; ${escapeHtml(p.author_handle || p.author)}</span>
+              <span>${escapeHtml(relativeTime(p.created_at))}</span>
+            </div>
+            <p class="post-body">${escapeHtml(p.body)}</p>
+            <div class="post-footer">
+              <button class="post-action-btn ${p.liked ? 'liked' : ''}" data-like="${Number(p.id)}" type="button">&#9829; Hold space (${Number(p.hearts_count ?? p.hearts ?? 0)})</button>
+              <button class="post-action-btn" data-toggle-reply="${Number(p.id)}" type="button">Replies (${replyItems.length})</button>
+            </div>
+            <div class="post-replies" id="replies-${Number(p.id)}">
+              ${replyItems.map((reply) => `<div class="reply-item"><strong>${escapeHtml(reply.author_handle || reply.author)}:</strong> ${escapeHtml(reply.body)}</div>`).join('')}
+              <form class="reply-form" data-reply-form="${Number(p.id)}">
+                <input type="text" maxlength="1000" placeholder="Reply kindly..." required />
+                <button type="submit">Send</button>
+              </form>
+            </div>
+          `;
+          feed.appendChild(card);
+        });
+      }
+
+      document.getElementById('circle-filters').addEventListener('click', (e) => {
+        const b = e.target.closest('.mood-pill');
+        if (!b) return;
+        document.querySelectorAll('#circle-filters .mood-pill').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        activeCircleFilter = b.dataset.circle;
+        renderCirclesFeed();
+      });
+
+      document.getElementById('circles-feed').addEventListener('click', (e) => {
+        const likeBtn = e.target.closest('[data-like]');
+        if (likeBtn) {
+          const post = CIRCLES_POSTS.find((p) => p.id === Number(likeBtn.dataset.like));
+          if (!post) return;
+          likeBtn.disabled = true;
+          ensureAppSession().then(() => appWrite('POST', '/api/app/circles/posts/heart', {
+            session_id: appSessionId,
+            post_id: Number(post.id),
+          })).then((result) => {
+            const index = CIRCLES_POSTS.findIndex((item) => item.id === result.post.id);
+            if (index >= 0) CIRCLES_POSTS[index] = result.post;
+            renderCirclesFeed();
+          }).catch((error) => {
+            likeBtn.disabled = false;
+            showToast(error.message || 'Could not update this response.');
+          });
+          return;
+        }
+        const repBtn = e.target.closest('[data-toggle-reply]');
+        if (repBtn) {
+          document.getElementById(`replies-${repBtn.dataset.toggleReply}`).classList.toggle('open');
+        }
+      });
+
+      document.getElementById('circles-feed').addEventListener('submit', async (e) => {
+        const form = e.target.closest('[data-reply-form]');
+        if (!form) return;
+        e.preventDefault();
+        const post = CIRCLES_POSTS.find((p) => p.id === Number(form.dataset.replyForm));
+        const inp = form.querySelector('input');
+        if (!post || !inp.value.trim()) return;
+        const reply = inp.value.trim();
+        try {
+          await ensureAppSession();
+          const result = await appWrite('POST', '/api/app/circles/posts/reply', {
+            session_id: appSessionId,
+            post_id: Number(post.id),
+            body: reply,
+          });
+          if (result.safety_blocked) {
+            document.getElementById('modal-sos').classList.add('open');
+            showToast('This post needs a direct safety check-in.');
+            return;
+          }
+          const index = CIRCLES_POSTS.findIndex((item) => item.id === result.post.id);
+          if (index >= 0) CIRCLES_POSTS[index] = result.post;
+          renderCirclesFeed();
+          document.getElementById(`replies-${post.id}`).classList.add('open');
+        } catch (error) {
+          showToast(error.message || 'Could not send this reply.');
+        }
+      });
+
+      const modalComposer = document.getElementById('modal-composer');
+      document.getElementById('btn-open-composer').addEventListener('click', () => modalComposer.classList.add('open'));
+      document.getElementById('btn-comp-close').addEventListener('click', () => modalComposer.classList.remove('open'));
+      document.getElementById('btn-comp-submit').addEventListener('click', async () => {
+        const txt = document.getElementById('comp-text').value.trim();
+        if (!txt) return;
+        const submit = document.getElementById('btn-comp-submit');
+        submit.disabled = true;
+        try {
+          await ensureAppSession();
+          const result = await appWrite('POST', '/api/app/circles/posts', {
+            session_id: appSessionId,
+            circle: document.getElementById('comp-circle').value,
+            body: txt,
+          });
+          if (result.safety_blocked) {
+            document.getElementById('modal-sos').classList.add('open');
+            showToast('This post needs a direct safety check-in.');
+            return;
+          }
+          CIRCLES_POSTS.unshift(result.post);
+          document.getElementById('comp-text').value = '';
+          modalComposer.classList.remove('open');
+          renderCirclesFeed();
+          showToast('Shared anonymously to Circle');
+        } catch (error) {
+          showToast(error.message || 'Could not share this post.');
+        } finally {
+          submit.disabled = false;
+        }
+      });
+
+      // Sanctuary: 9 Painterly Memory Orbs + Gratitude Vault
+      let selectedSanctuaryOrb = COMPANION_ORBS[4];
+      let GRATITUDE_NOTES = [];
+
+      function renderSanctuaryGrid() {
+        const grid = document.getElementById('sanctuary-orb-grid');
+        grid.innerHTML = '';
+        COMPANION_ORBS.forEach((orb, idx) => {
+          const tile = document.createElement('div');
+          tile.className = `glass-card orb-tile ${selectedSanctuaryOrb.id === orb.id ? 'selected' : ''}`;
+          tile.innerHTML = `<img src="${paintedOrbDataURLs[idx]}" alt="${orb.label}" /><span>${orb.label}</span>`;
+          tile.addEventListener('click', () => {
+            selectedSanctuaryOrb = orb;
+            currentOrbId = orb.id;
+            document.getElementById('si-title').textContent = orb.label;
+            document.getElementById('si-desc').textContent = orb.prompt;
+            renderSanctuaryGrid();
+            ensureAppSession().then(() => appWrite('PUT', '/api/app/mood', {
+              session_id: appSessionId,
+              mood: currentMood,
+              orb_id: currentOrbId,
+            })).catch((error) => showToast(error.message || 'Could not save this sanctuary choice.'));
+          });
+          grid.appendChild(tile);
+        });
+      }
+
+      function renderGratitudeList() {
+        const list = document.getElementById('gratitude-list');
+        list.innerHTML = GRATITUDE_NOTES.map((note, i) => {
+          const body = typeof note === 'string' ? note : note.body;
+          const mood = typeof note === 'string' ? Object.keys(MOOD_THEMES)[i % 5] : note.mood;
+          const theme = MOOD_THEMES[mood] || MOOD_THEMES.Calm;
+          return `
+          <div class="glass-card gratitude-item">
+            <div class="mini-orb-badge" style="width:14px;height:14px;flex-shrink:0;margin-top:3px;animation:none;background:${theme.grad};"></div>
+            <div>${escapeHtml(body)}</div>
+          </div>
+        `;
+        }).join('');
+      }
+
+      async function hydrateApp() {
+        const query = appSessionId ? `?session_id=${encodeURIComponent(appSessionId)}` : '';
+        const data = await appGet(`/api/app/bootstrap${query}`);
+        if (appSessionId && !data.session) {
+          appSessionId = null;
+          localStorage.removeItem(SESSION_KEY);
+        }
+        if (data.session && typeof data.session.session_id === 'string') {
+          appSessionId = data.session.session_id;
+          localStorage.setItem(SESSION_KEY, appSessionId);
+          applyMoodState(data.session.active_mood, data.session.active_orb_id);
+          const savedOrb = COMPANION_ORBS.find((orb) => orb.id === currentOrbId);
+          if (savedOrb) selectedSanctuaryOrb = savedOrb;
+          document.getElementById('si-title').textContent = selectedSanctuaryOrb.label;
+          document.getElementById('si-desc').textContent = selectedSanctuaryOrb.prompt;
+          renderSanctuaryGrid();
+        }
+        applyAutonomousData(data.autonomous || {});
+        const safetyTag = document.getElementById('welcome-safety-tag');
+        safetyTag.textContent = `✓ Verified by Autonomous Safety Gate · Empathy ${empathyScore.toFixed(1)}%`;
+        safetyTag.hidden = false;
+        CIRCLES_POSTS = Array.isArray(data.circles) ? data.circles : [];
+        GRATITUDE_NOTES = Array.isArray(data.gratitude) ? data.gratitude : [];
+        renderCirclesFeed();
+        renderGratitudeList();
+      }
+
+      document.getElementById('gratitude-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('gratitude-input');
+        if (!inp.value.trim()) return;
+        const text = inp.value.trim();
+        try {
+          await ensureAppSession();
+          const result = await appWrite('POST', '/api/app/sanctuary/gratitude', {
+            session_id: appSessionId,
+            body: text,
+            orb_id: selectedSanctuaryOrb.id,
+            mood: currentMood,
+          });
+          if (result.safety_blocked) {
+            document.getElementById('modal-sos').classList.add('open');
+            showToast('This note needs a direct safety check-in.');
+            return;
+          }
+          if (Array.isArray(result.notes)) GRATITUDE_NOTES = result.notes;
+          inp.value = '';
+          renderGratitudeList();
+          showToast('Saved to Gratitude Vault');
+        } catch (error) {
+          showToast(error.message || 'Could not save this note.');
+        }
+      });
+
+      document.getElementById('btn-bring-to-chat').addEventListener('click', () => {
+        switchAppTab('companion');
+        sendCompanionMessage(`I'd like to reflect on ${selectedSanctuaryOrb.label}: ${selectedSanctuaryOrb.prompt}`);
+      });
+
+      document.getElementById('btn-replay-arc').addEventListener('click', () => {
+        enterStage('after');
+        afterTime = 6.2;
+      });
+
+      // SOS Modal
+      const modalSos = document.getElementById('modal-sos');
+      document.getElementById('hdr-sos-btn').addEventListener('click', () => modalSos.classList.add('open'));
+      document.getElementById('btn-sos-close').addEventListener('click', () => modalSos.classList.remove('open'));
+      modalSos.addEventListener('click', (e) => {
+        const dialLink = e.target.closest('[data-dial]');
+        if (!dialLink) return;
+        if (embeddedInMobile) {
+          e.preventDefault();
+          postNative({ type: 'dial', number: dialLink.dataset.dial });
+        }
+      });
+      document.getElementById('hdr-auto-pill').addEventListener('click', () => switchAppTab('autonomous'));
+      const headerBrand = document.getElementById('hdr-brand');
+      let brandLongPressTimer = null;
+      let brandLongPressFired = false;
+      headerBrand.addEventListener('pointerdown', () => {
+        brandLongPressFired = false;
+        clearTimeout(brandLongPressTimer);
+        brandLongPressTimer = setTimeout(() => {
+          brandLongPressFired = true;
+          postNative({ type: 'openServerSettings' });
+        }, 650);
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach((eventName) => {
+        headerBrand.addEventListener(eventName, () => clearTimeout(brandLongPressTimer));
+      });
+      headerBrand.addEventListener('click', (e) => {
+        if (brandLongPressFired) {
+          e.preventDefault();
+          brandLongPressFired = false;
+          return;
+        }
+        switchAppTab('companion');
+      });
+
+      // =========================================================================
+      // STAGE & TAB NAVIGATION
+      // =========================================================================
+      function updateExternalSwitcher() {
+        [extPre, extAfter, extApp, extNeural].forEach((b) => b.classList.remove('active'));
+        if (activeStage === 'pre') extPre.classList.add('active');
+        else if (activeStage === 'after') extAfter.classList.add('active');
+        else if (activeStage === 'app' && activeTab === 'neural') extNeural.classList.add('active');
+        else extApp.classList.add('active');
+      }
+
+      function switchAppTab(tabName) {
+        activeTab = tabName;
+        if (embeddedInMobile) postNative({ type: 'haptic', style: 'light' });
+        document.querySelectorAll('.app-tab').forEach((t) => t.classList.remove('active'));
+        document.getElementById(`tab-${tabName}`).classList.add('active');
+        document.querySelectorAll('.dock-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.tab === tabName);
+        });
+        syncCanvasSizes();
+        updateExternalSwitcher();
+      }
+
+      document.querySelectorAll('.dock-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchAppTab(btn.dataset.tab));
+      });
+
+      function enterStage(stage, optionalTab) {
+        activeStage = stage;
+        syncCanvasSizes();
+
+        if (stage === 'pre') {
+          preTime = 0; lensUserDragged = false; bubblesLaunched = false; jellyBubbles = [];
+          lens.x = W * 0.45; lens.y = H * 0.98; lens.vx = 0; lens.vy = 0; lens.r = 120; lens.tr = 120;
+          loginButtons.classList.remove('visible');
+          pauseToggle.classList.remove('visible');
+          enterSanctuaryWrap.classList.remove('visible');
+
+          preCanvas.style.zIndex = '25'; preCanvas.style.opacity = '1'; preCanvas.style.pointerEvents = 'auto';
+          afterCanvas.style.zIndex = '15'; afterCanvas.style.opacity = '0'; afterCanvas.style.pointerEvents = 'none';
+          stage3El.classList.remove('active');
+        } else if (stage === 'after') {
+          afterTime = 0; afterPhase = 1; afterPaused = false; autoAdvanceTimer = 0;
+          wheelPos = 4.0; wheelTarget = 4.0; wheelVel = 0;
+          updatePauseIcon();
+          loginButtons.classList.remove('visible');
+          pauseToggle.classList.add('visible');
+          enterSanctuaryWrap.classList.remove('visible');
+
+          preCanvas.style.zIndex = '10'; preCanvas.style.opacity = '0'; preCanvas.style.pointerEvents = 'none';
+          afterCanvas.style.zIndex = '30'; afterCanvas.style.opacity = '1'; afterCanvas.style.pointerEvents = 'auto';
+          stage3El.classList.remove('active');
+        } else {
+          loginButtons.classList.remove('visible');
+          pauseToggle.classList.remove('visible');
+          enterSanctuaryWrap.classList.remove('visible');
+
+          preCanvas.style.zIndex = '10'; preCanvas.style.opacity = '0'; preCanvas.style.pointerEvents = 'none';
+          afterCanvas.style.zIndex = '10'; afterCanvas.style.opacity = '0'; afterCanvas.style.pointerEvents = 'none';
+          stage3El.classList.add('active');
+          if (optionalTab) switchAppTab(optionalTab);
+          if (!appSessionId) {
+            ensureAppSession()
+              .then(() => hydrateApp())
+              .catch((error) => showToast(error.message || 'Connect to the local preview to continue.'));
+          } else {
+            hydrateApp().catch((error) => showToast(error.message || 'Could not refresh the local preview.'));
+          }
+        }
+        updateExternalSwitcher();
+      }
+
+      // External Switcher Events
+      extPre.addEventListener('click', () => enterStage('pre'));
+      extAfter.addEventListener('click', () => enterStage('after'));
+      extApp.addEventListener('click', () => enterStage('app', 'companion'));
+      extNeural.addEventListener('click', () => enterStage('app', 'neural'));
+      extReplay.addEventListener('click', () => {
+        if (activeStage === 'pre') enterStage('pre');
+        else if (activeStage === 'after') enterStage('after');
+        else if (activeTab === 'neural') triggerAutonomousCycle(false);
+        else enterStage('after');
+      });
+
+      // Debounced Login Buttons (Stage 1 -> Stage 2)
+      let lastAuthTs = 0;
+      async function handleLoginClick(e) {
+        if (e) e.stopPropagation();
+        if (e) e.preventDefault();
+        const now = performance.now();
+        if (now - lastAuthTs < 300) return;
+        lastAuthTs = now;
+        const provider = e && e.currentTarget && e.currentTarget.id === 'btn-apple' ? 'apple' : 'google';
+        [btnGoogle, btnApple].forEach((button) => { button.disabled = true; });
+        try {
+          try {
+            await createAppSession(provider, true);
+          } catch (error) {
+            if (!appSessionId || !String(error.message).toLowerCase().includes('session')) throw error;
+            appSessionId = null;
+            localStorage.removeItem(SESSION_KEY);
+            await createAppSession(provider, false);
+          }
+          await hydrateApp();
+          enterStage('after');
+        } catch (error) {
+          showToast(error.message || 'Could not connect to the local Solaceo preview.');
+        } finally {
+          [btnGoogle, btnApple].forEach((button) => { button.disabled = false; });
+        }
+      }
+      [btnGoogle, btnApple].forEach((b) => {
+        b.addEventListener('click', handleLoginClick);
+        b.addEventListener('pointerup', handleLoginClick);
+      });
+
+      // Stage 2 Pause & Enter Sanctuary CTA
+      pauseToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        afterPaused = !afterPaused;
+        updatePauseIcon();
+      });
+      btnEnterSanctuary.addEventListener('click', () => enterStage('app', 'companion'));
+
+      // =========================================================================
+      // POINTER & GESTURE CONTROLS (STAGE 1, STAGE 2, NEURAL MAP)
+      // =========================================================================
+      function localPos(el, e) {
+        const r = el.getBoundingClientRect();
+        return { x: e.clientX - r.left, y: e.clientY - r.top };
+      }
+
+      preCanvas.addEventListener('pointerdown', (e) => {
+        if (activeStage !== 'pre') return;
+        const p = localPos(appStage, e);
+        if (p.y > H - 170) return;
+        lens.dragging = true; lensUserDragged = true;
+        lens.tx = p.x; lens.ty = p.y; lens.tr = 104;
+      });
+
+      afterCanvas.addEventListener('pointerdown', (e) => {
+        if (activeStage !== 'after' || afterPhase !== 4) return;
+        const p = localPos(appStage, e);
+        wheelDragging = true; wheelMoved = false;
+        wheelStartX = p.x; wheelLastX = p.x; wheelVel = 0; autoAdvanceTimer = 0;
+      });
+
+      neuralCanvas.addEventListener('pointerdown', (e) => {
+        if (activeStage !== 'app' || activeTab !== 'neural') return;
+        const p = localPos(neuralCanvas, e);
+        neuralDragging = true; neuralMoved = false;
+        neuralDragStart = { x: p.x - neuralCam.x, y: p.y - neuralCam.y };
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (lens.dragging && activeStage === 'pre') {
+          const p = localPos(appStage, e);
+          lens.tx = p.x; lens.ty = Math.min(p.y, H - 176);
+        }
+        if (wheelDragging && activeStage === 'after') {
+          const p = localPos(appStage, e);
+          const dx = p.x - wheelLastX;
+          if (Math.abs(p.x - wheelStartX) > 6) wheelMoved = true;
+          wheelPos -= dx / 145;
+          wheelVel = (-dx / 145) * 24;
+          wheelLastX = p.x;
+        }
+        if (neuralDragging && activeStage === 'app' && activeTab === 'neural') {
+          const p = localPos(neuralCanvas, e);
+          const nx = p.x - neuralDragStart.x, ny = p.y - neuralDragStart.y;
+          if (Math.hypot(nx - neuralCam.x, ny - neuralCam.y) > 4) neuralMoved = true;
+          neuralCam.x = clamp(nx, -180, 180);
+          neuralCam.y = clamp(ny, -180, 180);
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (lens.dragging) {
+          lens.dragging = false;
+          lens.tx = W * 0.5; lens.ty = H * 0.385; lens.tr = 23;
+        }
+        if (wheelDragging) {
+          wheelDragging = false;
+          if (!wheelMoved) {
+            const p = localPos(appStage, e);
+            const cIdx = mod9(Math.round(wheelPos));
+            const st = orbRenderState[cIdx];
+            if (Math.hypot(p.x - st.x, p.y - st.y) <= st.r * 1.15) {
+              enterStage('app', 'companion');
+              return;
+            }
+          }
+          wheelTarget = Math.round(wheelPos + wheelVel * 0.14);
+        }
+        if (neuralDragging) {
+          neuralDragging = false;
+          if (!neuralMoved) {
+            const p = localPos(neuralCanvas, e);
+            const wx = (p.x - NW * 0.5 - neuralCam.x) / neuralCam.zoom;
+            const wy = (p.y - NH * 0.5 - neuralCam.y) / neuralCam.zoom;
+            const hit = NEURAL_NODES.find((n) => Math.hypot(wx - n.x, wy - n.y) <= n.r + 10);
+            if (hit) openNodeInspector(hit);
+            else closeNodeInspector();
+          }
+        }
+      });
+
+      // Neural Map Filter, Zoom & Trigger Controls
+      document.getElementById('neural-filters').addEventListener('click', (e) => {
+        const b = e.target.closest('.nf-btn');
+        if (!b) return;
+        document.querySelectorAll('.nf-btn').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        neuralFilter = b.dataset.filter;
+      });
+      document.getElementById('nz-in').addEventListener('click', () => { neuralCam.zoom = clamp(neuralCam.zoom + 0.14, 0.65, 1.5); });
+      document.getElementById('nz-out').addEventListener('click', () => { neuralCam.zoom = clamp(neuralCam.zoom - 0.14, 0.65, 1.5); });
+      document.getElementById('btn-trigger-cycle').addEventListener('click', () => triggerAutonomousCycle(false));
+      document.getElementById('ni-close').addEventListener('click', closeNodeInspector);
+
+      neuralCanvas.addEventListener('wheel', (e) => {
+        if (activeStage !== 'app' || activeTab !== 'neural') return;
+        e.preventDefault();
+        neuralCam.zoom = clamp(neuralCam.zoom - e.deltaY * 0.0008, 0.65, 1.5);
+      }, { passive: false });
+
+      // =========================================================================
+      // MAIN 60FPS ANIMATION LOOP & BOOTSTRAP
+      // =========================================================================
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => syncCanvasSizes()).observe(appStage);
+      }
+      window.addEventListener('resize', syncCanvasSizes);
+
+      let lastTs = performance.now();
+      function tick(now) {
+        const dt = (now - lastTs) * 0.001;
+        lastTs = now;
+
+        if (activeStage === 'pre') {
+          updatePreLogin(dt, now);
+          renderPreLogin();
+        } else if (activeStage === 'after') {
+          updateAfterLogin(dt);
+          renderAfterLogin();
+        } else if (activeStage === 'app' && activeTab === 'neural') {
+          updateNeuralMap(dt);
+          renderNeuralMap(now);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      window.onload = function () {
+        for (let i = 0; i < BUBBLE_SPECS.length; i++) jellySprites.push(buildJellyBubbleSprite(BUBBLE_SPECS[i]));
+        for (let i = 0; i < COMPANION_ORBS.length; i++) {
+          const orbCanvas = buildPainterlyOrb(COMPANION_ORBS[i].id);
+          paintedOrbs.push(orbCanvas);
+          paintedOrbDataURLs.push(orbCanvas.toDataURL('image/png'));
+        }
+
+        syncCanvasSizes();
+        initPreWebGL();
+        renderProposals();
+        renderCirclesFeed();
+        renderSanctuaryGrid();
+        renderGratitudeList();
+        hydrateApp().catch((error) => {
+          showToast(error.message || 'Could not load the local Solaceo preview.');
+          if (embeddedInMobile) postNative({ type: 'openServerSettings' });
+        });
+
+        enterStage('pre');
+        requestAnimationFrame(tick);
+      };
+    })();
+  </script>
 </body>
 </html>
