@@ -5,10 +5,12 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "backgroundColor": "#FAF7F4",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.solaceo.app",
       "infoPlist": {
+        "CADisableMinimumFrameDurationOnPhone": true,
         "NSLocalNetworkUsageDescription": "Solaceo connects to your Mac on your private local network for this personal research preview.",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true

@@ -1,7 +1,9 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, Dimensions, Image, Pressable, SafeAreaView, ScrollView, Switch, Text, View } from "react-native";
+import { Animated, Dimensions, Pressable, SafeAreaView, ScrollView, Switch, Text, View } from "react-native";
 
 import { useAppState } from "./appState";
+import { hapticSelection } from "./haptics";
+import PastelOrb from "./PastelOrb";
 import { SpaceView } from "./space";
 import { FONTS, useTheme } from "./theme";
 import { TOOLS, ToolName } from "./tools";
@@ -13,6 +15,7 @@ export type MenuAction =
   | { kind: "account" }
   | { kind: "mind" }
   | { kind: "help" }
+  | { kind: "replay" }
   | { kind: "tool"; name: ToolName }
   | { kind: "space"; view: SpaceView };
 
@@ -36,7 +39,7 @@ export default function Menu({ open, onClose, onAction, mindPercent }: {
     Animated.timing(x, { toValue: open ? 0 : -width, duration: 220, useNativeDriver: true }).start();
   }, [open, width, x]);
 
-  const go = (a: MenuAction) => { onClose(); onAction(a); };
+  const go = (a: MenuAction) => { hapticSelection(); onClose(); onAction(a); };
   const doneCount = STEPS.filter(([k]) => settings.steps[k]).length;
 
   const Item = ({ title, onPress, glyph, right, color }: { title: string; onPress: () => void; glyph?: string; right?: string; color?: string }) => (
@@ -59,14 +62,14 @@ export default function Menu({ open, onClose, onAction, mindPercent }: {
       <Pressable
         onPress={onClose}
         accessibilityLabel="Close menu"
-        style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: open ? "rgba(16,38,43,0.35)" : "transparent" }}
+        style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: open ? (t.mode === "dark" ? "rgba(0,0,0,0.52)" : "rgba(23,22,21,0.22)") : "transparent" }}
       />
       <Animated.View style={{ position: "absolute", top: 0, bottom: 0, left: 0, width, backgroundColor: t.shell, transform: [{ translateX: x }], borderRightWidth: 1, borderColor: t.border }}>
         <SafeAreaView style={{ flex: 1 }}>
           <ScrollView contentContainerStyle={{ padding: 14, paddingBottom: 30 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 6, marginBottom: 14 }}>
-              <Image source={require("../assets/logo.png")} style={{ width: 32, height: 32, borderRadius: 8 }} accessibilityIgnoresInvertColors />
-              <Text style={{ fontFamily: FONTS.displayMedium, fontSize: 24, color: t.ink, letterSpacing: -0.4 }}>Solaceo</Text>
+              <PastelOrb size={30} float={false} />
+              <Text style={{ fontFamily: FONTS.displayMedium, fontSize: 25, color: t.ink, letterSpacing: -0.3 }}>Solaceo</Text>
             </View>
             <Pressable
               onPress={() => go({ kind: "new" })}
@@ -121,7 +124,8 @@ export default function Menu({ open, onClose, onAction, mindPercent }: {
                   accessibilityLabel="Speak text replies"
                 />
               </View>
-              <Item glyph={t.mode === "dark" ? "☀" : "☾"} title={t.mode === "dark" ? "Switch to light theme" : "Switch to dark theme"} onPress={toggle} />
+              <Item glyph={t.mode === "dark" ? "☀" : "☾"} title={t.mode === "dark" ? "Switch to light theme" : "Switch to dark theme"} onPress={() => { hapticSelection(); toggle(); }} />
+              <Item glyph="↺" title="Replay Liquid Glass intro" onPress={() => go({ kind: "replay" })} />
               <Item glyph="☎" title="Help now" color={t.help} onPress={() => go({ kind: "help" })} />
             </View>
             <Text style={{ fontFamily: FONTS.text, fontSize: 12, color: t.muted, marginTop: 14, marginLeft: 12 }}>Research preview. Synthetic test content only.</Text>

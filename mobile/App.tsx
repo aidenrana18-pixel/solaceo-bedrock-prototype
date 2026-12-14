@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, View, Image,
+  SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, View,
   Pressable, TextInput, KeyboardAvoidingView, Platform, Animated, Easing
 } from "react-native";
+import { BlurView } from "expo-blur";
 import * as Speech from "expo-speech";
 
 import VoicePanel from "./VoicePanel";
@@ -22,6 +23,9 @@ import {
 } from "./config";
 import { useAppState } from "./ui/appState";
 import { crisisText, REGIONS } from "./ui/crisis";
+import { hapticLight, hapticMedium, hapticSelection, hapticSuccess } from "./ui/haptics";
+import type { AuthProviderChoice } from "./ui/LiquidGlassOnboarding";
+import PastelOrb from "./ui/PastelOrb";
 import { FONTS, Palette, useTheme } from "./ui/theme";
 
 type Screen = "home" | "privacy";
@@ -34,12 +38,20 @@ export type ChatCommand =
 
 const STARTER_CHIPS = [
   {
-    title: "Prioritize tasks",
-    prompt: "I have three overdue assignments. Help me decide what to work on first.",
+    title: "Summarize my day",
+    prompt: "Help me summarize my day and find what mattered most.",
   },
   {
-    title: "Draft a message",
-    prompt: "Can you help me write a polite email asking my lecturer for an extension?",
+    title: "Draft a calm note",
+    prompt: "Help me draft a calm, thoughtful message without overthinking it.",
+  },
+  {
+    title: "Spark a new idea",
+    prompt: "Help me think through a fresh idea calmly and clearly.",
+  },
+  {
+    title: "Plan my week",
+    prompt: "Help me organize my week into calm, realistic priorities.",
   },
   {
     title: "Just listen",
@@ -47,16 +59,33 @@ const STARTER_CHIPS = [
   },
 ];
 
+function getTimeGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning.";
+  if (hour < 18) return "Good afternoon.";
+  return "Good evening.";
+}
+
 type ChatProps = {
   // Solaceo Autonomous's overall score, shown on the Mind button in the header.
   mindPercent?: number | null;
+  authProvider?: AuthProviderChoice | null;
   onOpenMind?: () => void;
   onOpenMenu?: () => void;
   onOpenHelp?: () => void;
+  onReplayIntro?: () => void;
   command?: ChatCommand | null;
 };
 
-export default function SolaceoChat({ mindPercent = null, onOpenMind, onOpenMenu, onOpenHelp, command }: ChatProps = {}) {
+export default function SolaceoChat({
+  mindPercent = null,
+  authProvider = null,
+  onOpenMind,
+  onOpenMenu,
+  onOpenHelp,
+  onReplayIntro,
+  command,
+}: ChatProps = {}) {
   const { t } = useTheme();
   const styles = useMemo(() => makeStyles(t), [t]);
   const { settings, updateSettings, markStep } = useAppState();
@@ -70,9 +99,7 @@ export default function SolaceoChat({ mindPercent = null, onOpenMind, onOpenMenu
   const [error, setError] = useState("");
   const [showVoice, setShowVoice] = useState(false);
   const [adultChecked, setAdultChecked] = useState(false);
-  const [showServerPanel, setShowServerPanel] = useState(
-    !initialConfig.previewToken && !(initialConfig.mode === "cloud" && initialConfig.cloudApiUrl)
-  );
+  const [showServerPanel, setShowServerPanel] = useState(false);
   const [connectionMode, setConnectionMode] = useState<"solaceo" | "local" | "cloud">(
     initialConfig.mode === "cloud" && !isLiveSolaceo(initialConfig.cloudApiUrl) ? "cloud" : "solaceo"
   );
@@ -113,8 +140,6 @@ export default function SolaceoChat({ mindPercent = null, onOpenMind, onOpenMenu
       if (saved.apiUrl && !live) setCloudApiUrl(saved.apiUrl);
       setConnectionMode(saved.mode === "cloud" && !live ? "cloud" : "solaceo");
       setSignedIn(live && saved.hasToken);
-      if (saved.mode === "cloud" && saved.hasToken) setShowServerPanel(false);
-      else setShowServerPanel(true);
     }).catch(() => {
       setError("Could not read saved cloud connection settings from secure storage.");
     });
@@ -172,6 +197,7 @@ export default function SolaceoChat({ mindPercent = null, onOpenMind, onOpenMenu
   const sendMessage = async (rawText: string) => {
     const text = rawText.trim();
     if (!text || busy || safetyLocked || !settings.adultConfirmed) return;
+    hapticLight();
     setError("");
     setDraft("");
     setMessages((old) => [...old, { role: "user", text }]);
@@ -184,7 +210,10 @@ export default function SolaceoChat({ mindPercent = null, onOpenMind, onOpenMenu
         const reply = data.reply || "I couldn't prepare a response.";
         setMessages((old) => [...old, { role: "assistant", text: reply }]);
         speak(data.reply);
-        if (data.safety_state === "active") setSafetyLocked(true);
+        if (data.safety_state === "active") {
+          setSafetyLocked(true);
+          hapticMedium();
+        }
         return;
       }
       let finalReply = "";
@@ -215,6 +244,7 @@ export default function SolaceoChat({ mindPercent = null, onOpenMind, onOpenMenu
             });
             if (evt.safety_state === "active") {
               setSafetyLocked(true);
+              hapticMedium();
             }
           }
         }
@@ -226,6 +256,7 @@ export default function SolaceoChat({ mindPercent = null, onOpenMind, onOpenMenu
         speak(data.reply);
         if (data.safety_state === "active") {
           setSafetyLocked(true);
+          hapticMedium();
         }
       }
     } catch (e) {
@@ -259,92 +290,96 @@ export default function SolaceoChat({ mindPercent = null, onOpenMind, onOpenMenu
   };
 
   const gateOpen = !settings.adultConfirmed;
+  const heroGreeting = getTimeGreeting();
 
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle={t.mode === "dark" ? "light-content" : "dark-content"} />
-      <View style={styles.header}>
-        <Pressable onPress={onOpenMenu} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel="Open menu">
-          <View style={styles.burger}><View style={styles.burgerLine} /><View style={styles.burgerLine} /><View style={styles.burgerLine} /></View>
-        </Pressable>
-        <View style={styles.brandRow}>
-          <Image source={require("./assets/logo.png")} style={styles.logo} accessibilityIgnoresInvertColors />
-          <Text style={styles.brand}>Solaceo</Text>
-        </View>
-        <View style={styles.headerRight}>
-          {onOpenMind ? (
+      <BlurView intensity={t.mode === "dark" ? 48 : 65} tint={t.mode === "dark" ? "dark" : "light"} style={styles.headerShell}>
+        <View style={styles.header}>
+          <Pressable
+            onPress={() => { hapticSelection(); onOpenMenu?.(); }}
+            style={styles.iconBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Open menu"
+          >
+            <View style={styles.burger}><View style={styles.burgerLine} /><View style={styles.burgerLine} /><View style={styles.burgerLine} /></View>
+          </Pressable>
+          <View style={styles.brandRow}>
+            <PastelOrb size={24} float={false} />
+            <Text style={styles.brand}>Solaceo</Text>
+          </View>
+          <View style={styles.headerRight}>
+            {onOpenMind ? (
+              <Pressable
+                onPress={() => { hapticSelection(); onOpenMind(); }}
+                style={({ pressed }) => [styles.mindPill, pressed && styles.pillPressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Open Solaceo's mind, the live Solaceo Autonomous brain"
+              >
+                <View style={styles.mindDot} />
+                <Text style={styles.mindText}>
+                  Mind{typeof mindPercent === "number" ? ` ${Math.round(mindPercent)}%` : ""}
+                </Text>
+              </Pressable>
+            ) : null}
             <Pressable
-              onPress={onOpenMind}
-              style={styles.mindPill}
+              onPress={() => { hapticSelection(); onOpenHelp?.(); }}
+              style={({ pressed }) => [styles.helpBtn, pressed && styles.pillPressed]}
               accessibilityRole="button"
-              accessibilityLabel="Open Solaceo's mind, the live Solaceo Autonomous brain"
+              accessibilityLabel="Help now: talk to a person"
             >
-              <View style={styles.mindDot} />
-              <Text style={styles.mindText}>
-                Mind{typeof mindPercent === "number" ? ` ${Math.round(mindPercent)}%` : ""}
-              </Text>
+              <Text style={styles.helpText}>Help</Text>
             </Pressable>
-          ) : null}
-          <Pressable onPress={onOpenHelp} style={styles.helpBtn} accessibilityRole="button" accessibilityLabel="Help now: talk to a person">
-            <Text style={styles.helpText}>Help</Text>
-          </Pressable>
+            {onReplayIntro ? (
+              <Pressable
+                onPress={() => { hapticSelection(); onReplayIntro(); }}
+                style={({ pressed }) => [styles.replayPill, pressed && styles.pillPressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Replay Liquid Glass intro"
+              >
+                <Text style={styles.replayText}>↺</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
-      </View>
-      <View style={styles.subbar}>
-        <View style={[styles.statusPill, safetyLocked && styles.statusPillPaused]}>
-          <Text style={[styles.statusPillText, safetyLocked && styles.statusPillTextPaused]}>
-            {safetyLocked ? "Session: Paused" : "Session: Clear"}
-          </Text>
+        <View style={styles.subbar}>
+          <View style={[styles.statusPill, safetyLocked && styles.statusPillPaused]}>
+            <Text style={[styles.statusPillText, safetyLocked && styles.statusPillTextPaused]}>
+              {safetyLocked ? "Session: Paused" : "Session: Clear"}
+            </Text>
+          </View>
+          <View style={styles.subbarActions}>
+            <Pressable onPress={() => { hapticSelection(); setScreen(screen === "privacy" ? "home" : "privacy"); }} accessibilityRole="button">
+              <Text style={[styles.subLink, screen === "privacy" && styles.subLinkActive]}>Privacy</Text>
+            </Pressable>
+            <Pressable onPress={() => { hapticSelection(); setScreen("home"); setShowServerPanel((v) => !v); }} accessibilityRole="button">
+              <Text style={[styles.subLink, showServerPanel && styles.subLinkActive]}>Account</Text>
+            </Pressable>
+            <Pressable onPress={() => { hapticSelection(); void reset(); }} accessibilityRole="button">
+              <Text style={styles.subLink}>Reset session</Text>
+            </Pressable>
+          </View>
         </View>
-        <View style={styles.subbarActions}>
-          <Pressable onPress={() => setScreen(screen === "privacy" ? "home" : "privacy")} accessibilityRole="button">
-            <Text style={[styles.subLink, screen === "privacy" && styles.subLinkActive]}>Privacy</Text>
-          </Pressable>
-          <Pressable onPress={() => { setScreen("home"); setShowServerPanel((v) => !v); }} accessibilityRole="button">
-            <Text style={[styles.subLink, showServerPanel && styles.subLinkActive]}>Account</Text>
-          </Pressable>
-          <Pressable onPress={() => void reset()} accessibilityRole="button">
-            <Text style={styles.subLink}>Reset session</Text>
-          </Pressable>
-        </View>
-      </View>
+      </BlurView>
 
       {screen === "home" ? (
         <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={8}>
           <ScrollView style={styles.flex} contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-            {gateOpen ? (
+            {showServerPanel && (
               <View style={styles.card}>
-                <Text style={styles.cardHeading}>Solaceo research preview · Adults 18+</Text>
-                <Text style={styles.cardBody}>
-                  This is an experimental AI prototype, not therapy, not a clinical service, and not an emergency service.
-                  Conversations are not monitored by a human. Use synthetic test content only. If you are under 18, do not continue.
-                </Text>
-                <Pressable
-                  onPress={() => setAdultChecked((v) => !v)}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: adultChecked }}
-                  style={styles.checkRow}
-                >
-                  <View style={[styles.checkBox, adultChecked && styles.checkBoxOn]}>
-                    {adultChecked ? <Text style={styles.checkMark}>✓</Text> : null}
-                  </View>
-                  <Text style={[styles.cardBody, styles.flex]}>I confirm that I am 18 or older and will use synthetic test content only.</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => updateSettings({ adultConfirmed: true })}
-                  disabled={!adultChecked}
-                  style={[styles.primaryBtn, !adultChecked && styles.disabled]}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.primaryBtnText}>Enter research preview</Text>
-                </Pressable>
-              </View>
-            ) : null}
-
-            {showServerPanel && !gateOpen && (
-              <View style={styles.card}>
-                <Text style={styles.cardHeading}>Connect to Solaceo</Text>
+                <View style={styles.cardTopRow}>
+                  <Text style={styles.cardHeading}>Connect to Solaceo</Text>
+                  <Pressable onPress={() => { hapticSelection(); setShowServerPanel(false); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close account panel">
+                    <Text style={styles.noticeClose}>✕</Text>
+                  </Pressable>
+                </View>
                 <Text style={styles.cardBody}>Sign in to live Solaceo AI, or use the local research preview or your own cloud API.</Text>
+                {(authProvider === "google" || authProvider === "apple") && connectionMode === "solaceo" && !signedIn ? (
+                  <Text style={styles.oauthNote}>
+                    Selected {authProvider === "apple" ? "Continue with Apple" : "Continue with Google"} during intro. Native OAuth lands in production; sign in with your Solaceo account or Mac preview below.
+                  </Text>
+                ) : null}
                 <View style={styles.connectionModes}>
                   <Pressable onPress={() => setConnectionMode("solaceo")} style={[styles.modeButton, connectionMode === "solaceo" && styles.modeButtonActive]}>
                     <Text style={[styles.modeButtonText, connectionMode === "solaceo" && styles.modeButtonTextActive]}>Solaceo AI</Text>
@@ -459,7 +494,7 @@ export default function SolaceoChat({ mindPercent = null, onOpenMind, onOpenMenu
                   </>
                 )}
                 {!(connectionMode === "solaceo" && signedIn) ? (
-                  <Pressable onPress={() => { void saveServerConfig(); }} disabled={signingIn} style={[styles.primaryBtn, signingIn && styles.disabled]}>
+                  <Pressable onPress={() => { hapticSelection(); void saveServerConfig(); }} disabled={signingIn} style={[styles.primaryBtn, signingIn && styles.disabled]}>
                     <Text style={styles.primaryBtnText}>
                       {connectionMode === "solaceo" ? (signingIn ? "Signing in… (Solaceo may take a minute to wake)" : "Sign in") : "Use connection"}
                     </Text>
@@ -474,30 +509,48 @@ export default function SolaceoChat({ mindPercent = null, onOpenMind, onOpenMenu
                   <View style={styles.notice}>
                     <Text style={styles.noticeIcon}>ⓘ</Text>
                     <Text style={styles.noticeText}>
-                      <Text style={styles.noticeStrong}>Solaceo is in research preview. </Text>
-                      Every message is safety-checked, but it's an AI, not a therapist. Please use test content only.
+                      <Text style={styles.noticeStrong}>Solaceo research preview · </Text>
+                      Safety-checked AI, not therapy or emergency care. Use test content only.
                     </Text>
-                    <Pressable onPress={() => updateSettings({ noticeClosed: true })} accessibilityRole="button" accessibilityLabel="Dismiss notice" hitSlop={10}>
+                    <Pressable onPress={() => { hapticSelection(); updateSettings({ noticeClosed: true }); }} accessibilityRole="button" accessibilityLabel="Dismiss notice" hitSlop={10}>
                       <Text style={styles.noticeClose}>✕</Text>
                     </Pressable>
                   </View>
                 ) : null}
-                <Image source={require("./assets/logo.png")} style={styles.watermark} accessible={false} />
-                <Text accessibilityRole="header" style={styles.heading}>What’s on your mind?</Text>
-                <Text style={styles.heroSub}>Speak or type whatever is on your mind. Solaceo listens first.</Text>
+                <View style={styles.heroOrbWrap}>
+                  <PastelOrb size={56} float />
+                </View>
+                <Text accessibilityRole="header" style={styles.heading}>{heroGreeting}</Text>
+                <Text style={styles.headingItalic}>How can Solaceo help?</Text>
+                <Text style={styles.heroSub}>Quiet, thoughtful support calibrated around how you feel right now.</Text>
                 <View style={styles.chipsWrap}>
                   {STARTER_CHIPS.map((chip) => (
                     <Pressable
                       key={chip.title}
-                      onPress={() => sendMessage(chip.prompt)}
-                      disabled={busy || safetyLocked || gateOpen}
+                      onPress={() => {
+                        hapticSelection();
+                        if (gateOpen) {
+                          setDraft(chip.prompt);
+                        } else {
+                          void sendMessage(chip.prompt);
+                        }
+                      }}
+                      disabled={busy || safetyLocked}
                       style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
                     >
                       <Text style={styles.chipTitle}>{chip.title}</Text>
-                      <Text style={styles.chipBody}>{chip.prompt}</Text>
                     </Pressable>
                   ))}
                 </View>
+                {!signedIn && !getPreviewConfig().previewToken && !showServerPanel ? (
+                  <Pressable
+                    onPress={() => { hapticSelection(); setShowServerPanel(true); }}
+                    style={({ pressed }) => [styles.connectHint, pressed && styles.pillPressed]}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.connectHintText}>Connect Solaceo AI or Mac preview →</Text>
+                  </Pressable>
+                ) : null}
               </View>
             ) : (
               messages.map((m, i) => (
@@ -506,6 +559,34 @@ export default function SolaceoChat({ mindPercent = null, onOpenMind, onOpenMenu
                 </View>
               ))
             )}
+
+            {gateOpen ? (
+              <View style={[styles.card, styles.gateCard]}>
+                <Text style={styles.cardHeading}>Research preview · Adults 18+</Text>
+                <Text style={styles.cardBody}>
+                  Experimental AI prototype — not therapy, not clinical care, and not monitored by a human. Use synthetic test content only.
+                </Text>
+                <Pressable
+                  onPress={() => { hapticSelection(); setAdultChecked((v) => !v); }}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: adultChecked }}
+                  style={styles.checkRow}
+                >
+                  <View style={[styles.checkBox, adultChecked && styles.checkBoxOn]}>
+                    {adultChecked ? <Text style={styles.checkMark}>✓</Text> : null}
+                  </View>
+                  <Text style={[styles.cardBody, styles.flex]}>I confirm I am 18 or older and will use synthetic test content only.</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => { hapticSuccess(); updateSettings({ adultConfirmed: true }); }}
+                  disabled={!adultChecked}
+                  style={[styles.primaryBtn, !adultChecked && styles.disabled]}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.primaryBtnText}>Enter research preview</Text>
+                </Pressable>
+              </View>
+            ) : null}
 
             {busy && (
               <View style={styles.loading}>
@@ -544,63 +625,65 @@ export default function SolaceoChat({ mindPercent = null, onOpenMind, onOpenMenu
           )}
 
           <View style={styles.composerDock}>
-            <View style={styles.composer}>
-              <TextInput
-                ref={inputRef}
-                value={draft}
-                onChangeText={(value) => {
-                  setDraft(value);
-                  if (!value.trim()) {
-                    inputHeightRef.current = 44;
-                    setInputHeight(44);
-                  }
-                }}
-                placeholder={gateOpen ? "Confirm 18+ above to start" : safetyLocked ? "Session paused. Tap New conversation." : "Message Solaceo…"}
-                placeholderTextColor={t.muted}
-                multiline
-                scrollEnabled={inputHeight >= 112}
-                maxLength={4000}
-                editable={!busy && !safetyLocked && !gateOpen}
-                onContentSizeChange={(event) => {
-                  if (!draft.trim()) {
-                    inputHeightRef.current = 44;
-                    if (inputHeight !== 44) setInputHeight(44);
-                    return;
-                  }
-                  const measured = Math.ceil(event.nativeEvent.contentSize.height + 18);
-                  const nextHeight = Math.max(44, Math.min(112, measured));
-                  if (Math.abs(nextHeight - inputHeightRef.current) > 1) {
-                    inputHeightRef.current = nextHeight;
-                    setInputHeight(nextHeight);
-                  }
-                }}
-                style={[styles.input, { height: draft.trim() ? inputHeight : 44 }]}
-                accessibilityLabel="Message to Solaceo"
-                returnKeyType="default"
-              />
-              <Pressable
-                onPress={() => { setShowVoice((v) => !v); markStep("voice"); }}
-                disabled={gateOpen}
-                accessibilityRole="button"
-                accessibilityLabel="Toggle voice conversation"
-                style={[styles.micPill, showVoice && styles.micPillActive]}
-              >
-                <View style={styles.micIcon}>
-                  <View style={[styles.micCapsule, showVoice && styles.micActiveInk]} />
-                  <View style={[styles.micStem, showVoice && styles.micActiveBg]} />
-                  <View style={[styles.micBase, showVoice && styles.micActiveBg]} />
-                </View>
-                <Text style={[styles.micLabel, showVoice && styles.micLabelActive]}>Voice</Text>
-              </Pressable>
-              <Pressable
-                onPress={() => sendMessage(draft)}
-                disabled={!draft.trim() || busy || safetyLocked || gateOpen}
-                accessibilityRole="button"
-                accessibilityLabel="Send message"
-                style={[styles.sendButton, (!draft.trim() || busy || safetyLocked || gateOpen) && styles.sendDisabled]}
-              >
-                <Text style={styles.sendArrow}>↑</Text>
-              </Pressable>
+            <View style={styles.composerShadow}>
+              <BlurView intensity={t.mode === "dark" ? 48 : 72} tint={t.mode === "dark" ? "dark" : "light"} style={styles.composer}>
+                <TextInput
+                  ref={inputRef}
+                  value={draft}
+                  onChangeText={(value) => {
+                    setDraft(value);
+                    if (!value.trim()) {
+                      inputHeightRef.current = 44;
+                      setInputHeight(44);
+                    }
+                  }}
+                  placeholder={gateOpen ? "Confirm 18+ above to start" : safetyLocked ? "Session paused. Tap New conversation." : "Ask Solaceo anything..."}
+                  placeholderTextColor={t.muted}
+                  multiline
+                  scrollEnabled={inputHeight >= 112}
+                  maxLength={4000}
+                  editable={!busy && !safetyLocked && !gateOpen}
+                  onContentSizeChange={(event) => {
+                    if (!draft.trim()) {
+                      inputHeightRef.current = 44;
+                      if (inputHeight !== 44) setInputHeight(44);
+                      return;
+                    }
+                    const measured = Math.ceil(event.nativeEvent.contentSize.height + 18);
+                    const nextHeight = Math.max(44, Math.min(112, measured));
+                    if (Math.abs(nextHeight - inputHeightRef.current) > 1) {
+                      inputHeightRef.current = nextHeight;
+                      setInputHeight(nextHeight);
+                    }
+                  }}
+                  style={[styles.input, { height: draft.trim() ? inputHeight : 44 }]}
+                  accessibilityLabel="Message to Solaceo"
+                  returnKeyType="default"
+                />
+                <Pressable
+                  onPress={() => { hapticSelection(); setShowVoice((v) => !v); markStep("voice"); }}
+                  disabled={gateOpen}
+                  accessibilityRole="button"
+                  accessibilityLabel="Toggle voice conversation"
+                  style={[styles.micPill, showVoice && styles.micPillActive]}
+                >
+                  <View style={styles.micIcon}>
+                    <View style={[styles.micCapsule, showVoice && styles.micActiveInk]} />
+                    <View style={[styles.micStem, showVoice && styles.micActiveBg]} />
+                    <View style={[styles.micBase, showVoice && styles.micActiveBg]} />
+                  </View>
+                  <Text style={[styles.micLabel, showVoice && styles.micLabelActive]}>Voice</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => sendMessage(draft)}
+                  disabled={!draft.trim() || busy || safetyLocked || gateOpen}
+                  accessibilityRole="button"
+                  accessibilityLabel="Send message"
+                  style={[styles.sendButton, (!draft.trim() || busy || safetyLocked || gateOpen) && styles.sendDisabled]}
+                >
+                  <Text style={styles.sendArrow}>↑</Text>
+                </Pressable>
+              </BlurView>
             </View>
             <Text style={styles.footer}>Research preview · Not a therapist or emergency service</Text>
           </View>
@@ -646,110 +729,141 @@ function makeStyles(t: Palette) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: t.bg },
     flex: { flex: 1 },
+    headerShell: {
+      backgroundColor: t.mode === "dark" ? "rgba(11, 12, 16, 0.72)" : "rgba(250, 247, 244, 0.80)",
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: t.border,
+    },
     header: {
-      paddingHorizontal: 12,
+      paddingHorizontal: 14,
       paddingTop: 8,
       paddingBottom: 6,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
     },
-    iconBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 12 },
-    burger: { width: 20, gap: 4 },
-    burgerLine: { height: 2, borderRadius: 2, backgroundColor: t.ink },
-    brandRow: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
-    logo: { width: 28, height: 28, borderRadius: 7 },
-    brand: { color: t.ink, fontSize: 22, fontFamily: FONTS.displayMedium, letterSpacing: -0.4 },
+    iconBtn: { width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: 20 },
+    burger: { width: 18, gap: 4 },
+    burgerLine: { height: 1.8, borderRadius: 2, backgroundColor: t.ink },
+    brandRow: { flexDirection: "row", alignItems: "center", gap: 9, flex: 1 },
+    brand: { color: t.ink, fontSize: 25, fontFamily: FONTS.display, letterSpacing: -0.3 },
     headerRight: { flexDirection: "row", alignItems: "center", gap: 6 },
+    pillPressed: { opacity: 0.78, transform: [{ scale: 0.96 }] },
     mindPill: {
-      flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 7, paddingHorizontal: 11, borderRadius: 999,
+      flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 999,
       backgroundColor: t.surface, borderWidth: 1, borderColor: t.border,
     },
     mindDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: t.accent },
-    mindText: { color: t.ink, fontSize: 13, fontFamily: FONTS.textSemi },
-    helpBtn: { paddingVertical: 7, paddingHorizontal: 11, borderRadius: 999, backgroundColor: t.dangerBg },
-    helpText: { color: t.help, fontSize: 13, fontFamily: FONTS.textSemi },
+    mindText: { color: t.ink, fontSize: 12.5, fontFamily: FONTS.textSemi },
+    helpBtn: { paddingVertical: 6, paddingHorizontal: 11, borderRadius: 999, backgroundColor: t.dangerBg },
+    helpText: { color: t.help, fontSize: 12.5, fontFamily: FONTS.textSemi },
+    replayPill: {
+      width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center",
+      backgroundColor: t.surface, borderWidth: 1, borderColor: t.border,
+    },
+    replayText: { color: t.inkSoft, fontSize: 15, fontFamily: FONTS.textMedium, marginTop: -1 },
     subbar: {
       flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-      paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: t.border,
+      paddingHorizontal: 16, paddingBottom: 10, paddingTop: 2,
     },
     subbarActions: { flexDirection: "row", gap: 14 },
-    subLink: { color: t.muted, fontSize: 13, fontFamily: FONTS.textMedium },
-    subLinkActive: { color: t.accent },
-    statusPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: t.accentGlow },
-    statusPillPaused: { backgroundColor: t.dangerBg },
-    statusPillText: { color: t.accent, fontSize: 12, fontFamily: FONTS.textSemi },
+    subLink: { color: t.muted, fontSize: 12.5, fontFamily: FONTS.textMedium },
+    subLinkActive: { color: t.ink },
+    statusPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: t.surface, borderWidth: 1, borderColor: t.border },
+    statusPillPaused: { backgroundColor: t.dangerBg, borderColor: "transparent" },
+    statusPillText: { color: t.accent, fontSize: 11.5, fontFamily: FONTS.textSemi },
     statusPillTextPaused: { color: t.danger },
-    container: { padding: 18, paddingBottom: 30 },
+    container: { padding: 18, paddingBottom: 32 },
     card: {
-      backgroundColor: t.surface, borderColor: t.border, borderWidth: 1, borderRadius: 20, padding: 18, marginBottom: 14,
-      shadowColor: "#10262b", shadowOpacity: t.mode === "light" ? 0.07 : 0, shadowRadius: 20, shadowOffset: { width: 0, height: 8 },
+      backgroundColor: t.surface, borderColor: t.border, borderWidth: 1, borderRadius: 22, padding: 18, marginBottom: 14,
+      shadowColor: "#171615", shadowOpacity: t.mode === "light" ? 0.05 : 0, shadowRadius: 18, shadowOffset: { width: 0, height: 6 },
     },
-    cardHeading: { color: t.ink, fontSize: 19, lineHeight: 24, fontFamily: FONTS.displayMedium, marginBottom: 6 },
-    cardBody: { color: t.inkSoft, fontSize: 14.5, lineHeight: 21, fontFamily: FONTS.text, marginTop: 4 },
+    cardTopRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+    gateCard: { marginTop: 24 },
+    cardHeading: { color: t.ink, fontSize: 20, lineHeight: 24, fontFamily: FONTS.display, marginBottom: 4 },
+    cardBody: { color: t.inkSoft, fontSize: 14, lineHeight: 20, fontFamily: FONTS.text, marginTop: 4 },
+    oauthNote: {
+      color: t.inkSoft, fontSize: 13, lineHeight: 19, fontFamily: FONTS.textMedium,
+      backgroundColor: t.surfaceHover, padding: 10, borderRadius: 12, marginTop: 8,
+    },
     checkRow: { flexDirection: "row", gap: 10, alignItems: "flex-start", marginTop: 12 },
-    checkBox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: t.borderStrong, marginTop: 4, alignItems: "center", justifyContent: "center" },
-    checkBoxOn: { backgroundColor: t.accent, borderColor: t.accent },
-    checkMark: { color: t.accentInk, fontSize: 13, fontFamily: FONTS.textBold },
-    primaryBtn: { backgroundColor: t.accent, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 18, alignItems: "center", marginTop: 14, alignSelf: "flex-start" },
-    primaryBtnText: { color: t.accentInk, fontSize: 15, fontFamily: FONTS.textSemi },
-    disabled: { opacity: 0.45 },
+    checkBox: { width: 22, height: 22, borderRadius: 7, borderWidth: 1.5, borderColor: t.borderStrong, marginTop: 3, alignItems: "center", justifyContent: "center" },
+    checkBoxOn: { backgroundColor: t.user, borderColor: t.user },
+    checkMark: { color: t.userInk, fontSize: 13, fontFamily: FONTS.textSemi },
+    primaryBtn: { backgroundColor: t.user, borderRadius: 999, paddingVertical: 11, paddingHorizontal: 20, alignItems: "center", marginTop: 14, alignSelf: "flex-start" },
+    primaryBtnText: { color: t.userInk, fontSize: 14, fontFamily: FONTS.textMedium },
+    disabled: { opacity: 0.35 },
     connectionModes: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
     modeButton: { borderWidth: 1, borderColor: t.border, backgroundColor: t.surface, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginTop: 8, alignSelf: "flex-start" },
-    modeButtonActive: { borderColor: t.accent, backgroundColor: t.accentGlow },
+    modeButtonActive: { borderColor: t.user, backgroundColor: t.user },
     modeButtonText: { color: t.inkSoft, fontSize: 13, fontFamily: FONTS.textMedium },
-    modeButtonTextActive: { color: t.accent },
+    modeButtonTextActive: { color: t.userInk },
     serverInput: {
-      backgroundColor: t.bg, borderColor: t.border, borderWidth: 1, borderRadius: 12,
-      color: t.ink, paddingHorizontal: 12, paddingVertical: 11, fontSize: 15, fontFamily: FONTS.text, marginTop: 10,
+      backgroundColor: t.surfaceSolid, borderColor: t.borderStrong, borderWidth: 1, borderRadius: 14,
+      color: t.ink, paddingHorizontal: 14, paddingVertical: 11, fontSize: 15, fontFamily: FONTS.text, marginTop: 10,
     },
-    emptyHero: { alignItems: "center", paddingTop: 6 },
+    emptyHero: { alignItems: "center", paddingTop: 16, paddingBottom: 8 },
     notice: {
       flexDirection: "row", alignItems: "flex-start", gap: 10, alignSelf: "stretch",
-      backgroundColor: t.mode === "dark" ? "rgba(159,216,188,0.16)" : "#e3f3ea", borderRadius: 14, padding: 12, marginBottom: 26,
+      backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 24,
     },
-    noticeIcon: { color: t.accent, fontSize: 16, marginTop: 1 },
-    noticeText: { flex: 1, color: t.ink, fontSize: 13.5, lineHeight: 20, fontFamily: FONTS.text },
-    noticeStrong: { fontFamily: FONTS.textBold },
+    noticeIcon: { color: t.muted, fontSize: 14, marginTop: 2 },
+    noticeText: { flex: 1, color: t.inkSoft, fontSize: 12.5, lineHeight: 18, fontFamily: FONTS.text },
+    noticeStrong: { fontFamily: FONTS.textSemi, color: t.ink },
     noticeClose: { color: t.muted, fontSize: 14, padding: 2 },
-    watermark: { width: 64, height: 64, borderRadius: 16, opacity: t.mode === "dark" ? 0.9 : 0.16, marginBottom: 16 },
-    heading: { color: t.ink, fontSize: 34, lineHeight: 38, fontFamily: FONTS.display, letterSpacing: -0.8, textAlign: "center" },
-    heroSub: { color: t.inkSoft, fontSize: 15.5, lineHeight: 23, textAlign: "center", marginTop: 10, maxWidth: 330, fontFamily: FONTS.text },
-    chipsWrap: { width: "100%", gap: 10, marginTop: 26 },
+    heroOrbWrap: { marginBottom: 18 },
+    heading: { color: t.ink, fontSize: 38, lineHeight: 42, fontFamily: FONTS.display, letterSpacing: -0.6, textAlign: "center" },
+    headingItalic: { color: t.inkSoft, fontSize: 36, lineHeight: 42, fontFamily: FONTS.displayItalic, letterSpacing: -0.4, textAlign: "center" },
+    heroSub: { color: t.muted, fontSize: 14.5, lineHeight: 21, textAlign: "center", marginTop: 12, maxWidth: 295, fontFamily: FONTS.editorial },
+    chipsWrap: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 9, marginTop: 26, maxWidth: 360 },
     chip: {
-      backgroundColor: t.surface, borderColor: t.border, borderWidth: 1, borderRadius: 18, paddingHorizontal: 18, paddingVertical: 15,
-      shadowColor: "#10262b", shadowOpacity: t.mode === "light" ? 0.04 : 0, shadowRadius: 4, shadowOffset: { width: 0, height: 1 },
+      backgroundColor: t.surface, borderColor: t.borderStrong, borderWidth: 1, borderRadius: 999,
+      paddingHorizontal: 16, paddingVertical: 10,
+      shadowColor: "#171615", shadowOpacity: t.mode === "light" ? 0.04 : 0, shadowRadius: 8, shadowOffset: { width: 0, height: 2 },
     },
-    chipPressed: { backgroundColor: t.surfaceHover },
-    chipTitle: { color: t.ink, fontSize: 16, fontFamily: FONTS.displayMedium, marginBottom: 4 },
-    chipBody: { color: t.inkSoft, fontSize: 14, lineHeight: 20, fontFamily: FONTS.text },
-    bubble: { marginBottom: 14, maxWidth: "92%" },
+    chipPressed: { backgroundColor: t.surfaceHover, transform: [{ scale: 0.97 }] },
+    chipTitle: { color: t.inkSoft, fontSize: 13.5, fontFamily: FONTS.textMedium, letterSpacing: -0.1 },
+    connectHint: { marginTop: 18, paddingVertical: 7, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface },
+    connectHintText: { color: t.inkSoft, fontSize: 12.5, fontFamily: FONTS.textMedium },
+    bubble: { marginBottom: 14, maxWidth: "88%" },
     userBubble: {
       alignSelf: "flex-end", backgroundColor: t.user, borderRadius: 20, borderBottomRightRadius: 6,
-      paddingHorizontal: 15, paddingVertical: 11, borderWidth: 1, borderColor: t.border,
+      paddingHorizontal: 16, paddingVertical: 11,
+      shadowColor: "#171615", shadowOpacity: t.mode === "light" ? 0.08 : 0, shadowRadius: 12, shadowOffset: { width: 0, height: 4 },
     },
-    assistantBubble: { alignSelf: "flex-start", paddingHorizontal: 2, paddingVertical: 4 },
-    userText: { color: t.ink, fontSize: 16, lineHeight: 23, fontFamily: FONTS.text },
-    aiText: { color: t.ink, fontSize: 19, lineHeight: 27, fontFamily: FONTS.display },
+    assistantBubble: {
+      alignSelf: "flex-start", backgroundColor: t.surface, borderColor: t.border, borderWidth: 1,
+      borderRadius: 20, borderBottomLeftRadius: 6, paddingHorizontal: 16, paddingVertical: 12,
+      shadowColor: "#171615", shadowOpacity: t.mode === "light" ? 0.04 : 0, shadowRadius: 10, shadowOffset: { width: 0, height: 2 },
+    },
+    userText: { color: t.userInk, fontSize: 15, lineHeight: 22, fontFamily: FONTS.text },
+    aiText: { color: t.ink, fontSize: 17, lineHeight: 25, fontFamily: FONTS.editorialRegular },
     loading: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
     thinkingMark: { width: 14, height: 14, borderRadius: 7, backgroundColor: t.glass },
     loadingText: { color: t.muted, fontSize: 14, fontFamily: FONTS.textMedium },
-    crisisCard: { backgroundColor: t.dangerBg, borderRadius: 16, padding: 14, marginTop: 6, gap: 10 },
+    crisisCard: { backgroundColor: t.dangerBg, borderRadius: 18, padding: 14, marginTop: 6, gap: 10 },
     crisisText: { color: t.danger, fontSize: 14.5, lineHeight: 21, fontFamily: FONTS.textMedium },
     crisisBtn: { backgroundColor: t.help, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14, alignSelf: "flex-start" },
     crisisBtnText: { color: "#ffffff", fontSize: 14, fontFamily: FONTS.textSemi },
     error: { color: t.danger, fontSize: 14, lineHeight: 20, marginTop: 8, fontFamily: FONTS.text },
     reset: { alignSelf: "center", marginTop: 14, paddingVertical: 8, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: t.border, backgroundColor: t.surface },
     resetText: { color: t.inkSoft, fontSize: 13, fontFamily: FONTS.textSemi },
-    composerDock: { paddingHorizontal: 12, paddingBottom: 6, paddingTop: 6 },
-    composer: {
-      flexDirection: "row", alignItems: "flex-end", gap: 8, backgroundColor: t.surface,
-      borderRadius: 24, borderWidth: 1, borderColor: t.border, padding: 8,
-      shadowColor: "#10262b", shadowOpacity: t.mode === "light" ? 0.08 : 0, shadowRadius: 18, shadowOffset: { width: 0, height: 6 },
+    composerDock: { paddingHorizontal: 14, paddingBottom: 8, paddingTop: 6 },
+    composerShadow: {
+      borderRadius: 28,
+      shadowColor: "#171615",
+      shadowOpacity: t.mode === "light" ? 0.08 : 0,
+      shadowRadius: 20,
+      shadowOffset: { width: 0, height: 8 },
     },
-    input: { flex: 1, color: t.ink, fontSize: 16, fontFamily: FONTS.text, paddingHorizontal: 10, paddingTop: 11, paddingBottom: 11 },
+    composer: {
+      flexDirection: "row", alignItems: "flex-end", gap: 8,
+      backgroundColor: t.surface, borderRadius: 28, borderWidth: 1, borderColor: t.borderStrong,
+      padding: 7, paddingLeft: 14, overflow: "hidden",
+    },
+    input: { flex: 1, color: t.ink, fontSize: 15, fontFamily: FONTS.text, paddingHorizontal: 4, paddingTop: 10, paddingBottom: 10 },
     micPill: {
-      height: 44, paddingHorizontal: 12, borderRadius: 22, flexDirection: "row", alignItems: "center", gap: 6,
+      height: 40, paddingHorizontal: 12, borderRadius: 20, flexDirection: "row", alignItems: "center", gap: 6,
       backgroundColor: t.bg, borderWidth: 1, borderColor: t.border,
     },
     micPillActive: { backgroundColor: t.glass, borderColor: t.glass },
@@ -761,12 +875,12 @@ function makeStyles(t: Palette) {
     micActiveBg: { backgroundColor: onGlass },
     micLabel: { color: t.ink, fontSize: 13, fontFamily: FONTS.textSemi },
     micLabelActive: { color: onGlass },
-    sendButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: t.ink, alignItems: "center", justifyContent: "center" },
+    sendButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: t.user, alignItems: "center", justifyContent: "center" },
     sendDisabled: { opacity: 0.25 },
-    sendArrow: { color: t.bg, fontSize: 20, fontFamily: FONTS.textBold, marginTop: -2 },
-    footer: { color: t.muted, fontSize: 11.5, textAlign: "center", marginTop: 7, fontFamily: FONTS.text },
-    eyebrow: { color: t.accent, fontSize: 11, fontFamily: FONTS.textBold, letterSpacing: 1.2 },
-    privacyHeading: { color: t.ink, fontSize: 30, lineHeight: 34, fontFamily: FONTS.display, marginTop: 8, marginBottom: 8 },
+    sendArrow: { color: t.userInk, fontSize: 19, fontFamily: FONTS.textSemi, marginTop: -2 },
+    footer: { color: t.muted, fontSize: 11, textAlign: "center", marginTop: 7, fontFamily: FONTS.text },
+    eyebrow: { color: t.accent, fontSize: 11, fontFamily: FONTS.textSemi, letterSpacing: 1.2 },
+    privacyHeading: { color: t.ink, fontSize: 32, lineHeight: 36, fontFamily: FONTS.display, marginTop: 8, marginBottom: 8 },
     body: { color: t.inkSoft, fontSize: 15, lineHeight: 22, marginBottom: 18, fontFamily: FONTS.text },
   });
 }
