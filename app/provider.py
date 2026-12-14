@@ -26,11 +26,13 @@ class ModelProvider(Protocol):
     ) -> str: ...
 
 
-SUPPORTED_PROVIDERS = frozenset({"bedrock", "gemini", "groq"})
+SUPPORTED_PROVIDERS = frozenset({"bedrock", "claude", "gemini", "groq"})
 
 
 def selected_provider() -> str:
     value = os.getenv("SOLACEO_PROVIDER", "gemini").strip().lower()
+    if value == "anthropic":
+        value = "claude"
     if value not in SUPPORTED_PROVIDERS:
         allowed = ", ".join(sorted(SUPPORTED_PROVIDERS))
         raise RuntimeError(f"Unsupported SOLACEO_PROVIDER. Choose one of: {allowed}")

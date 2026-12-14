@@ -1,6 +1,6 @@
 import unittest
 
-from app import bedrock, gemini, groq
+from app import bedrock, claude, gemini, groq
 from app.system_prompt import SYSTEM, SYSTEM_VERSION
 
 
@@ -9,9 +9,11 @@ class SharedSystemPromptTests(unittest.TestCase):
         self.assertEqual(gemini.SYSTEM, SYSTEM)
         self.assertEqual(groq.SYSTEM, SYSTEM)
         self.assertEqual(bedrock.SYSTEM, SYSTEM)
+        self.assertEqual(claude.SYSTEM, SYSTEM)
         self.assertEqual(gemini.PROMPT_VERSION, SYSTEM_VERSION)
         self.assertEqual(groq.PROMPT_VERSION, SYSTEM_VERSION)
         self.assertEqual(bedrock.PROMPT_VERSION, SYSTEM_VERSION)
+        self.assertEqual(claude.PROMPT_VERSION, SYSTEM_VERSION)
 
     def test_prompt_version_is_explicit(self):
         self.assertEqual(SYSTEM_VERSION, "2026-12-04.3")
