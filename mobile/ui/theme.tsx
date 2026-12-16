@@ -3,88 +3,99 @@ import { useColorScheme } from "react-native";
 
 import { loadPref, savePref } from "./storage";
 
-// Colours and type from solaceo.com.au (harbor/templates.py and static/ai/styles.css):
-// warm paper and deep tide ink in light, deep sea-glass in dark, Fraunces for
-// headings and Solaceo's voice, Figtree for everything else.
+// Liquid Glass palette paired with Solaceo's calm accent & safety colors:
+// warm cream ivory (#FAF7F4) and stone taupe (#A8A29B / #69625C) in light,
+// obsidian studio glass (#0B0C10) in dark; Instrument Serif + Newsreader + Inter.
 export type Palette = {
   mode: "light" | "dark";
-  bg: string;         // page
-  shell: string;      // menus, sheets
-  surface: string;    // cards
+  bg: string;           // primary canvas (#FAF7F4 light)
+  shell: string;        // menus, secondary sheets
+  surface: string;      // translucent frosted cards
+  surfaceSolid: string; // opaque cards / modals
   surfaceHover: string;
-  user: string;       // your chat bubble
+  user: string;         // user message bubble (#171615 light)
+  userInk: string;      // text inside user message bubble (#FAF7F4 light)
   border: string;
   borderStrong: string;
-  ink: string;
-  inkSoft: string;
-  muted: string;
-  accent: string;     // tide
+  ink: string;          // primary body text (#3A3531 light)
+  inkSoft: string;      // warm secondary headline/copy (#69625C light)
+  muted: string;        // taupe metadata & placeholders (#A8A29B light)
+  accent: string;       // calm tide accent
   accentInk: string;
   accentGlow: string;
-  glass: string;      // mint notice
-  butter: string;     // primary call to action
+  glass: string;        // mint / pearlescent highlight
+  butter: string;       // warm gold CTA
   butterInk: string;
   apricot: string;
   danger: string;
   dangerBg: string;
-  help: string;       // "Help now"
+  help: string;         // "Help now"
 };
 
 export const LIGHT: Palette = {
   mode: "light",
-  bg: "#fbf9f5",
-  shell: "#f2ede5",
-  surface: "#ffffff",
-  surfaceHover: "#f2ede5",
-  user: "#eef5f1",
-  border: "#e6e0d6",
-  borderStrong: "#d6cec1",
-  ink: "#10262b",
-  inkSoft: "#3d5257",
-  muted: "#687a7d",
-  accent: "#2f6f69",
-  accentInk: "#ffffff",
-  accentGlow: "rgba(47, 111, 105, 0.10)",
-  glass: "#c8ebd8",
-  butter: "#f7e7a6",
-  butterInk: "#2b2614",
-  apricot: "#f5c8a4",
-  danger: "#b91c1c",
+  bg: "#F7F3EE",
+  shell: "#EFE9E1",
+  surface: "rgba(255, 255, 255, 0.88)",
+  surfaceSolid: "#FFFFFF",
+  surfaceHover: "#FAF7F3",
+  user: "#252320",
+  userInk: "#FAF7F3",
+  border: "rgba(168, 162, 155, 0.25)",
+  borderStrong: "rgba(168, 162, 155, 0.36)",
+  ink: "#252320",
+  inkSoft: "#58524C",
+  muted: "#7C766F",
+  accent: "#4E7A66",
+  accentInk: "#FFFFFF",
+  accentGlow: "rgba(78, 122, 102, 0.12)",
+  glass: "#DFECE5",
+  butter: "#FBE6B8",
+  butterInk: "#2B2614",
+  apricot: "#F2C3AD",
+  danger: "#B91C1C",
   dangerBg: "rgba(185, 28, 28, 0.08)",
-  help: "#b3412e",
+  help: "#C44D3B",
 };
 
 export const DARK: Palette = {
   mode: "dark",
-  bg: "#0e1d21",
-  shell: "#13262b",
-  surface: "#172c31",
-  surfaceHover: "#1e363c",
-  user: "#1e363c",
-  border: "rgba(234, 242, 239, 0.09)",
-  borderStrong: "rgba(234, 242, 239, 0.18)",
-  ink: "#eaf2ef",
-  inkSoft: "#b5c4c1",
-  muted: "#8a9c99",
-  accent: "#8fd1c4",
-  accentInk: "#0e1d21",
-  accentGlow: "rgba(143, 209, 196, 0.14)",
-  glass: "#9fd8bc",
-  butter: "#ecd98d",
-  butterInk: "#1f1b0c",
-  apricot: "#e9b48d",
-  danger: "#f87171",
-  dangerBg: "rgba(248, 113, 113, 0.12)",
-  help: "#f2a08e",
+  bg: "#0B0C10",
+  shell: "#13151C",
+  surface: "rgba(255, 255, 255, 0.08)",
+  surfaceSolid: "#171922",
+  surfaceHover: "rgba(255, 255, 255, 0.13)",
+  user: "#FAF7F3",
+  userInk: "#252320",
+  border: "rgba(255, 255, 255, 0.12)",
+  borderStrong: "rgba(255, 255, 255, 0.22)",
+  ink: "#FAF7F3",
+  inkSoft: "#C8C1B9",
+  muted: "#8E8882",
+  accent: "#7FB39A",
+  accentInk: "#0B0C10",
+  accentGlow: "rgba(127, 179, 154, 0.15)",
+  glass: "#263B31",
+  butter: "#ECD98D",
+  butterInk: "#1F1B0C",
+  apricot: "#E9B48D",
+  danger: "#F87171",
+  dangerBg: "rgba(248, 113, 113, 0.14)",
+  help: "#F2A08E",
 };
 
 export const FONTS = {
-  display: "Fraunces_400Regular",
-  displayMedium: "Fraunces_500Medium",
-  text: "Figtree_400Regular",
-  textMedium: "Figtree_500Medium",
-  textSemi: "Figtree_600SemiBold",
-  textBold: "Figtree_700Bold",
+  display: "Newsreader_400Regular",
+  displayItalic: "Newsreader_400Regular_Italic",
+  displayMedium: "Newsreader_400Regular",
+  editorial: "Newsreader_300Light",
+  editorialLightItalic: "Newsreader_300Light_Italic",
+  editorialRegular: "Newsreader_400Regular",
+  editorialItalic: "Newsreader_400Regular_Italic",
+  text: "Inter_400Regular",
+  textMedium: "Inter_500Medium",
+  textSemi: "Inter_600SemiBold",
+  textBold: "Inter_600SemiBold",
 };
 
 type ThemeValue = { t: Palette; toggle: () => void };
@@ -92,7 +103,7 @@ const ThemeContext = createContext<ThemeValue>({ t: LIGHT, toggle: () => {} });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const system = useColorScheme();
-  const [choice, setChoice] = useState<"light" | "dark" | null>(null);
+  const [choice, setChoice] = useState<"light" | "dark" | null>("light");
 
   useEffect(() => {
     void loadPref("theme").then((saved) => {
