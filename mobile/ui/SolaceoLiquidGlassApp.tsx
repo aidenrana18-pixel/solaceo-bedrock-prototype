@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -17,62 +17,76 @@ import * as Haptics from "expo-haptics";
 import * as SecureStore from "expo-secure-store";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 
-import { getPreviewConfig, setPreviewConfig } from "../config";
+import {
+  SOLACEO_LIVE_BASE,
+  clearCloudConfig,
+  loadSavedCloudConfig,
+  postChatTurn,
+  setChatContext,
+  signInToSolaceo,
+} from "../config";
 import { buildSolaceoAppHtml } from "./solaceoAppHtml";
 
-const API_BASE_KEY = "solaceo.local-preview.api-base";
-const PREVIEW_TOKEN_KEY = "solaceo.local-preview.token";
+const AUTONOMY_STATUS_URL = "https://solaceo-neural.onrender.com/neural/status.json";
+const ADULT_CONFIRM_KEY = "solaceo.adult-confirmed.v1";
 
 type BridgeMessage = {
   type?: string;
   style?: string;
   number?: string;
+  requestId?: string;
+  message?: string;
+  sessionId?: string;
+  mood?: string;
+  orbId?: string;
+  styleNotes?: string[];
 };
 
-function cleanApiBase(value: string): string {
-  const clean = value.trim().replace(/\/+$/, "");
-  const parsed = new URL(clean);
-  if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname) {
-    throw new Error("Enter a valid Mac preview address, such as http://192.168.1.10:8765.");
-  }
-  if (parsed.pathname !== "/" || parsed.search || parsed.hash) {
-    throw new Error("Enter only the server address, without a page path or query.");
-  }
-  return clean;
+type WebViewHandle = React.ComponentRef<typeof WebView>;
+
+function sendWebViewResult(
+  webView: React.RefObject<WebViewHandle | null>,
+  requestId: string | undefined,
+  result?: unknown,
+  error?: string,
+) {
+  if (!requestId) return;
+  const payload = JSON.stringify({ requestId, result, error });
+  webView.current?.injectJavaScript(
+    `window.__solaceoReceiveNative && window.__solaceoReceiveNative(${payload}); true;`,
+  );
 }
 
 export default function SolaceoLiquidGlassApp() {
-  const initial = getPreviewConfig();
-  const [apiBase, setApiBase] = useState(initial.apiBase);
-  const [previewToken, setPreviewToken] = useState(initial.previewToken);
-  const [serverUrlDraft, setServerUrlDraft] = useState(initial.apiBase);
-  const [tokenDraft, setTokenDraft] = useState(initial.previewToken);
+  const webViewRef = useRef<WebViewHandle>(null);
+  const [username, setUsername] = useState("admin");
+  const [password, setPassword] = useState("");
+  const [signedIn, setSignedIn] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
+  const [adultConfirmed, setAdultConfirmed] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const html = useMemo(
-    () => buildSolaceoAppHtml({ apiBase, previewToken, embeddedInMobile: true }),
-    [apiBase, previewToken],
+    () => buildSolaceoAppHtml({ apiBase: SOLACEO_LIVE_BASE, previewToken: "", embeddedInMobile: true }),
+    [],
   );
 
   useEffect(() => {
     let active = true;
     void (async () => {
       try {
-        const [savedUrl, savedToken] = await Promise.all([
-          SecureStore.getItemAsync(API_BASE_KEY),
-          SecureStore.getItemAsync(PREVIEW_TOKEN_KEY),
+        const [saved, adultValue] = await Promise.all([
+          loadSavedCloudConfig(),
+          SecureStore.getItemAsync(ADULT_CONFIRM_KEY),
         ]);
-        const nextUrl = savedUrl || getPreviewConfig().apiBase;
-        const nextToken = savedToken || "";
-        await setPreviewConfig(nextUrl, nextToken);
         if (!active) return;
-        setApiBase(nextUrl);
-        setPreviewToken(nextToken);
-        setServerUrlDraft(nextUrl);
-        setTokenDraft(nextToken);
-        if (!savedToken) setSettingsOpen(true);
+        setAdultConfirmed(adultValue === "true");
+        setSignedIn(saved.mode === "cloud" && saved.hasToken);
       } catch {
-        if (active) setSettingsOpen(true);
+        if (active) {
+          setAdultConfirmed(false);
+          setSignedIn(false);
+        }
       } finally {
         if (active) setReady(true);
       }
@@ -82,29 +96,25 @@ export default function SolaceoLiquidGlassApp() {
     };
   }, []);
 
-  const openServerSettings = () => {
-    setServerUrlDraft(apiBase);
-    setTokenDraft(previewToken);
+  const openAccountSettings = () => {
     setSettingsOpen(true);
   };
 
-  const saveSettings = async () => {
+  const signIn = async () => {
     try {
-      const nextUrl = cleanApiBase(serverUrlDraft);
-      const nextToken = tokenDraft.trim();
-      if (!nextToken) throw new Error("Paste the pairing token printed by the local preview server.");
-      await Promise.all([
-        SecureStore.setItemAsync(API_BASE_KEY, nextUrl),
-        SecureStore.setItemAsync(PREVIEW_TOKEN_KEY, nextToken, {
-          keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-        }),
-        setPreviewConfig(nextUrl, nextToken),
-      ]);
-      setApiBase(nextUrl);
-      setPreviewToken(nextToken);
+      if (!adultConfirmed) throw new Error("Confirm that you are 18 or older to continue.");
+      setSigningIn(true);
+      await signInToSolaceo(username, password);
+      await SecureStore.setItemAsync(ADULT_CONFIRM_KEY, "true", {
+        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      });
+      setPassword("");
+      setSignedIn(true);
       setSettingsOpen(false);
     } catch (error) {
-      Alert.alert("Check the connection details", error instanceof Error ? error.message : "The preview settings could not be saved.");
+      Alert.alert("Sign-in failed", error instanceof Error ? error.message : "Solaceo could not sign you in.");
+    } finally {
+      setSigningIn(false);
     }
   };
 
@@ -115,8 +125,62 @@ export default function SolaceoLiquidGlassApp() {
     } catch {
       return;
     }
-    if (message.type === "openServerSettings") {
-      openServerSettings();
+    if (message.type === "openServerSettings" || message.type === "openAccountSettings") {
+      openAccountSettings();
+    } else if (message.type === "signOut") {
+      await clearCloudConfig();
+      setSignedIn(false);
+      setSettingsOpen(true);
+    } else if (message.type === "chat") {
+      try {
+        if (!signedIn) {
+          setSettingsOpen(true);
+          throw new Error("Sign in to Solaceo before starting a chat.");
+        }
+        if (!adultConfirmed) {
+          setSettingsOpen(true);
+          throw new Error("Confirm that you are 18 or older before chatting.");
+        }
+        const memoryItems = [
+          message.mood ? `Current mood: ${message.mood}.` : "",
+          message.orbId ? `Selected companion: ${message.orbId}.` : "",
+          ...(Array.isArray(message.styleNotes) ? message.styleNotes : []),
+        ].filter(Boolean).slice(0, 20);
+        setChatContext({ locale: "en-AU", memoryItems, adultConfirmed: true });
+        const result = await postChatTurn(
+          String(message.message || ""),
+          String(message.sessionId || ""),
+        );
+        sendWebViewResult(webViewRef, message.requestId, result);
+      } catch (error) {
+        sendWebViewResult(
+          webViewRef,
+          message.requestId,
+          undefined,
+          error instanceof Error ? error.message : "Solaceo could not reach the chat service.",
+        );
+      }
+    } else if (message.type === "autonomyStatus") {
+      try {
+        const response = await fetch(AUTONOMY_STATUS_URL, {
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) throw new Error("The live research status is unavailable.");
+        sendWebViewResult(webViewRef, message.requestId, await response.json());
+      } catch (error) {
+        sendWebViewResult(
+          webViewRef,
+          message.requestId,
+          undefined,
+          error instanceof Error ? error.message : "The live research status is unavailable.",
+        );
+      }
+    } else if (message.type === "openAutonomyPage") {
+      try {
+        await Linking.openURL("https://solaceo-neural.onrender.com/neural/");
+      } catch {
+        Alert.alert("Unable to open the research page", "Try again when you have an internet connection.");
+      }
     } else if (message.type === "haptic") {
       try {
         if (message.style === "success") {
@@ -152,9 +216,9 @@ export default function SolaceoLiquidGlassApp() {
   return (
     <View style={styles.fill}>
       <WebView
-        key={`${apiBase}:${previewToken}`}
+        ref={webViewRef}
         originWhitelist={["*"]}
-        source={{ html, baseUrl: `${apiBase}/` }}
+        source={{ html, baseUrl: `${SOLACEO_LIVE_BASE}/` }}
         javaScriptEnabled
         domStorageEnabled
         allowsBackForwardNavigationGestures={false}
@@ -181,40 +245,57 @@ export default function SolaceoLiquidGlassApp() {
         >
           <View style={styles.sheet}>
             <ScrollView keyboardShouldPersistTaps="handled">
-              <Text style={styles.eyebrow}>PRIVATE LOCAL PREVIEW</Text>
-              <Text style={styles.title}>Connect to your Mac</Text>
+              <Text style={styles.eyebrow}>SOLACEO ACCOUNT</Text>
+              <Text style={styles.title}>Sign in to Solaceo</Text>
               <Text style={styles.body}>
-                Keep the Mac and iPhone on the same Wi-Fi. Paste the iPhone LAN address and pairing token printed by the Solaceo preview server.
+                Sign in once to connect this app to Solaceo. Your password is sent over HTTPS and is not saved on this device.
               </Text>
-              <Text style={styles.label}>Mac server address</Text>
+              <Text style={styles.label}>Username</Text>
               <TextInput
                 autoCapitalize="none"
                 autoCorrect={false}
-                keyboardType="url"
-                onChangeText={setServerUrlDraft}
-                placeholder="http://192.168.1.10:8765"
+                onChangeText={setUsername}
+                placeholder="Solaceo username"
                 placeholderTextColor="#9A9188"
                 style={styles.input}
-                value={serverUrlDraft}
+                value={username}
               />
-              <Text style={styles.label}>Pairing token</Text>
+              <Text style={styles.label}>Password</Text>
               <TextInput
                 autoCapitalize="none"
                 autoCorrect={false}
-                onChangeText={setTokenDraft}
-                placeholder="Paste the local preview token"
+                onChangeText={setPassword}
+                onSubmitEditing={() => void signIn()}
+                placeholder="Solaceo password"
                 placeholderTextColor="#9A9188"
                 secureTextEntry
                 style={styles.input}
-                value={tokenDraft}
+                value={password}
               />
-              <Text style={styles.note}>The token is stored in iPhone Keychain and sent only to this local server.</Text>
-              <Pressable onPress={() => void saveSettings()} style={styles.primaryButton}>
-                <Text style={styles.primaryButtonText}>Save &amp; connect</Text>
+              <Text style={styles.note}>The short-lived access token is stored in iPhone Keychain. Claude remains behind Solaceo’s hosted service.</Text>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: adultConfirmed }}
+                onPress={() => setAdultConfirmed((value) => !value)}
+                style={styles.consentRow}
+              >
+                <View style={[styles.checkbox, adultConfirmed && styles.checkboxChecked]}>
+                  {adultConfirmed ? <Text style={styles.checkmark}>✓</Text> : null}
+                </View>
+                <Text style={styles.consentText}>I confirm I am 18 or older.</Text>
               </Pressable>
-              <Pressable onPress={() => setSettingsOpen(false)} style={styles.secondaryButton}>
-                <Text style={styles.secondaryButtonText}>Close</Text>
+              <Pressable disabled={signingIn} onPress={() => void signIn()} style={styles.primaryButton}>
+                <Text style={styles.primaryButtonText}>{signingIn ? "Signing in…" : "Sign in"}</Text>
               </Pressable>
+              {signedIn ? (
+                <Pressable onPress={() => setSettingsOpen(false)} style={styles.secondaryButton}>
+                  <Text style={styles.secondaryButtonText}>Back to Solaceo</Text>
+                </Pressable>
+              ) : (
+                <Pressable onPress={() => setSettingsOpen(false)} style={styles.secondaryButton}>
+                  <Text style={styles.secondaryButtonText}>Not now</Text>
+                </Pressable>
+              )}
             </ScrollView>
           </View>
         </KeyboardAvoidingView>
@@ -234,6 +315,11 @@ const styles = StyleSheet.create({
   label: { marginTop: 8, marginBottom: 6, color: "#514942", fontSize: 12, fontWeight: "600" },
   input: { minHeight: 48, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: "#E6DED7", color: "#24211F", backgroundColor: "#FBF9F7", fontSize: 14 },
   note: { marginTop: 9, color: "#827970", fontSize: 11, lineHeight: 16 },
+  consentRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 13 },
+  checkbox: { width: 20, height: 20, borderRadius: 6, borderWidth: 1, borderColor: "#A99D93", alignItems: "center", justifyContent: "center" },
+  checkboxChecked: { backgroundColor: "#282320", borderColor: "#282320" },
+  checkmark: { color: "#FFFFFF", fontSize: 13, fontWeight: "700" },
+  consentText: { color: "#514942", fontSize: 13 },
   primaryButton: { height: 48, marginTop: 18, alignItems: "center", justifyContent: "center", borderRadius: 24, backgroundColor: "#282320" },
   primaryButtonText: { color: "#FFFFFF", fontSize: 14, fontWeight: "600" },
   secondaryButton: { height: 42, marginTop: 7, alignItems: "center", justifyContent: "center" },

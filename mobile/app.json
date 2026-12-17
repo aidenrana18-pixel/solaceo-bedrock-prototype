@@ -11,10 +11,6 @@
       "bundleIdentifier": "com.solaceo.app",
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
-        "NSLocalNetworkUsageDescription": "Solaceo connects to your Mac on your private local network for this personal research preview.",
-        "NSAppTransportSecurity": {
-          "NSAllowsLocalNetworking": true
-        },
         "NSMicrophoneUsageDescription": "Allow Solaceo to recognize speech on this device when you start a voice turn.",
         "NSSpeechRecognitionUsageDescription": "Allow Solaceo to transcribe your voice on this device before you confirm the transcript."
       }

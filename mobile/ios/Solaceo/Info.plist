@@ -37,13 +37,6 @@
 	<string>12.0</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsLocalNetworking</key>
-		<true/>
-	</dict>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>Solaceo connects to your Mac on your private local network for this personal research preview.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Allow Solaceo to recognize speech on this device when you start a voice turn.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

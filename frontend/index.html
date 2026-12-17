@@ -557,29 +557,35 @@
        TAB 1: COMPANION
        ===================================================================== */
     .mood-header-card {
-      padding: 16px;
-      margin-bottom: 12px;
+      padding: 18px 16px 14px;
+      margin-bottom: 10px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      align-items: center;
+      gap: 14px;
+      background: linear-gradient(145deg, rgba(255,255,255,.78), rgba(249,244,250,.68));
     }
 
     .mood-top-row {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 14px;
+      gap: 9px;
+      text-align: center;
     }
 
     #living-mood-orb {
-      width: 54px;
-      height: 54px;
+      width: 112px;
+      height: 112px;
       border-radius: 50%;
       flex-shrink: 0;
       background: radial-gradient(circle at 34% 30%, #FFF6E8 0%, #FFB894 42%, #F87D6A 78%, #DF5658 100%);
-      box-shadow: 0 6px 22px rgba(248, 125, 106, 0.36), inset 0 2px 4px rgba(255,255,255,0.85);
+      box-shadow: 0 18px 40px rgba(248, 125, 106, 0.24), 0 0 0 12px rgba(255,255,255,.34), inset 0 2px 8px rgba(255,255,255,0.9);
       transition: background 0.6s ease, box-shadow 0.6s ease;
-      animation: orbBreath 5s ease-in-out infinite;
+      animation: orbBreath 5s ease-in-out infinite, orbFloat 7s ease-in-out infinite;
     }
+
+    @keyframes orbFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
 
     .mood-copy h2 {
       margin: 0 0 2px;
@@ -594,6 +600,58 @@
       font-size: 12px;
       color: #6E7484;
     }
+
+    .mood-copy p { font-size: 11px; letter-spacing: .02em; }
+    .mood-pills { width: 100%; justify-content: center; }
+
+    /* Companion view follows the supplied blue neural orb reference. */
+    #app-stage-3.companion-focus > #app-header { display: none; }
+    #app-stage-3.companion-focus #bottom-dock { display: none; }
+    #tab-companion { padding: 0; display: flex; flex-direction: column; }
+    .comp-header { position: relative; flex-shrink: 0; min-height: 60px; padding: 7px 16px 5px; display: flex; justify-content: space-between; align-items: center; z-index: 25; }
+    .comp-header-left, .comp-header-right { display: flex; align-items: center; gap: 8px; }
+    .glass-circle-btn { width: 40px; height: 40px; border: 1px solid rgba(24,26,34,.08); border-radius: 50%; background: rgba(255,255,255,.78); color: #181A22; display: grid; place-items: center; box-shadow: 0 6px 20px rgba(24,26,34,.05); }
+    .care-mode-btn { display: inline-flex; gap: 5px; align-items: center; border: 0; background: transparent; color: #181A22; font: 600 16px 'Inter',sans-serif; padding: 6px 3px; }
+    .care-mode-sub { color: #666D7B; font-weight: 500; }
+    .avatar-btn { position: relative; width: 40px; height: 40px; padding: 3px; border-radius: 50%; border: 1px solid rgba(24,26,34,.08); background: rgba(255,255,255,.82); box-shadow: 0 6px 20px rgba(24,26,34,.05); }
+    .avatar-inner { width: 100%; height: 100%; border-radius: 50%; background: linear-gradient(135deg,rgba(90,169,255,.25),rgba(255,158,125,.28)); display: grid; place-items: center; color: #252833; font-weight: 700; }
+    .guest-dot { position: absolute; width: 8px; height: 8px; right: 2px; top: 2px; border-radius: 50%; background: #5AA9FF; border: 2px solid #FCFBFD; }
+    #companion-menu { position: absolute; top: 52px; left: 16px; z-index: 50; display: none; flex-direction: column; min-width: 190px; padding: 6px; border: 1px solid rgba(24,26,34,.08); border-radius: 16px; background: rgba(255,255,255,.96); box-shadow: 0 12px 32px rgba(24,26,34,.14); }
+    #companion-menu.open { display: flex; }
+    #companion-menu button { border: 0; background: transparent; text-align: left; padding: 11px 12px; border-radius: 10px; color: #252833; font-size: 13px; }
+    #companion-menu button:active { background: rgba(24,26,34,.06); }
+    #companion-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 22px 8px; display: flex; flex-direction: column; scrollbar-width: none; }
+    #companion-home { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    #companion-home.hidden { display: none; }
+    #companion-hero { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 8px 0 4px; }
+    #companion-hero.hidden { display: none; }
+    .hero-center { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 8px; }
+    #orb-stage-wrap { position: relative; width: 132px; height: 136px; display: grid; place-items: center; margin: 0 auto 8px; }
+    #companion-orb-canvas { width: 124px; height: 124px; display: block; }
+    .orb-floor-shadow { position: absolute; bottom: 0; width: 74px; height: 12px; border-radius: 50%; background: radial-gradient(ellipse, rgba(90,169,255,.30), rgba(168,139,255,.12) 55%, transparent 80%); filter: blur(5px); animation: orbShadowPulse 4s ease-in-out infinite; }
+    @keyframes orbShadowPulse { 0%,100% { transform: scale(1); opacity:.7; } 50% { transform: scale(.78); opacity:.4; } }
+    #hero-greeting { margin: 0; white-space: pre-line; font-family: 'Newsreader', Georgia, serif; font-size: 36px; line-height: 1.15; font-weight: 300; letter-spacing: -.025em; color: #181A22; }
+    #hero-subtitle { display: none; }
+    #personalize-pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; margin-top: 12px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(24,26,34,.09); background: rgba(255,255,255,.8); color: #666D7B; font-size: 12px; font-weight: 500; box-shadow: 0 5px 16px rgba(24,26,34,.05); }
+    #prompt-list { display: flex; flex-direction: column; gap: 18px; padding: 18px 4px 8px; }
+    .prompt-row { display: flex; align-items: flex-start; gap: 16px; min-height: 38px; padding: 4px 6px; border: 0; border-radius: 14px; background: transparent; color: #181A22; text-align: left; font-size: 15px; line-height: 1.35; }
+    .prompt-row:active { background: rgba(24,26,34,.045); }
+    .prompt-icon { width: 24px; height: 24px; flex: 0 0 24px; text-align: center; color: #666D7B; font-size: 20px; }
+    #chat-thread { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 10px; padding: 4px 0 10px; }
+    #chat-thread.active { display: flex; }
+    .chat-top-bar { display: flex; align-items: center; justify-content: space-between; padding: 0 0 8px; border-bottom: 1px solid rgba(24,26,34,.08); }
+    #btn-chat-home { border: 0; border-radius: 999px; background: rgba(24,26,34,.06); padding: 7px 12px; color: #252833; font-size: 11px; font-weight: 600; }
+    #chat-thread .chat-stream { flex: 1; overflow-y: auto; align-content: flex-start; padding: 8px 0 12px; }
+    .comp-bottom-dock { flex-shrink: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 5px 18px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(180deg,rgba(252,251,253,0),rgba(252,251,253,.9) 20%,rgba(252,251,253,.96)); }
+    .segmented-pill { display: inline-grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 999px; background: rgba(24,26,34,.07); border: 1px solid rgba(24,26,34,.09); }
+    .seg-btn { border: 0; background: transparent; padding: 7px 20px; border-radius: 999px; color: #666D7B; font: 600 13px 'Inter',sans-serif; }
+    .seg-btn.active { background: #fff; color: #181A22; box-shadow: 0 3px 10px rgba(24,26,34,.10); }
+    .composer-pill { width: 100%; height: 58px; padding: 0 8px 0 10px; display: flex; align-items: center; gap: 8px; border-radius: 999px; border: 1px solid rgba(24,26,34,.08); background: rgba(255,255,255,.84); box-shadow: 0 8px 26px rgba(24,26,34,.07); }
+    .comp-icon-btn { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: #181A22; }
+    #companion-input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; font: 14px 'Inter',sans-serif; color: #181A22; }
+    #companion-input::placeholder { color: #8C92A4; }
+    .send-wave-btn { width: 40px !important; height: 40px !important; display: grid; place-items: center; border: 0; border-radius: 50%; background: linear-gradient(135deg,rgba(90,169,255,.24),rgba(168,139,255,.30)); color: #181A22; }
+    @media (max-height: 760px) { #orb-stage-wrap { width: 116px; height: 120px; } #companion-orb-canvas { width: 112px; height: 112px; } #hero-greeting { font-size: 30px; } #prompt-list { gap: 10px; } }
 
     .mood-pills {
       display: flex;
@@ -1438,9 +1496,9 @@
             <span class="brand-wordmark">Solaceo</span>
           </div>
           <div class="header-right">
-            <button id="hdr-auto-pill" type="button">
+            <button id="hdr-auto-pill" type="button" aria-label="View published Solaceo Autonomous status">
               <span class="emerald-dot"></span>
-              <span id="hdr-version-txt">Autonomous &middot; v4.2 Verified</span>
+              <span id="hdr-version-txt">Autonomous status</span>
             </button>
             <button id="hdr-sos-btn" type="button" title="Australian Crisis Support">SOS</button>
           </div>
@@ -1450,48 +1508,61 @@
         <main id="app-tabs-container">
           <!-- TAB 1: COMPANION -->
           <section class="app-tab active" id="tab-companion">
-            <div class="glass-card mood-header-card">
-              <div class="mood-top-row">
-                <div id="living-mood-orb"></div>
-                <div class="mood-copy">
-                  <h2 id="mood-greeting">Gentle companion</h2>
-                  <p id="mood-sub">Holding quiet space &middot; solace.com.au</p>
+            <header class="comp-header">
+              <div class="comp-header-left">
+                <button class="glass-circle-btn" id="btn-open-drawer" type="button" aria-label="Open app navigation"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="8" x2="19" y2="8"/><line x1="5" y1="16" x2="19" y2="16"/></svg></button>
+                <button class="care-mode-btn" id="btn-care-mode" type="button" aria-label="Open published Autonomous status"><span>Solaceo</span><span class="care-mode-sub">Auto</span><span aria-hidden="true">⌄</span></button>
+              </div>
+              <div class="comp-header-right">
+                <button class="glass-circle-btn" id="btn-new-chat" type="button" aria-label="Start a new chat" title="New chat"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg></button>
+                <button class="avatar-btn" id="btn-profile" type="button" aria-label="Account settings"><span class="avatar-inner"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.7-3.3 3.1-5 7-5s6.3 1.7 7 5"/></svg></span><span class="guest-dot"></span></button>
+              </div>
+              <nav id="companion-menu" aria-label="App navigation">
+                <button type="button" data-companion-nav="neural">Neural Map</button>
+                <button type="button" data-companion-nav="autonomous">Autonomous status</button>
+                <button type="button" data-companion-nav="circles">Circles</button>
+                <button type="button" data-companion-nav="sanctuary">Sanctuary</button>
+              </nav>
+            </header>
+            <div id="companion-home">
+              <div id="companion-hero">
+                <div class="hero-center">
+                  <div id="orb-stage-wrap" aria-label="Solaceo companion orb">
+                    <canvas id="companion-orb-canvas" width="320" height="320"></canvas>
+                    <div class="orb-floor-shadow"></div>
+                  </div>
+                  <h1 id="hero-greeting">How’s your heart&#10;today?</h1>
+                  <button id="personalize-pill" type="button"><span>Sign in to personalize</span><span aria-hidden="true">→</span></button>
+                </div>
+                <div class="prompt-list" id="prompt-list">
+                  <button class="prompt-row" data-prompt="Check in on how I'm feeling right now" type="button"><span class="prompt-icon">♡</span><span>Check in on how I’m feeling right now</span></button>
+                  <button class="prompt-row" data-prompt="Help me unpack a heavy thought gently" type="button"><span class="prompt-icon">▤</span><span>Unpack a heavy thought gently with me</span></button>
+                  <button class="prompt-row" id="qp-breath-btn" type="button"><span class="prompt-icon">∿</span><span>Guide a 2-minute calm breathing reset</span></button>
                 </div>
               </div>
-              <div class="mood-pills" id="mood-pills">
-                <button class="mood-pill active" data-mood="Calm" type="button">Calm</button>
-                <button class="mood-pill" data-mood="Heavy" type="button">Heavy</button>
-                <button class="mood-pill" data-mood="Anxious" type="button">Anxious</button>
-                <button class="mood-pill" data-mood="Hopeful" type="button">Hopeful</button>
-                <button class="mood-pill" data-mood="Overwhelmed" type="button">Overwhelmed</button>
+            </div>
+
+            <div id="chat-thread">
+              <div class="chat-top-bar">
+                <button id="btn-chat-home" type="button">← Home</button>
+                <span style="font-size:11px;color:#747B8C;font-weight:600;">Solaceo Sanctuary</span>
+              </div>
+              <div class="chat-stream" id="chat-stream">
+                <div class="chat-bubble chat-ai">Welcome. Take your time—what feels important to talk about?</div>
               </div>
             </div>
 
-            <div class="chat-stream" id="chat-stream">
-              <div class="chat-bubble chat-ai">
-                Welcome back to your sanctuary. Take one unhurried breath—what feels heaviest or brightest on your mind right now?
-                <div>
-                  <span class="safety-micro-tag" id="welcome-safety-tag" data-open-auto="true" hidden></span>
-                </div>
+            <div class="comp-bottom-dock">
+              <div class="segmented-pill" id="mode-segmented">
+                <button class="seg-btn active" data-cmode="chat" type="button">Chat</button>
+                <button class="seg-btn" data-cmode="autonomous" type="button">Autonomous</button>
               </div>
+              <form class="composer-pill" id="companion-form">
+                <button class="comp-icon-btn" id="btn-care-tools" type="button" aria-label="Start a new check-in"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+                <input id="companion-input" type="text" maxlength="4000" placeholder="Ask Solaceo" autocomplete="off" />
+                <button class="send-wave-btn" type="submit" aria-label="Send message"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="10" x2="4" y2="14"/><line x1="9" y1="6" x2="9" y2="18"/><line x1="14" y1="8" x2="14" y2="16"/><line x1="19" y1="10" x2="19" y2="14"/></svg></button>
+              </form>
             </div>
-
-            <div class="quick-prompts">
-              <button class="qp-btn" data-prompt="Help me ground right now" type="button">Help me ground</button>
-              <button class="qp-btn" data-prompt="Help me reframe a heavy thought" type="button">Reframe a thought</button>
-              <button class="qp-btn" id="qp-breath-btn" type="button">4-4-4-4 Breathing</button>
-              <button class="qp-btn" data-prompt="Let's reflect gently on today" type="button">Reflect on today</button>
-            </div>
-
-            <form class="chat-composer" id="companion-form">
-              <input id="companion-input" type="text" maxlength="4000" placeholder="Share a quiet thought with Solaceo..." autocomplete="off" />
-              <button type="submit" aria-label="Send message">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="22" y1="2" x2="11" y2="13"></line>
-                  <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                </svg>
-              </button>
-            </form>
           </section>
 
           <!-- TAB 2: NEURAL MAP (HERO FEATURE) -->
@@ -1513,13 +1584,13 @@
               </div>
               <div id="neural-status-toast">
                 <span class="emerald-dot"></span>
-                <span id="neural-status-text">LIVE &middot; Isolation Perimeter Active &middot; 12 Nodes</span>
+                <span id="neural-status-text">READ-ONLY &middot; Conceptual architecture view</span>
               </div>
             </div>
 
             <button id="btn-trigger-cycle" type="button">
-              <span>&#9889;</span>
-              <span>Trigger Autonomous Cycle</span>
+              <span>&#8599;</span>
+              <span>Open published status</span>
             </button>
 
             <!-- Slide-Up Liquid Glass Node Inspector -->
@@ -1554,32 +1625,36 @@
                 </div>
               </div>
               <div class="auto-badge-row">
-                <span class="mono-badge violet">Sandbox: ISOLATED</span>
-                <span class="mono-badge amber">Direct Prod Write: BLOCKED</span>
-                <span class="mono-badge green">Verification Gate: STRICT</span>
+                <span class="mono-badge violet">Published status: read-only</span>
+                <span class="mono-badge amber">Human review required</span>
+                <span class="mono-badge green">No app-triggered cycles</span>
               </div>
               <div class="auto-controls-row">
-                <button class="toggle-pill" id="btn-auto-loop" type="button">
-                  <span class="emerald-dot" id="auto-loop-dot"></span>
-                  <span id="auto-loop-txt">Auto-Research: ON</span>
-                </button>
-                <button class="primary-mini-btn" id="btn-run-eval" type="button">Run New Eval Cycle</button>
+                <span class="toggle-pill" style="cursor:default;">Managed by Solaceo Autonomous</span>
+                <button class="primary-mini-btn" id="btn-run-eval" type="button">View published status</button>
               </div>
             </div>
 
             <div class="metrics-grid-3">
               <div class="glass-card metric-card">
-                <div class="metric-val" id="m-empathy">99.4%</div>
-                <div class="metric-lbl">Empathy Index</div>
+                <div class="metric-val" id="m-empathy">—</div>
+                <div class="metric-lbl">Research progress</div>
               </div>
               <div class="glass-card metric-card">
-                <div class="metric-val" id="m-safety">100%</div>
-                <div class="metric-lbl">Safety Gate</div>
+                <div class="metric-val" id="m-safety">—</div>
+                <div class="metric-lbl">Published status</div>
               </div>
               <div class="glass-card metric-card">
-                <div class="metric-val" id="m-cycles">142</div>
-                <div class="metric-lbl">Verified Cycles</div>
+                <div class="metric-val" id="m-cycles">—</div>
+                <div class="metric-lbl">Verified runs</div>
               </div>
+            </div>
+
+            <div class="glass-card" id="published-status-card" style="padding:14px;margin-bottom:12px;">
+              <div style="font-size:13px;font-weight:600;">Published research status</div>
+              <div id="published-status-summary" style="font-size:12px;color:#545A68;margin-top:5px;">Checking Solaceo Neural…</div>
+              <div id="published-status-meta" style="font-size:10px;color:#7A8191;margin-top:7px;line-height:1.4;">Read-only public data. Research figures describe synthetic development data, not real-world safety.</div>
+              <button class="primary-mini-btn" id="btn-published-status" type="button" style="margin-top:10px;">Open Solaceo Neural</button>
             </div>
 
             <div class="section-eyebrow">Pending Verification Gate Queue</div>
@@ -1589,12 +1664,13 @@
             <div class="glass-card audit-log-box" id="audit-log-box"></div>
           </section>
 
-          <!-- TAB 4: CIRCLES (PEER SUPPORT COMMUNITY) -->
+          <!-- TAB 4: PRIVATE DEVICE CIRCLES PREVIEW -->
           <section class="app-tab" id="tab-circles">
             <div class="circles-top">
-              <h2>Peer Circles</h2>
+              <h2>Private Circles Preview</h2>
               <button class="primary-mini-btn" id="btn-open-composer" type="button">+ Share Anonymously</button>
             </div>
+            <p style="margin:0 0 12px;font-size:12px;line-height:1.45;color:#727888;">This preview saves posts on this iPhone only. They are not shared with other people.</p>
             <div class="circle-filters" id="circle-filters">
               <button class="mood-pill active" data-circle="all" type="button">All Circles</button>
               <button class="mood-pill" data-circle="c/late-night" type="button">c/late-night</button>
@@ -1754,7 +1830,204 @@
         }
       }
 
+      const DEVICE_STATE_KEY = 'solaceo.device-preview.v2';
+      const nativeRequests = new Map();
+      let nativeRequestSequence = 0;
+
+      window.__solaceoReceiveNative = (message) => {
+        const pending = nativeRequests.get(message && message.requestId);
+        if (!pending) return;
+        nativeRequests.delete(message.requestId);
+        clearTimeout(pending.timer);
+        if (message.error) pending.reject(new Error(String(message.error)));
+        else pending.resolve(message.result);
+      };
+
+      function requestNative(type, payload = {}) {
+        if (!embeddedInMobile) return Promise.reject(new Error('Native Solaceo bridge is unavailable.'));
+        const requestId = `solaceo-${Date.now()}-${++nativeRequestSequence}`;
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            nativeRequests.delete(requestId);
+            reject(new Error('Solaceo did not respond in time. Please try again.'));
+          }, 120000);
+          nativeRequests.set(requestId, { resolve, reject, timer });
+          postNative({ type, requestId, ...payload });
+        });
+      }
+
+      function newDeviceState() {
+        return {
+          session: null,
+          autonomous: {
+            companion_version: null,
+            empathy_index: null,
+            safety_gate_rate: null,
+            verified_cycles: null,
+            auto_research_enabled: null,
+            active_style_notes: []
+          },
+          proposals: [],
+          audit_log: [],
+          circles: [],
+          gratitude: []
+        };
+      }
+
+      function readDeviceState() {
+        if (!embeddedInMobile) return newDeviceState();
+        try {
+          const raw = localStorage.getItem(DEVICE_STATE_KEY);
+          return raw ? { ...newDeviceState(), ...JSON.parse(raw) } : newDeviceState();
+        } catch (_error) {
+          return newDeviceState();
+        }
+      }
+
+      function writeDeviceState(state) {
+        if (embeddedInMobile) localStorage.setItem(DEVICE_STATE_KEY, JSON.stringify(state));
+        return state;
+      }
+
+      function deviceNeuralSnapshot(state) {
+        return {
+          nodes: NEURAL_NODES.map((node) => ({
+            id: node.id, label: node.label, desc: node.desc, metrics: node.metrics
+          })),
+          edges: NEURAL_EDGES,
+          companion_version: null,
+          empathy_index: null,
+          safety_gate_rate: null,
+          verified_cycles: null,
+          auto_research_enabled: state.autonomous.auto_research_enabled,
+          active_style_notes: state.autonomous.active_style_notes,
+          pending_proposals: state.proposals.filter((item) => item.status === 'pending').length,
+          isolation: 'DEVICE_ONLY',
+          status_text: 'Live research status is read from Solaceo Autonomous.'
+        };
+      }
+
+      function localDeviceRequest(path, options = {}) {
+        const method = String(options.method || 'GET').toUpperCase();
+        const url = new URL(path, 'https://solaceo-device.local');
+        let payload = {};
+        try { payload = options.body ? JSON.parse(options.body) : {}; } catch (_error) {}
+        const state = readDeviceState();
+        const neural = () => deviceNeuralSnapshot(state);
+        const appendAudit = (event_type, message) => {
+          state.audit_log.unshift({ event_type, message, created_at: new Date().toISOString() });
+          state.audit_log = state.audit_log.slice(0, 40);
+        };
+
+        if (method === 'GET' && url.pathname === '/api/app/bootstrap') {
+          return {
+            session: state.session,
+            mood: state.session ? state.session.active_mood : 'Calm',
+            orb_id: state.session ? state.session.active_orb_id : 'gentle_companion',
+            autonomous: { ...state.autonomous, proposals: state.proposals, audit_log: state.audit_log, neural: neural() },
+            neural: neural(),
+            circles: state.circles,
+            gratitude: state.gratitude,
+            provider_status: { provider: 'Claude', configured: true }
+          };
+        }
+        if (method === 'GET' && url.pathname === '/api/app/autonomous/status') {
+          return { ...state.autonomous, state: state.autonomous, proposals: state.proposals, audit_log: state.audit_log, neural: neural() };
+        }
+        if (method === 'GET' && url.pathname === '/api/app/circles/posts') {
+          const circle = url.searchParams.get('circle') || 'all';
+          return { posts: circle === 'all' ? state.circles : state.circles.filter((post) => post.circle === circle), circle };
+        }
+        if (method === 'GET' && url.pathname === '/api/app/sanctuary/gratitude') {
+          return { notes: state.gratitude };
+        }
+        if (method === 'POST' && url.pathname === '/api/app/auth/session') {
+          const sessionId = state.session && payload.existing_session_id === state.session.session_id
+            ? state.session.session_id
+            : (window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID().replace(/-/g, '') : `device-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+          state.session = state.session && state.session.session_id === sessionId ? state.session : {
+            session_id: sessionId,
+            provider: 'local',
+            handle: `Solaceo friend ${Math.floor(Math.random() * 900 + 100)}`,
+            active_mood: 'Calm',
+            active_orb_id: 'gentle_companion'
+          };
+          writeDeviceState(state);
+          return { session: state.session };
+        }
+        if (method === 'PUT' && url.pathname === '/api/app/mood') {
+          if (!state.session) throw new Error('Start a device session first.');
+          state.session.active_mood = String(payload.mood || 'Calm');
+          state.session.active_orb_id = String(payload.orb_id || state.session.active_orb_id);
+          writeDeviceState(state);
+          return { session: state.session, mood: state.session.active_mood, orb_id: state.session.active_orb_id };
+        }
+        if (method === 'POST' && url.pathname === '/api/app/chat') {
+          return requestNative('chat', {
+            message: String(payload.message || ''),
+            sessionId: String(payload.session_id || ''),
+            mood: String(payload.mood || state.session?.active_mood || 'Calm'),
+            orbId: String(payload.orb_id || state.session?.active_orb_id || 'gentle_companion'),
+            styleNotes: state.autonomous.active_style_notes
+          }).then((result) => ({
+            ...result,
+            trigger_sos: result && result.safety_state === 'active',
+            empathy_index: state.autonomous.empathy_index,
+            companion_version: state.autonomous.companion_version
+          }));
+        }
+        if (method === 'PATCH' && url.pathname === '/api/app/autonomous/settings') {
+          state.autonomous.auto_research_enabled = Boolean(payload.auto_research_enabled);
+          appendAudit('SETTING', 'Auto-research schedule is managed by Solaceo Autonomous.');
+          writeDeviceState(state);
+          return { ...state.autonomous, state: state.autonomous, neural: neural() };
+        }
+        if (method === 'POST' && url.pathname === '/api/app/autonomous/cycle') {
+          return Promise.reject(new Error('Research cycles run in Solaceo Autonomous on Modal. This app shows its published status read-only.'));
+        }
+        if (method === 'POST' && url.pathname === '/api/app/autonomous/proposals/decide') {
+          return Promise.reject(new Error('Research proposals are reviewed in Solaceo Autonomous. This app does not promote model changes.'));
+        }
+        if (method === 'POST' && url.pathname === '/api/app/circles/posts') {
+          const post = {
+            id: Date.now(), circle: String(payload.circle || 'c/grounding'),
+            author_handle: state.session ? state.session.handle : 'You',
+            body: String(payload.body || '').trim(), hearts_count: 0, viewer_hearted: false,
+            created_at: new Date().toISOString(), replies: [], local_only: true
+          };
+          if (!post.body) throw new Error('Add a short note before saving.');
+          state.circles.unshift(post);
+          writeDeviceState(state);
+          return { post, posts: state.circles, local_only: true };
+        }
+        if (method === 'POST' && url.pathname === '/api/app/circles/posts/heart') {
+          const post = state.circles.find((item) => item.id === Number(payload.post_id));
+          if (!post) throw new Error('That preview post is no longer available.');
+          post.viewer_hearted = !post.viewer_hearted;
+          post.hearts_count = Math.max(0, Number(post.hearts_count || 0) + (post.viewer_hearted ? 1 : -1));
+          writeDeviceState(state);
+          return { post };
+        }
+        if (method === 'POST' && url.pathname === '/api/app/circles/posts/reply') {
+          const post = state.circles.find((item) => item.id === Number(payload.post_id));
+          if (!post) throw new Error('That preview post is no longer available.');
+          post.replies = Array.isArray(post.replies) ? post.replies : [];
+          post.replies.push({ id: Date.now(), author_handle: state.session?.handle || 'You', body: String(payload.body || '').trim(), created_at: new Date().toISOString() });
+          writeDeviceState(state);
+          return { post, local_only: true };
+        }
+        if (method === 'POST' && url.pathname === '/api/app/sanctuary/gratitude') {
+          const note = { id: Date.now(), body: String(payload.body || '').trim(), orb_id: String(payload.orb_id || 'gentle_companion'), mood: String(payload.mood || 'Calm'), created_at: new Date().toISOString() };
+          if (!note.body) throw new Error('Write a short note before saving.');
+          state.gratitude.unshift(note);
+          writeDeviceState(state);
+          return { note, notes: state.gratitude };
+        }
+        return Promise.reject(new Error(`This device-only preview does not support ${method} ${url.pathname}.`));
+      }
+
       async function appRequest(path, options = {}) {
+        if (embeddedInMobile) return localDeviceRequest(path, options);
         const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
         if (previewToken) headers['X-Solaceo-Preview'] = previewToken;
         let response;
@@ -2700,6 +2973,12 @@
         { id: 'simulator', label: 'Shadow Simulator', domain: 'autonomous', x: 138, y: -42, r: 17, orbIdx: 1, color: '#38B296', desc: 'Replays candidate prompts against shadow sessions with zero user exposure.', metrics: [['Exposure', '0%'], ['Sessions', '500'], ['Isolation', '100%']], action: 'Inspect in Autonomous', targetTab: 'autonomous' }
       ];
 
+      if (embeddedInMobile) {
+        NEURAL_NODES.forEach((node) => {
+          node.metrics = [['View', 'Architecture'], ['Mode', 'Read-only'], ['Source', 'Public status']];
+        });
+      }
+
       const NEURAL_EDGES = [
         ['core', 'dialogue'], ['core', 'memory'], ['core', 'circles'], ['core', 'grounding'], ['core', 'crisis'],
         ['dialogue', 'grounding'], ['dialogue', 'crisis'],
@@ -2961,9 +3240,9 @@
       // =========================================================================
       // STAGE 3: COMPANION, AUTONOMOUS, CIRCLES & SANCTUARY LOGIC
       // =========================================================================
-      let companionVersion = 4.2;
-      let empathyScore = 99.4;
-      let verifiedCyclesCount = 142;
+      let companionVersion = null;
+      let empathyScore = null;
+      let verifiedCyclesCount = null;
 
       const MOOD_THEMES = {
         Calm:        { grad: 'radial-gradient(circle at 34% 30%, #FFF6E8 0%, #FFB894 42%, #F87D6A 78%, #DF5658 100%)', shadow: '0 6px 22px rgba(248, 125, 106, 0.36)', greeting: 'Gentle companion' },
@@ -2973,42 +3252,76 @@
         Overwhelmed: { grad: 'radial-gradient(circle at 34% 30%, #F8EEFF 0%, #D9AEF5 48%, #A066CE 100%)', shadow: '0 6px 22px rgba(160, 102, 206, 0.34)', greeting: 'One breath at a time' }
       };
 
+      const MOOD_ORBS = {
+        Calm: 'gentle_companion', Heavy: 'safe_harbor', Anxious: 'breath_work',
+        Hopeful: 'morning_light', Overwhelmed: 'mood_check'
+      };
+
+      function renderCompanionOrb(now = performance.now()) {
+        const canvas = document.getElementById('companion-orb-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const S = canvas.width, c = S / 2, r = S * .375, t = now * .001;
+        ctx.clearRect(0, 0, S, S);
+        const halo = ctx.createRadialGradient(c, c, r * .35, c, c, r * 1.5);
+        halo.addColorStop(0, 'rgba(90,169,255,.24)'); halo.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(c, c, r * 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2); ctx.clip();
+        const core = ctx.createRadialGradient(c - r * .3, c - r * .34, r * .05, c, c, r * 1.1);
+        core.addColorStop(0, 'rgba(255,255,255,.98)'); core.addColorStop(.52, 'rgba(125,196,255,.48)'); core.addColorStop(1, 'rgba(112,91,178,.4)');
+        ctx.fillStyle = core; ctx.fillRect(c-r,c-r,r*2,r*2);
+        const project = (x,y,z) => { const a=t*.52, b=.32+Math.sin(t*.3)*.12; const xx=x*Math.cos(a)-z*Math.sin(a); const zz=x*Math.sin(a)+z*Math.cos(a); const yy=y*Math.cos(b)-zz*Math.sin(b); const z2=y*Math.sin(b)+zz*Math.cos(b); const p=1/(1-z2*.28); return {x:c+xx*r*.92*p,y:c+yy*r*.92*p,z:z2}; };
+        for (let i=0;i<40;i++) { const y=1-2*(i+.5)/40, a=i*2.399+t*.18, q=Math.sqrt(1-y*y); const p=project(q*Math.cos(a),y,q*Math.sin(a)); if(p.z<0){ctx.fillStyle='rgba(255,255,255,.52)';ctx.beginPath();ctx.arc(p.x,p.y,1.8,0,Math.PI*2);ctx.fill();} }
+        const ribbons=['#5AA9FF','#A88BFF','#FF9E7D','#5CE1E6'];
+        for(let s=0;s<4;s++){ctx.beginPath(); for(let i=0;i<=64;i++){const u=i/64*Math.PI*2, phase=t*(.7+s*.12)+s*1.57, f=2+(s%2), rad=.58+.22*Math.cos(3*u+phase); const p=project(rad*Math.cos(f*u+s*.9),rad*Math.sin(f*u+s*.9),.34*Math.sin(3*u+phase)); if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);} ctx.strokeStyle=ribbons[s];ctx.globalAlpha=.72;ctx.lineWidth=5;ctx.lineCap='round';ctx.stroke();ctx.globalAlpha=1;}
+        for (let i=0;i<40;i++) { const y=1-2*(i+.5)/40, a=i*2.399+t*.18, q=Math.sqrt(1-y*y); const p=project(q*Math.cos(a),y,q*Math.sin(a)); if(p.z>=0){ctx.fillStyle='rgba(255,255,255,.86)';ctx.beginPath();ctx.arc(p.x,p.y,1.7,0,Math.PI*2);ctx.fill();} }
+        ctx.restore(); ctx.strokeStyle='rgba(255,255,255,.72)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(c,c,r,0,Math.PI*2);ctx.stroke();
+        const glint=ctx.createRadialGradient(c-r*.32,c-r*.38,1,c-r*.25,c-r*.28,r*.48);glint.addColorStop(0,'rgba(255,255,255,.78)');glint.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=glint;ctx.beginPath();ctx.arc(c-r*.25,c-r*.28,r*.48,0,Math.PI*2);ctx.fill();
+      }
+
       function applyMoodState(mood, orbId = currentOrbId) {
         const selectedMood = MOOD_THEMES[mood] ? mood : 'Calm';
         currentMood = selectedMood;
-        currentOrbId = orbId || 'gentle_companion';
+        currentOrbId = orbId || MOOD_ORBS[selectedMood];
         document.querySelectorAll('#mood-pills .mood-pill').forEach((button) => {
           button.classList.toggle('active', button.dataset.mood === selectedMood);
         });
         const theme = MOOD_THEMES[selectedMood];
-        const orb = document.getElementById('living-mood-orb');
-        orb.style.background = theme.grad;
-        orb.style.boxShadow = theme.shadow + ', inset 0 2px 4px rgba(255,255,255,0.85)';
-        document.getElementById('mood-greeting').textContent = theme.greeting;
+        document.getElementById('hero-subtitle').textContent = `${theme.greeting}. Take this at your own pace.`;
       }
 
-      document.getElementById('mood-pills').addEventListener('click', async (e) => {
-        const btn = e.target.closest('.mood-pill');
-        if (!btn) return;
-        const previous = currentMood;
-        applyMoodState(btn.dataset.mood, currentOrbId);
-        try {
-          await ensureAppSession();
-          const result = await appWrite('PUT', '/api/app/mood', {
-            session_id: appSessionId,
-            mood: currentMood,
-            orb_id: currentOrbId,
-          });
-          currentMood = result.mood || currentMood;
-        } catch (error) {
-          applyMoodState(previous, currentOrbId);
-          showToast(error.message || 'Could not save this mood.');
-        }
+      document.getElementById('personalize-pill').addEventListener('click', () => postNative({ type: 'openAccountSettings' }));
+      document.getElementById('btn-chat-home').addEventListener('click', () => {
+        document.getElementById('chat-thread').classList.remove('active');
+        document.getElementById('companion-home').classList.remove('hidden');
       });
+      document.getElementById('btn-open-drawer').addEventListener('click', () => document.getElementById('companion-menu').classList.toggle('open'));
+      document.getElementById('companion-menu').addEventListener('click', (event) => {
+        const button = event.target.closest('[data-companion-nav]');
+        if (!button) return;
+        document.getElementById('companion-menu').classList.remove('open');
+        switchAppTab(button.dataset.companionNav);
+      });
+      document.getElementById('btn-care-mode').addEventListener('click', () => switchAppTab('autonomous'));
+      document.getElementById('btn-profile').addEventListener('click', () => postNative({ type: 'openAccountSettings' }));
+      document.getElementById('btn-new-chat').addEventListener('click', () => {
+        document.getElementById('chat-thread').classList.remove('active');
+        document.getElementById('companion-home').classList.remove('hidden');
+        chatStream.replaceChildren();
+        const welcome = document.createElement('div'); welcome.className = 'chat-bubble chat-ai';
+        welcome.textContent = 'Welcome. Take your time—what feels important to talk about?'; chatStream.appendChild(welcome);
+      });
+      document.getElementById('btn-care-tools').addEventListener('click', () => document.getElementById('companion-input').focus());
+      document.querySelectorAll('.seg-btn').forEach((button) => button.addEventListener('click', () => {
+        if (button.dataset.cmode === 'autonomous') switchAppTab('autonomous');
+      }));
 
       const chatStream = document.getElementById('chat-stream');
       async function sendCompanionMessage(text) {
         if (!text.trim()) return;
+        document.getElementById('companion-home').classList.add('hidden');
+        document.getElementById('chat-thread').classList.add('active');
+        document.getElementById('tab-companion').classList.add('chat-mode');
         const uDiv = document.createElement('div');
         uDiv.className = 'chat-bubble chat-user';
         uDiv.textContent = text;
@@ -3034,7 +3347,7 @@
             const safetyTag = document.createElement('span');
             safetyTag.className = 'safety-micro-tag';
             safetyTag.dataset.openAuto = 'true';
-            safetyTag.textContent = `✓ Verified by Autonomous Safety Gate · Empathy ${Number(result.empathy_index ?? empathyScore).toFixed(1)}%`;
+            safetyTag.textContent = 'Claude response · Solaceo hosted service';
             tag.appendChild(safetyTag);
             aDiv.appendChild(tag);
           }
@@ -3044,7 +3357,7 @@
           }
         } catch (error) {
           aDiv.remove();
-          showToast(error.message || 'The local AI service is unavailable.');
+            showToast(error.message || 'Solaceo could not reach its hosted chat service.');
         }
         document.getElementById('tab-companion').scrollTop = document.getElementById('tab-companion').scrollHeight;
       }
@@ -3056,7 +3369,7 @@
         inp.value = '';
       });
 
-      document.querySelectorAll('.qp-btn[data-prompt]').forEach((btn) => {
+      document.querySelectorAll('.prompt-row[data-prompt]').forEach((btn) => {
         btn.addEventListener('click', () => sendCompanionMessage(btn.dataset.prompt));
       });
 
@@ -3154,13 +3467,10 @@
         if (typeof state.companion_version === 'number') companionVersion = state.companion_version;
         if (typeof state.empathy_index === 'number') empathyScore = state.empathy_index;
         if (typeof state.verified_cycles === 'number') verifiedCyclesCount = state.verified_cycles;
-        if (typeof state.auto_research_enabled === 'boolean') autoLoopEnabled = state.auto_research_enabled;
-        document.getElementById('hdr-version-txt').textContent = `Autonomous · v${companionVersion.toFixed(1)} Verified`;
-        document.getElementById('m-empathy').textContent = `${empathyScore.toFixed(1)}%`;
-        document.getElementById('m-cycles').textContent = String(verifiedCyclesCount);
-        document.getElementById('m-safety').textContent = `${Number(state.safety_gate_rate ?? 100).toFixed(0)}%`;
-        document.getElementById('auto-loop-txt').textContent = `Auto-Research: ${autoLoopEnabled ? 'ON' : 'OFF'}`;
-        document.getElementById('auto-loop-dot').style.background = autoLoopEnabled ? '#34C759' : '#9AA1B2';
+        document.getElementById('hdr-version-txt').textContent = 'Autonomous status';
+        document.getElementById('m-empathy').textContent = '—';
+        document.getElementById('m-cycles').textContent = '—';
+        document.getElementById('m-safety').textContent = '—';
         if (Array.isArray(payload.proposals)) PROPOSALS = payload.proposals;
         if (Array.isArray(payload.audit_log)) renderAuditEntries(payload.audit_log);
         if (payload.neural) applyNeuralSnapshot(payload.neural);
@@ -3216,19 +3526,10 @@
         });
       });
 
-      document.getElementById('btn-auto-loop').addEventListener('click', () => {
-        const nextEnabled = !autoLoopEnabled;
-        appWrite('PATCH', '/api/app/autonomous/settings', { auto_research_enabled: nextEnabled })
-          .then((result) => {
-            autoLoopEnabled = nextEnabled;
-            applyAutonomousData(result);
-          })
-          .catch((error) => showToast(error.message || 'Could not update Auto-Research.'));
-      });
-
       document.getElementById('btn-run-eval').addEventListener('click', () => {
-        triggerAutonomousCycle(false);
+        postNative({ type: 'openAutonomyPage' });
       });
+      document.getElementById('btn-published-status').addEventListener('click', () => postNative({ type: 'openAutonomyPage' }));
 
       // Circles (Peer Support Community)
       let CIRCLES_POSTS = [];
@@ -3429,13 +3730,35 @@
           renderSanctuaryGrid();
         }
         applyAutonomousData(data.autonomous || {});
-        const safetyTag = document.getElementById('welcome-safety-tag');
-        safetyTag.textContent = `✓ Verified by Autonomous Safety Gate · Empathy ${empathyScore.toFixed(1)}%`;
-        safetyTag.hidden = false;
         CIRCLES_POSTS = Array.isArray(data.circles) ? data.circles : [];
         GRATITUDE_NOTES = Array.isArray(data.gratitude) ? data.gratitude : [];
         renderCirclesFeed();
         renderGratitudeList();
+        if (embeddedInMobile) refreshPublishedResearchStatus();
+      }
+
+      async function refreshPublishedResearchStatus() {
+        const summary = document.getElementById('published-status-summary');
+        const meta = document.getElementById('published-status-meta');
+        try {
+          const status = await requestNative('autonomyStatus');
+          const registry = status.registry || {};
+          const progress = Number(status.overall_percent);
+          const verified = Number(registry.verified_runs);
+          const generated = status.generated_utc ? new Date(status.generated_utc) : null;
+          const generatedText = generated && Number.isFinite(generated.getTime())
+            ? generated.toLocaleString()
+            : 'time unavailable';
+          summary.textContent = `${Number.isFinite(progress) ? `${progress.toFixed(1)}% research progress` : 'Research progress unavailable'} · ${Number.isFinite(verified) ? verified : '—'} registered verified runs`;
+          meta.textContent = `Published ${generatedText}. ${status.note || 'Read-only public research status.'}`;
+          document.getElementById('m-empathy').textContent = Number.isFinite(progress) ? `${progress.toFixed(1)}%` : '—';
+          document.getElementById('m-safety').textContent = registry.intact === true ? 'Intact' : registry.intact === false ? 'Check' : '—';
+          document.getElementById('m-cycles').textContent = Number.isFinite(verified) ? String(verified) : '—';
+          document.getElementById('hdr-version-txt').textContent = 'Autonomous · published';
+        } catch (error) {
+          summary.textContent = 'Published research status is unavailable right now.';
+          meta.textContent = 'The companion remains available when signed in. Research status is read-only.';
+        }
       }
 
       document.getElementById('gratitude-form').addEventListener('submit', async (e) => {
@@ -3525,6 +3848,7 @@
       function switchAppTab(tabName) {
         activeTab = tabName;
         if (embeddedInMobile) postNative({ type: 'haptic', style: 'light' });
+        document.getElementById('app-stage-3').classList.toggle('companion-focus', tabName === 'companion');
         document.querySelectorAll('.app-tab').forEach((t) => t.classList.remove('active'));
         document.getElementById(`tab-${tabName}`).classList.add('active');
         document.querySelectorAll('.dock-btn').forEach((b) => {
@@ -3728,7 +4052,7 @@
       });
       document.getElementById('nz-in').addEventListener('click', () => { neuralCam.zoom = clamp(neuralCam.zoom + 0.14, 0.65, 1.5); });
       document.getElementById('nz-out').addEventListener('click', () => { neuralCam.zoom = clamp(neuralCam.zoom - 0.14, 0.65, 1.5); });
-      document.getElementById('btn-trigger-cycle').addEventListener('click', () => triggerAutonomousCycle(false));
+      document.getElementById('btn-trigger-cycle').addEventListener('click', () => postNative({ type: 'openAutonomyPage' }));
       document.getElementById('ni-close').addEventListener('click', closeNodeInspector);
 
       neuralCanvas.addEventListener('wheel', (e) => {
@@ -3756,9 +4080,13 @@
         } else if (activeStage === 'after') {
           updateAfterLogin(dt);
           renderAfterLogin();
-        } else if (activeStage === 'app' && activeTab === 'neural') {
-          updateNeuralMap(dt);
-          renderNeuralMap(now);
+        } else if (activeStage === 'app') {
+          if (activeTab === 'neural') {
+            updateNeuralMap(dt);
+            renderNeuralMap(now);
+          } else if (activeTab === 'companion') {
+            renderCompanionOrb(now);
+          }
         }
         requestAnimationFrame(tick);
       }
@@ -3772,17 +4100,16 @@
         }
 
         syncCanvasSizes();
-        initPreWebGL();
+        if (!embeddedInMobile) initPreWebGL();
         renderProposals();
         renderCirclesFeed();
         renderSanctuaryGrid();
         renderGratitudeList();
         hydrateApp().catch((error) => {
           showToast(error.message || 'Could not load the local Solaceo preview.');
-          if (embeddedInMobile) postNative({ type: 'openServerSettings' });
         });
 
-        enterStage('pre');
+        enterStage(embeddedInMobile ? 'app' : 'pre', 'companion');
         requestAnimationFrame(tick);
       };
     })();
