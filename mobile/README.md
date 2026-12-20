@@ -62,4 +62,4 @@ Hosts: `EXPO_PUBLIC_SOLACEO_LIVE_BASE` (default `https://solaceo-launch-preview.
 To switch it on:
 1. Deploy the stack with `AllowPublicSignUp=true` and, for social sign-in, `GoogleClientId`/`GoogleClientSecret` and `AppleServicesId`/`AppleTeamId`/`AppleKeyId`/`ApplePrivateKey`. Each provider's redirect URL is `https://<CognitoHostedDomain>/oauth2/idpresponse`.
 2. Build the app with `EXPO_PUBLIC_SOLACEO_AUTH_DOMAIN` = the `CognitoHostedDomain` output and `EXPO_PUBLIC_SOLACEO_AUTH_CLIENT_ID` = `CognitoUserPoolClientId` (public values, not secrets).
-Without these, the screen says accounts aren't switched on.
+Both default to the live `solaceo-backend` stack (account 433403754631, us-east-1), deployed 2026-12-20 with email sign-up on.

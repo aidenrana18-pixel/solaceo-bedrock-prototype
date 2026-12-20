@@ -17,8 +17,9 @@ export type Account = { email: string | null; provider: string | null; expiresAt
 
 type Session = { accessToken: string; idToken: string; refreshToken: string | null; expiresAt: number };
 
-const DOMAIN = (process.env.EXPO_PUBLIC_SOLACEO_AUTH_DOMAIN || "").trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
-const CLIENT_ID = (process.env.EXPO_PUBLIC_SOLACEO_AUTH_CLIENT_ID || "").trim();
+// Defaults: the solaceo-backend stack in account 433403754631, us-east-1.
+const DOMAIN = (process.env.EXPO_PUBLIC_SOLACEO_AUTH_DOMAIN || "solaceo-433403754631.auth.us-east-1.amazoncognito.com").trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+const CLIENT_ID = (process.env.EXPO_PUBLIC_SOLACEO_AUTH_CLIENT_ID || "4fqe2g2afg0uqp5e6k1pnq3dt3").trim();
 const NATIVE_REDIRECT = "com.solaceo.app://auth";
 const SESSION_KEY = "solaceo.account.session";
 const PROVIDER: Record<AuthMethod, string | null> = { google: "Google", apple: "SignInWithApple", email: null };
