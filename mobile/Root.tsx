@@ -18,6 +18,7 @@ import { AppStateProvider } from "./ui/appState";
 import HelpScreen from "./ui/help";
 import LiquidGlassOnboarding, { AuthProviderChoice } from "./ui/LiquidGlassOnboarding";
 import Menu, { MenuAction } from "./ui/menu";
+import SignUpScreen from "./ui/SignUpScreen";
 import SpaceScreen, { SpaceView } from "./ui/space";
 import { ThemeProvider, useTheme } from "./ui/theme";
 import ToolScreen, { ToolName } from "./ui/tools";
@@ -27,6 +28,7 @@ type Overlay =
   | { kind: "help" }
   | { kind: "tool"; name: ToolName }
   | { kind: "space"; view: SpaceView }
+  | { kind: "signup" }
   | null;
 
 // One Solaceo, styled like solaceo.com.au. The chat is the app. The website's
@@ -98,6 +100,7 @@ function Shell() {
       case "replay": replayIntro(); break;
       case "tool": open({ kind: "tool", name: a.name }); break;
       case "space": open({ kind: "space", view: a.view }); break;
+      case "signup": open({ kind: "signup" }); break;
     }
   };
 
@@ -106,7 +109,7 @@ function Shell() {
 
   return (
     <View style={[styles.fill, { backgroundColor: t.bg }]}>
-      <View style={[styles.fill, overlay && styles.hidden]}>
+      <View style={[styles.fill, overlay && overlay.kind !== "signup" && styles.hidden]}>
         <SolaceoChat
           mindPercent={status?.overall_percent ?? null}
           authProvider={authProvider}
@@ -132,6 +135,16 @@ function Shell() {
         />
       ) : null}
       {overlay?.kind === "space" ? <SpaceScreen view={overlay.view} onClose={close} /> : null}
+      {overlay?.kind === "signup" ? (
+        <SignUpScreen
+          onClose={close}
+          onChoose={(choice) => {
+            // UI only for now: remember Google/Apple like the intro does; no account is created.
+            if (choice === "google" || choice === "apple") setAuthProvider(choice);
+            close();
+          }}
+        />
+      ) : null}
       <Menu open={menuOpen} onClose={() => setMenuOpen(false)} onAction={onMenu} mindPercent={status?.overall_percent ?? null} />
       <LiquidGlassOnboarding
         visible={showOnboarding}
