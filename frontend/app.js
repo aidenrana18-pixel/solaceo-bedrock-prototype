@@ -121,7 +121,7 @@
   const cloudConnectionStatus = document.getElementById('cloudConnectionStatus');
 
   const cloudClient = window.SolaceoCloudClient.createCloudClient();
-  const PUBLIC_CHAT_API_URL = 'https://h63njf61mk.execute-api.ap-southeast-2.amazonaws.com/Prod/chat';
+  const PUBLIC_CHAT_API_URL = 'https://vkkjxck9ud.execute-api.us-east-1.amazonaws.com/Prod/chat';
   if (cloudApiUrlInput && !cloudApiUrlInput.value) cloudApiUrlInput.value = PUBLIC_CHAT_API_URL;
   try {
     cloudClient.configure(cloudApiUrlInput ? cloudApiUrlInput.value : PUBLIC_CHAT_API_URL);
