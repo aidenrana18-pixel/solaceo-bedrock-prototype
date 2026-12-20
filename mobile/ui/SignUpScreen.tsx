@@ -74,7 +74,7 @@ export default function SignUpScreen({ onClose, onSignedIn }: SignUpScreenProps)
   const title = mode === "signup" ? "Create your Solaceo account" : "Welcome back to Solaceo";
 
   return (
-    <View style={[StyleSheet.absoluteFill, s.root]}>
+    <View style={[StyleSheet.absoluteFill, s.root, !wide && { backgroundColor: t.bg }]}>
       {wide ? <Sidebar t={t} onLogin={() => setMode("login")} /> : null}
 
       <View style={s.main}>
