@@ -1,38 +1,65 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput,
+  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput,
   useWindowDimensions, View,
 } from "react-native";
 
-import { hapticSelection } from "./haptics";
+import { Account, AuthMethod, authConfigured, currentAccount, signIn, signOut } from "../auth";
+import { hapticSelection, hapticSuccess } from "./haptics";
 import { FONTS, Palette, useTheme } from "./theme";
 
 // Account sign-up, laid out as a centred card over the app: a sidebar on the
 // left (wide screens only), Log in / Sign up pills top right, and a modal
 // with four provider buttons, an OR divider, an email field and Continue.
-// This is UI only: no provider SDK, network call or credential is wired yet.
-
-export type SignUpChoice = "google" | "apple" | "phone" | "qr" | "email";
+// Google, Apple and email create and sign in to a real Solaceo account through
+// Cognito (see ../auth.ts). Phone and QR code have no backend yet.
 
 export type SignUpScreenProps = {
   onClose: () => void;
-  onChoose: (choice: SignUpChoice, email?: string) => void;
+  onSignedIn: (account: Account, method: AuthMethod) => void;
 };
 
 const WIDE = 820;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export default function SignUpScreen({ onClose, onChoose }: SignUpScreenProps) {
+export default function SignUpScreen({ onClose, onSignedIn }: SignUpScreenProps) {
   const { t } = useTheme();
   const { width } = useWindowDimensions();
   const wide = width >= WIDE;
   const [mode, setMode] = useState<"signup" | "login">("signup");
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(
+    authConfigured() ? null : "Accounts aren't switched on in this build yet, so these buttons can't sign you in."
+  );
+  const [busy, setBusy] = useState<AuthMethod | null>(null);
+  const [account, setAccount] = useState<Account | null>(null);
 
-  const choose = (c: SignUpChoice) => {
+  useEffect(() => {
+    void currentAccount().then(setAccount).catch(() => setAccount(null));
+  }, []);
+
+  const run = async (method: AuthMethod, emailHint?: string) => {
+    if (busy) return;
     hapticSelection();
-    onChoose(c);
+    setError(null);
+    setBusy(method);
+    try {
+      const acct = await signIn(method, { signUp: mode === "signup", email: emailHint });
+      if (acct) {
+        hapticSuccess();
+        setAccount(acct);
+        onSignedIn(acct, method);
+      }
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Sign-in failed. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  };
+  const notYet = (what: string) => {
+    hapticSelection();
+    setNotice(`${what} sign-in isn't available yet. Use Google, Apple or email for now.`);
   };
   const submitEmail = () => {
     const v = email.trim();
@@ -40,9 +67,7 @@ export default function SignUpScreen({ onClose, onChoose }: SignUpScreenProps) {
       setError("Enter an email address like name@example.com.");
       return;
     }
-    setError(null);
-    hapticSelection();
-    onChoose("email", v);
+    void run("email", v);
   };
 
   const s = makeStyles(t);
@@ -74,11 +99,25 @@ export default function SignUpScreen({ onClose, onChoose }: SignUpScreenProps) {
                 Keep your conversations, journal and calming tools in one calm place, on any device.
               </Text>
 
+              {account ? (
+                <View style={s.signedIn}>
+                  <Text style={s.signedInText}>Signed in{account.email ? ` as ${account.email}` : ""}.</Text>
+                  <Pressable
+                    onPress={() => { hapticSelection(); void signOut().then(() => setAccount(null)); }}
+                    accessibilityRole="button"
+                    hitSlop={8}
+                  >
+                    <Text style={s.signOut}>Sign out</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              {notice ? <Text style={s.notice} accessibilityLiveRegion="polite">{notice}</Text> : null}
+
               <View style={s.stack}>
-                <Provider t={t} label="Continue with Google" icon={<GoogleIcon />} onPress={() => choose("google")} />
-                <Provider t={t} label="Continue with Apple" icon={<AppleIcon t={t} />} onPress={() => choose("apple")} />
-                <Provider t={t} label="Continue with phone" icon={<PhoneIcon t={t} />} onPress={() => choose("phone")} />
-                <Provider t={t} label="Continue with QR code" icon={<QrIcon t={t} />} onPress={() => choose("qr")} />
+                <Provider t={t} label="Continue with Google" busy={busy === "google"} icon={<GoogleIcon />} onPress={() => void run("google")} />
+                <Provider t={t} label="Continue with Apple" busy={busy === "apple"} icon={<AppleIcon t={t} />} onPress={() => void run("apple")} />
+                <Provider t={t} label="Continue with phone" icon={<PhoneIcon t={t} />} onPress={() => notYet("Phone")} />
+                <Provider t={t} label="Continue with QR code" icon={<QrIcon t={t} />} onPress={() => notYet("QR code")} />
               </View>
 
               <View style={s.orRow}>
@@ -107,9 +146,10 @@ export default function SignUpScreen({ onClose, onChoose }: SignUpScreenProps) {
               <Pressable
                 onPress={submitEmail}
                 accessibilityRole="button"
-                style={({ pressed }) => [s.continue, pressed && { opacity: 0.85 }]}
+                disabled={busy !== null}
+                style={({ pressed }) => [s.continue, (pressed || busy) && { opacity: 0.85 }]}
               >
-                <Text style={s.continueText}>Continue</Text>
+                {busy === "email" ? <ActivityIndicator color={t.accentInk} /> : <Text style={s.continueText}>Continue</Text>}
               </Pressable>
             </View>
           </ScrollView>
@@ -169,7 +209,7 @@ function Pill({ t, label, solid, onPress }: { t: Palette; label: string; solid: 
   );
 }
 
-function Provider({ t, label, icon, onPress }: { t: Palette; label: string; icon: React.ReactNode; onPress: () => void }) {
+function Provider({ t, label, icon, onPress, busy }: { t: Palette; label: string; icon: React.ReactNode; onPress: () => void; busy?: boolean }) {
   return (
     <Pressable
       onPress={onPress}
@@ -181,7 +221,7 @@ function Provider({ t, label, icon, onPress }: { t: Palette; label: string; icon
         flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10,
       }]}
     >
-      <View style={{ width: 20, height: 20, alignItems: "center", justifyContent: "center" }}>{icon}</View>
+      <View style={{ width: 20, height: 20, alignItems: "center", justifyContent: "center" }}>{busy ? <ActivityIndicator size="small" color={t.inkSoft} /> : icon}</View>
       <Text style={{ fontFamily: FONTS.textMedium, fontSize: 16, color: t.ink }}>{label}</Text>
     </Pressable>
   );
@@ -251,6 +291,10 @@ function makeStyles(t: Palette) {
     title: { fontFamily: FONTS.display, fontSize: 27, lineHeight: 32, color: t.ink, textAlign: "center", letterSpacing: -0.4, paddingHorizontal: 20 },
     subtitle: { fontFamily: FONTS.text, fontSize: 15, lineHeight: 22, color: t.inkSoft, textAlign: "center", marginTop: 10, marginBottom: 26 },
     stack: { gap: 12 },
+    notice: { fontFamily: FONTS.text, fontSize: 13, lineHeight: 19, color: t.inkSoft, backgroundColor: t.accentGlow, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, marginTop: -10, marginBottom: 16, textAlign: "center" },
+    signedIn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, marginTop: -12, marginBottom: 16 },
+    signedInText: { fontFamily: FONTS.textMedium, fontSize: 14, color: t.accent },
+    signOut: { fontFamily: FONTS.textMedium, fontSize: 14, color: t.inkSoft, textDecorationLine: "underline" },
     orRow: { flexDirection: "row", alignItems: "center", gap: 18, marginVertical: 22 },
     orLine: { flex: 1, height: 1, backgroundColor: t.borderStrong },
     orText: { fontFamily: FONTS.textMedium, fontSize: 12, color: t.muted, letterSpacing: 0.6 },

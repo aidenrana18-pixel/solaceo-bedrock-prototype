@@ -55,3 +55,11 @@ The iOS project is checked in and manually maintained rather than regenerated du
 Hosts: `EXPO_PUBLIC_SOLACEO_LIVE_BASE` (default `https://solaceo-launch-preview.onrender.com`) and `EXPO_PUBLIC_SOLACEO_NEURAL_BASE` (default `https://solaceo-neural.onrender.com`). The neural site only serves aggregate percentages, run ids and timestamps; the app sends nothing to it.
 
 `react-native-webview` is a native module, so build with `npx expo run:ios` (it installs the new pod) rather than reusing an old build or Expo Go.
+
+## Solaceo accounts (sign up / sign in)
+`ui/SignUpScreen.tsx` (Menu > Create account) signs people up and in through the Cognito user pool in `template.yaml`, using its managed login pages with authorization code + PKCE (`auth.ts`, opened in a system browser sheet via `expo-web-browser`). Google and Apple go straight to that provider; email opens Cognito's sign-up or sign-in page, which verifies the address by code. Tokens are kept in the iOS Keychain (memory only on web); sign-out revokes the refresh token. Phone and QR code sign-in have no backend yet and say so.
+
+To switch it on:
+1. Deploy the stack with `AllowPublicSignUp=true` and, for social sign-in, `GoogleClientId`/`GoogleClientSecret` and `AppleServicesId`/`AppleTeamId`/`AppleKeyId`/`ApplePrivateKey`. Each provider's redirect URL is `https://<CognitoHostedDomain>/oauth2/idpresponse`.
+2. Build the app with `EXPO_PUBLIC_SOLACEO_AUTH_DOMAIN` = the `CognitoHostedDomain` output and `EXPO_PUBLIC_SOLACEO_AUTH_CLIENT_ID` = `CognitoUserPoolClientId` (public values, not secrets).
+Without these, the screen says accounts aren't switched on.

@@ -138,9 +138,8 @@ function Shell() {
       {overlay?.kind === "signup" ? (
         <SignUpScreen
           onClose={close}
-          onChoose={(choice) => {
-            // UI only for now: remember Google/Apple like the intro does; no account is created.
-            if (choice === "google" || choice === "apple") setAuthProvider(choice);
+          onSignedIn={(_account, method) => {
+            setAuthProvider(method === "email" ? "solaceo" : method);
             close();
           }}
         />
