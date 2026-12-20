@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput,
+  ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput,
   useWindowDimensions, View,
 } from "react-native";
 
@@ -227,23 +227,18 @@ function Provider({ t, label, icon, onPress, busy }: { t: Palette; label: string
   );
 }
 
-// Small drawn icons, so the screen needs no icon font or SVG dependency.
+// Official Google "G" and Apple logos (assets/brand), as each provider's
+// sign-in branding rules ask. Phone and QR code are small drawn icons.
+const GOOGLE_G = require("../assets/brand/google-g.png");
+const APPLE_LOGO = require("../assets/brand/apple-logo.png");
+
 function GoogleIcon() {
-  return <Text style={{ fontFamily: FONTS.textSemi, fontSize: 17, color: "#4285F4" }}>G</Text>;
+  return <Image source={GOOGLE_G} style={{ width: 18, height: 18 }} accessibilityIgnoresInvertColors />;
 }
 
 function AppleIcon({ t }: { t: Palette }) {
-  // U+F8FF is the Apple mark on iOS; other platforms lack it, so draw a small apple.
-  if (Platform.OS === "ios") return <Text style={{ fontSize: 17, color: t.ink, marginTop: -2 }}>{"\uF8FF"}</Text>;
-  return (
-    <View style={{ width: 16, height: 18, alignItems: "center" }}>
-      <View style={{ width: 5, height: 4, borderTopLeftRadius: 5, borderBottomRightRadius: 5, backgroundColor: t.ink, marginLeft: 4 }} />
-      <View style={{ flexDirection: "row", marginTop: 1 }}>
-        <View style={{ width: 9, height: 13, borderRadius: 5, backgroundColor: t.ink, marginRight: -3 }} />
-        <View style={{ width: 9, height: 13, borderRadius: 5, backgroundColor: t.ink }} />
-      </View>
-    </View>
-  );
+  // Black on light, white on dark, per Apple's guidelines.
+  return <Image source={APPLE_LOGO} style={{ width: 15, height: 18, marginTop: -2, tintColor: t.mode === "dark" ? "#FFFFFF" : "#000000" }} />;
 }
 
 function PhoneIcon({ t }: { t: Palette }) {

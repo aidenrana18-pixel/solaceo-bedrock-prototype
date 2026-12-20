@@ -106,7 +106,7 @@ Resources:
   CognitoUserPoolDomain:
     Type: AWS::Cognito::UserPoolDomain
     Properties:
-      Domain: solaceo-owner-475763379175
+      Domain: !Sub "solaceo-${AWS::AccountId}"
       UserPoolId: !Ref CognitoUserPool
   SolaceoAiOperatorGroup:
     Type: AWS::Cognito::UserPoolGroup
