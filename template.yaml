@@ -121,8 +121,18 @@ Resources:
       AllowedOAuthFlows: [code]
       AllowedOAuthScopes: [openid, email]
       SupportedIdentityProviders: !If [HasGoogle, [COGNITO, !Ref GoogleIdentityProvider], [COGNITO]]
-      CallbackURLs: [https://solaceo.com.au/ai, !Ref AppRedirectUri]
-      LogoutURLs: [https://solaceo.com.au/ai, !Ref AppRedirectUri]
+      CallbackURLs:
+        - https://solaceo.com.au/ai
+        - https://solaceo.com.au/auth/callback
+        - https://solaceo-launch-preview.onrender.com/auth/callback
+        - http://localhost:8765/auth/callback
+        - !Ref AppRedirectUri
+      LogoutURLs:
+        - https://solaceo.com.au/ai
+        - https://solaceo.com.au/login
+        - https://solaceo-launch-preview.onrender.com/login
+        - http://localhost:8765/login
+        - !Ref AppRedirectUri
       PreventUserExistenceErrors: ENABLED
       ExplicitAuthFlows:
         - ALLOW_USER_SRP_AUTH
