@@ -19,7 +19,8 @@ type Session = { accessToken: string; idToken: string; refreshToken: string | nu
 
 // Defaults: the solaceo-backend stack in account 433403754631, us-east-1.
 const DOMAIN = (process.env.EXPO_PUBLIC_SOLACEO_AUTH_DOMAIN || "solaceo-433403754631.auth.us-east-1.amazoncognito.com").trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
-const CLIENT_ID = (process.env.EXPO_PUBLIC_SOLACEO_AUTH_CLIENT_ID || "4fqe2g2afg0uqp5e6k1pnq3dt3").trim();
+// Public app client ID (no client secret exists for this client), not a credential.
+const CLIENT_ID = (process.env.EXPO_PUBLIC_SOLACEO_AUTH_CLIENT_ID || "4fqe2g2afg0uqp5e6k1pnq3dt3").trim(); // gitleaks:allow
 const NATIVE_REDIRECT = "com.solaceo.app://auth";
 const SESSION_KEY = "solaceo.account.session";
 const PROVIDER: Record<AuthMethod, string | null> = { google: "Google", apple: "SignInWithApple", email: null };
