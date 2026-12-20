@@ -11,7 +11,7 @@ import { FONTS, Palette, useTheme } from "./theme";
 // Account sign-up, laid out as a centred card over the app: a sidebar on the
 // left (wide screens only), Log in / Sign up pills top right, and a modal
 // with four provider buttons, an OR divider, an email field and Continue.
-// Google, Apple and email create and sign in to a real Solaceo account through
+// Google and email create and sign in to a real Solaceo account through
 // Cognito (see ../auth.ts). Phone and QR code have no backend yet.
 
 export type SignUpScreenProps = {
@@ -59,7 +59,7 @@ export default function SignUpScreen({ onClose, onSignedIn }: SignUpScreenProps)
   };
   const notYet = (what: string) => {
     hapticSelection();
-    setNotice(`${what} sign-in isn't available yet. Use Google, Apple or email for now.`);
+    setNotice(`${what} sign-in isn't available yet. Use Google or email for now.`);
   };
   const submitEmail = () => {
     const v = email.trim();
@@ -115,7 +115,6 @@ export default function SignUpScreen({ onClose, onSignedIn }: SignUpScreenProps)
 
               <View style={s.stack}>
                 <Provider t={t} label="Continue with Google" busy={busy === "google"} icon={<GoogleIcon />} onPress={() => void run("google")} />
-                <Provider t={t} label="Continue with Apple" busy={busy === "apple"} icon={<AppleIcon t={t} />} onPress={() => void run("apple")} />
                 <Provider t={t} label="Continue with phone" icon={<PhoneIcon t={t} />} onPress={() => notYet("Phone")} />
                 <Provider t={t} label="Continue with QR code" icon={<QrIcon t={t} />} onPress={() => notYet("QR code")} />
               </View>
@@ -227,18 +226,12 @@ function Provider({ t, label, icon, onPress, busy }: { t: Palette; label: string
   );
 }
 
-// Official Google "G" and Apple logos (assets/brand), as each provider's
-// sign-in branding rules ask. Phone and QR code are small drawn icons.
+// Official Google "G" logo (assets/brand), as Google's sign-in branding
+// rules ask. Phone and QR code are small drawn icons.
 const GOOGLE_G = require("../assets/brand/google-g.png");
-const APPLE_LOGO = require("../assets/brand/apple-logo.png");
 
 function GoogleIcon() {
   return <Image source={GOOGLE_G} style={{ width: 18, height: 18 }} accessibilityIgnoresInvertColors />;
-}
-
-function AppleIcon({ t }: { t: Palette }) {
-  // Black on light, white on dark, per Apple's guidelines.
-  return <Image source={APPLE_LOGO} style={{ width: 15, height: 18, marginTop: -2, tintColor: t.mode === "dark" ? "#FFFFFF" : "#000000" }} />;
 }
 
 function PhoneIcon({ t }: { t: Palette }) {

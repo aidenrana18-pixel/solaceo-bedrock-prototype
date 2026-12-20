@@ -5,14 +5,14 @@ import { Platform } from "react-native";
 
 // Solaceo accounts: Amazon Cognito (the user pool in template.yaml) through its
 // managed login pages, with OAuth 2.0 authorization code + PKCE. The app never
-// sees a password or a Google/Apple credential: Cognito and the provider handle
+// sees a password or a Google credential: Cognito and the provider handle
 // those in a system browser sheet, and the app only receives tokens.
 //
 // Configure with the stack outputs (both are public values, not secrets):
 //   EXPO_PUBLIC_SOLACEO_AUTH_DOMAIN     CognitoHostedDomain
 //   EXPO_PUBLIC_SOLACEO_AUTH_CLIENT_ID  CognitoUserPoolClientId
 
-export type AuthMethod = "google" | "apple" | "email";
+export type AuthMethod = "google" | "email";
 export type Account = { email: string | null; provider: string | null; expiresAt: number };
 
 type Session = { accessToken: string; idToken: string; refreshToken: string | null; expiresAt: number };
@@ -23,7 +23,7 @@ const DOMAIN = (process.env.EXPO_PUBLIC_SOLACEO_AUTH_DOMAIN || "solaceo-43340375
 const CLIENT_ID = (process.env.EXPO_PUBLIC_SOLACEO_AUTH_CLIENT_ID || "4fqe2g2afg0uqp5e6k1pnq3dt3").trim(); // gitleaks:allow
 const NATIVE_REDIRECT = "com.solaceo.app://auth";
 const SESSION_KEY = "solaceo.account.session";
-const PROVIDER: Record<AuthMethod, string | null> = { google: "Google", apple: "SignInWithApple", email: null };
+const PROVIDER: Record<AuthMethod, string | null> = { google: "Google", email: null };
 
 let webSession: Session | null = null;
 
@@ -133,7 +133,7 @@ async function tokenRequest(body: Record<string, string>): Promise<Session> {
 
 /**
  * Opens Cognito's managed login in a secure browser sheet and completes the
- * code + PKCE exchange. Google and Apple go straight to that provider; email
+ * code + PKCE exchange. Google goes straight to Google; email
  * opens Solaceo's own sign-up (or sign-in) page with email verification.
  * Resolves to null if the person closes the sheet.
  */

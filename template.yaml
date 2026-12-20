@@ -36,27 +36,9 @@ Parameters:
     Default: ""
     NoEcho: true
     Description: Google OAuth web client secret.
-  AppleServicesId:
-    Type: String
-    Default: ""
-    Description: Sign in with Apple Services ID for "Continue with Apple". Leave empty to turn Apple off.
-  AppleTeamId:
-    Type: String
-    Default: ""
-    Description: Apple developer team ID.
-  AppleKeyId:
-    Type: String
-    Default: ""
-    Description: Sign in with Apple private key ID.
-  ApplePrivateKey:
-    Type: String
-    Default: ""
-    NoEcho: true
-    Description: Sign in with Apple private key (.p8 contents).
 Conditions:
   PublicSignUp: !Equals [!Ref AllowPublicSignUp, "true"]
   HasGoogle: !Not [!Equals [!Ref GoogleClientId, ""]]
-  HasApple: !Not [!Equals [!Ref AppleServicesId, ""]]
 Globals:
   Function:
     Runtime: python3.12
@@ -128,21 +110,6 @@ Resources:
       AttributeMapping:
         email: email
         email_verified: email_verified
-  AppleIdentityProvider:
-    Type: AWS::Cognito::UserPoolIdentityProvider
-    Condition: HasApple
-    Properties:
-      UserPoolId: !Ref CognitoUserPool
-      ProviderName: SignInWithApple
-      ProviderType: SignInWithApple
-      ProviderDetails:
-        client_id: !Ref AppleServicesId
-        team_id: !Ref AppleTeamId
-        key_id: !Ref AppleKeyId
-        private_key: !Ref ApplePrivateKey
-        authorize_scopes: email
-      AttributeMapping:
-        email: email
   CognitoUserPoolClient:
     Type: AWS::Cognito::UserPoolClient
     Properties:
@@ -153,10 +120,7 @@ Resources:
       AllowedOAuthFlowsUserPoolClient: true
       AllowedOAuthFlows: [code]
       AllowedOAuthScopes: [openid, email]
-      SupportedIdentityProviders: !If
-        - HasGoogle
-        - !If [HasApple, [COGNITO, !Ref GoogleIdentityProvider, !Ref AppleIdentityProvider], [COGNITO, !Ref GoogleIdentityProvider]]
-        - !If [HasApple, [COGNITO, !Ref AppleIdentityProvider], [COGNITO]]
+      SupportedIdentityProviders: !If [HasGoogle, [COGNITO, !Ref GoogleIdentityProvider], [COGNITO]]
       CallbackURLs: [https://solaceo.com.au/ai, !Ref AppRedirectUri]
       LogoutURLs: [https://solaceo.com.au/ai, !Ref AppRedirectUri]
       PreventUserExistenceErrors: ENABLED
