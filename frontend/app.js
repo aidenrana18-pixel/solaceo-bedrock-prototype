@@ -14,20 +14,36 @@
   function closeMobileSidebar() {
     if (appShell) appShell.classList.remove('mobile-sidebar-open');
     if (sidebarBackdrop) sidebarBackdrop.hidden = true;
+    syncSidebar();
   }
   function openMobileSidebar() {
     if (appShell) appShell.classList.add('mobile-sidebar-open');
     if (sidebarBackdrop) sidebarBackdrop.hidden = false;
+    syncSidebar();
   }
+
+  const compactScreen = window.matchMedia('(max-width: 820px)');
+  const sidebar = document.getElementById('sidebar');
+  function syncSidebar() {
+    sidebar.inert = compactScreen.matches
+      ? !appShell.classList.contains('mobile-sidebar-open')
+      : appShell.classList.contains('sidebar-collapsed');
+  }
+  compactScreen.addEventListener('change', closeMobileSidebar);
+  syncSidebar();
 
   if (sidebarToggle) {
     sidebarToggle.addEventListener('click', () => {
       if (window.innerWidth <= 820) closeMobileSidebar();
       else appShell.classList.toggle('sidebar-collapsed');
+      syncSidebar();
     });
   }
   if (sidebarExpand) {
-    sidebarExpand.addEventListener('click', () => appShell.classList.remove('sidebar-collapsed'));
+    sidebarExpand.addEventListener('click', () => {
+      appShell.classList.remove('sidebar-collapsed');
+      syncSidebar();
+    });
   }
   if (mobileMenuBtn) mobileMenuBtn.addEventListener('click', openMobileSidebar);
   if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', closeMobileSidebar);
@@ -38,7 +54,7 @@
       document.documentElement.dataset.theme = next;
       if (themeLabel) themeLabel.textContent = next === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', next === 'light' ? '#f7f8fa' : '#0d0e11');
+      if (meta) meta.setAttribute('content', next === 'light' ? '#f5f5f5' : '#191817');
     });
   }
 
@@ -301,7 +317,7 @@
         }
         addMessage('assistant', res.reply || 'No response returned.');
         speakVerifiedText(res.reply || '');
-        setStatus('Ready. Type below or start voice.');
+        setStatus('');
         return;
       }
 
@@ -343,7 +359,7 @@
           }
         }
       }
-      setStatus('Ready. Type below or start voice.');
+      setStatus('');
     } catch (error) {
       if (assistantBody && !assistantBody.textContent) assistantBody.parentElement.remove();
       setStatus(error.message || 'Could not reach the local server.');

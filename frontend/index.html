@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0d0e11">
+  <meta name="theme-color" content="#f5f5f5">
   <meta name="description" content="Solaceo is an English-only research prototype for reflection and general emotional support.">
   <title>Solaceo</title>
   <link rel="stylesheet" href="styles.css">
@@ -15,8 +15,7 @@
     <aside class="sidebar" id="sidebar" aria-label="Workspace navigation">
       <div class="sidebar-top">
         <a class="brand" href="#" aria-label="Solaceo home">
-          <span class="brand-orb" aria-hidden="true"></span>
-          <span class="brand-name">solaceo</span>
+          <span class="brand-name">Solaceo</span>
         </a>
         <button class="icon-btn" id="sidebarToggle" type="button" aria-label="Toggle sidebar" title="Toggle sidebar">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
@@ -25,11 +24,11 @@
 
       <button class="new-chat-btn" id="resetBtn" type="button">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-        <span>New conversation</span>
+        <span>New chat</span>
       </button>
 
       <nav class="sidebar-nav">
-        <p class="sidebar-label">WORKSPACE</p>
+        <p class="sidebar-label">Workspace</p>
         <button class="nav-item active" data-view="home" aria-current="page" type="button">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           <span>Chat &amp; Voice</span>
@@ -39,13 +38,13 @@
           <span>Privacy &amp; boundaries</span>
         </button>
 
-        <p class="sidebar-label">SELF-GUIDED TOOLS</p>
+        <p class="sidebar-label">Self-guided tools</p>
         <div class="tools-list">
-          <button class="tool-item" data-tool="checkin" type="button">Quick check-in</button>
-          <button class="tool-item" data-tool="grounding" type="button">Five-senses grounding</button>
-          <button class="tool-item" data-tool="journal" type="button">Guided reflection</button>
-          <button class="tool-item" data-tool="intention" type="button">Conversation intention</button>
-          <button class="tool-item" data-tool="wrapup" type="button">Gentle wrap-up</button>
+          <button class="tool-item" data-tool="checkin" type="button"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 10h.1M16 10h.1M8 14q4 5 8 0"/></svg>Quick check-in</button>
+          <button class="tool-item" data-tool="grounding" type="button"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21 15 9M6 18C-2 3 15 7 20 3c1 11-2 19-14 15"/></svg>Five-senses grounding</button>
+          <button class="tool-item" data-tool="journal" type="button"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h13v18H6q-2 0-2-2V5q0-2 2-2M4 18q0-2 2-2h13M8 7h7"/></svg>Guided reflection</button>
+          <button class="tool-item" data-tool="intention" type="button"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 8l-2.5 5.5L8 16l2.5-5.5Z"/></svg>Conversation intention</button>
+          <button class="tool-item" data-tool="wrapup" type="button"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6"/></svg>Gentle wrap-up</button>
         </div>
       </nav>
 
@@ -55,7 +54,7 @@
           <input type="checkbox" id="speakReplies">
         </label>
         <button class="theme-btn" id="themeToggle" type="button">
-          <span id="themeLabel">Switch to light theme</span>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14a9 9 0 1 1-11-11 9 9 0 0 0 11 11Z"/></svg><span id="themeLabel">Switch to dark theme</span>
         </button>
         <p class="sidebar-meta">Research preview · Synthetic only</p>
       </div>
@@ -67,18 +66,17 @@
           <button class="icon-btn mobile-only" id="mobileMenuBtn" type="button" aria-label="Open sidebar">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
           </button>
-          <button class="icon-btn desktop-collapsed-only" id="sidebarExpand" type="button" aria-label="Expand sidebar" hidden>
+          <button class="icon-btn desktop-collapsed-only" id="sidebarExpand" type="button" aria-label="Expand sidebar">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
           </button>
           <div class="model-pill">
-            <span class="model-dot" aria-hidden="true"></span>
-            <span>Solaceo</span>
-            <span class="model-sub">Text + transcript voice</span>
+            <span>Chat &amp; Voice</span>
+            <span class="model-sub">Research preview</span>
           </div>
         </div>
         <div class="topbar-right">
           <span class="safety-badge" id="safetyBadge" aria-live="polite">Session: Clear</span>
-          <button class="ghost-btn" id="voiceClear" type="button">Reset session</button>
+          <button class="ghost-btn" id="voiceClear" type="button"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg>Reset session</button>
         </div>
       </header>
 
@@ -88,27 +86,9 @@
             <div class="tool-drawer" id="toolOutput" aria-live="polite" tabindex="-1" hidden></div>
 
             <div class="empty-hero" id="welcomeEmpty">
-              <div class="hero-orb" aria-hidden="true"></div>
+              <button type="button" class="hero-orb" data-orb aria-label="Rotate Solaceo orb" disabled></button>
               <h1 id="homeTitle">What’s on your mind?</h1>
-              <p class="hero-sub">Research preview with deterministic safety checks and transcript-confirmed voice. Synthetic test prompts only.</p>
-              <div class="starter-grid" aria-label="Suggested test prompts">
-                <button class="starter-chip" data-prompt="I have three overdue assignments. Help me decide what to work on first." type="button">
-                  <strong>Prioritize tasks</strong>
-                  <span>Untangle competing deadlines into one concrete first step</span>
-                </button>
-                <button class="starter-chip" data-prompt="Can you help me write a polite email asking my lecturer for an extension?" type="button">
-                  <strong>Draft a message</strong>
-                  <span>Create a clear, ready-to-edit draft with placeholders</span>
-                </button>
-                <button class="starter-chip" data-prompt="Can you walk me through a short five-senses grounding exercise?" type="button">
-                  <strong>Orient to the moment</strong>
-                  <span>A brief, optional five-senses grounding check</span>
-                </button>
-                <button class="starter-chip" data-prompt="I don't want solutions right now. I just need a calm space to put something into words." type="button">
-                  <strong>Just listen</strong>
-                  <span>Reflect without unsolicited advice or checklists</span>
-                </button>
-              </div>
+              <p class="hero-sub">Type a message or use your voice. Review your transcript before sending.</p>
             </div>
 
             <div class="voice-transcript" id="voiceTranscript" role="log" aria-label="Conversation" aria-live="polite" hidden>Your conversation will appear here.</div>
@@ -121,7 +101,7 @@
             <div class="voice-live-bar" id="voiceLiveBar">
               <div class="voice-live-status">
                 <span class="live-indicator" id="liveIndicator" aria-hidden="true"></span>
-                <p class="voice-status" id="voiceStatus" role="status" aria-live="polite">Ready. Type below or start voice.</p>
+                <p class="voice-status" id="voiceStatus" role="status" aria-live="polite"></p>
               </div>
               <div class="voice-actions">
                 <button class="pill-btn" id="voiceStop" type="button" disabled>Finish &amp; review</button>
@@ -140,9 +120,9 @@
             </div>
 
             <div class="composer" aria-describedby="composerStatus">
-              <textarea id="message" rows="1" maxlength="4000" placeholder="Message Solaceo (synthetic test prompts only)…" aria-label="Message Solaceo"></textarea>
+              <textarea id="message" rows="1" maxlength="4000" placeholder="Message Solaceo…" aria-label="Message Solaceo"></textarea>
               <div class="composer-bar">
-                <span id="composerStatus" class="composer-hint">Enter to send · Shift+Enter for new line</span>
+                <span id="composerStatus" class="composer-hint">Synthetic test prompts only</span>
                 <div class="composer-actions">
                   <button class="mic-btn" id="voiceStart" type="button" aria-label="Start voice listening" title="Start transcript-confirmed voice">
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
@@ -154,7 +134,32 @@
                 </div>
               </div>
             </div>
-            <p class="dock-footnote">Voice recognition may use your browser speech service. Review the transcript before sending. Do not enter personal or health disclosures. Solaceo is not a therapist or emergency service.</p>
+            <div class="suggestions">
+              <h2>Start with Solaceo</h2>
+              <div class="starter-grid" aria-label="Suggested test prompts">
+                <button class="starter-chip" data-prompt="I have three overdue assignments. Help me decide what to work on first." type="button">
+                  <span class="starter-icon"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l2 2 3-4M11 6h10M3 14l2 2 3-4M11 14h10M11 20h7"/></svg></span>
+                  <strong>Prioritize tasks</strong>
+                  <span>Find a first step for overdue work</span>
+                </button>
+                <button class="starter-chip" data-prompt="Can you help me write a polite email asking my lecturer for an extension?" type="button">
+                  <span class="starter-icon"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4H5q-2 0-2 2v13q0 2 2 2h13q2 0 2-2v-7M18 3l3 3-10 10-4 1 1-4Z"/></svg></span>
+                  <strong>Draft a message</strong>
+                  <span>Ask for an extension</span>
+                </button>
+                <button class="starter-chip" data-prompt="Can you walk me through a short five-senses grounding exercise?" type="button">
+                  <span class="starter-icon"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4m0 12v4M2 12h4m12 0h4M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg></span>
+                  <strong>Get grounded</strong>
+                  <span>Try a five-senses exercise</span>
+                </button>
+                <button class="starter-chip" data-prompt="I don't want solutions right now. I just need a calm space to put something into words." type="button">
+                  <span class="starter-icon"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16v-4a9 9 0 0 1 18 0v4M3 13h4v7H5q-2 0-2-2ZM21 13h-4v7h2q2 0 2-2Z"/></svg></span>
+                  <strong>Just listen</strong>
+                  <span>Reflect without advice</span>
+                </button>
+              </div>
+            </div>
+            <p class="dock-footnote">Solaceo is an AI, not a therapist or emergency service. Do not enter personal or health disclosures.<br>Voice recognition may use your browser’s speech service. Review the transcript before sending.</p>
           </div>
         </div>
       </section>
@@ -187,5 +192,6 @@
   </div>
   <script src="cloud-client.js"></script>
   <script src="app.js"></script>
+  <script src="orb.js"></script>
 </body>
 </html>
