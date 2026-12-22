@@ -38,7 +38,7 @@ The Expo app supports a manually configured local Mac preview and an optional HT
 
 ## Configure a local model provider
 
-The local provider boundary supports explicit selection of Bedrock, Gemini or Groq. Provider selection is not an automatic fallback mechanism. Unknown provider names fail closed.
+The local provider boundary supports explicit selection of Bedrock, Claude, Gemini or Groq. Provider selection is not an automatic fallback mechanism. Unknown provider names fail closed.
 
 Set the required provider settings in the process environment or the gitignored project-root `.env` file. Never put credentials in source code, screenshots, client-side `EXPO_PUBLIC_*` variables, Git, or ChatGPT messages.
 

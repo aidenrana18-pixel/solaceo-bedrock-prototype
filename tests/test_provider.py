@@ -58,6 +58,18 @@ class ProviderBoundaryTests(unittest.TestCase):
             self.assertEqual(provider.generate("hello", history=[]), "ok")
             groq.assert_called_once_with("hello", history=[])
 
+    def test_claude_adapter_is_selected_without_fallback(self):
+        with (
+            patch.dict(os.environ, {"SOLACEO_PROVIDER": "claude"}),
+            patch("app.claude.generate", return_value="ok") as claude,
+        ):
+            self.assertEqual(provider.generate("hello", history=[]), "ok")
+            claude.assert_called_once_with("hello", history=[])
+
+    def test_anthropic_alias_normalizes_to_claude(self):
+        with patch.dict(os.environ, {"SOLACEO_PROVIDER": "Anthropic"}):
+            self.assertEqual(provider.selected_provider(), "claude")
+
 
 if __name__ == "__main__":
     unittest.main()
