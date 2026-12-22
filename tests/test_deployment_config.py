@@ -13,7 +13,13 @@ class DeploymentConfigurationTests(unittest.TestCase):
 
     def test_registration_is_admin_managed_but_chat_api_is_public(self):
         self.assertIn("Type: AWS::Cognito::UserPool", TEMPLATE)
-        self.assertIn("AllowAdminCreateUserOnly: true", TEMPLATE)
+        # Self sign-up exists but stays off unless AllowPublicSignUp is set to "true".
+        self.assertIn(
+            "AllowAdminCreateUserOnly: !If [PublicSignUp, false, true]", TEMPLATE
+        )
+        self.assertRegex(
+            TEMPLATE, r'AllowPublicSignUp:\n(?:    .*\n)*?    Default: "false"'
+        )
         self.assertIn("GenerateSecret: false", TEMPLATE)
         self.assertIn("ALLOW_USER_SRP_AUTH", TEMPLATE)
         self.assertIn("Type: AWS::SecretsManager::Secret", TEMPLATE)

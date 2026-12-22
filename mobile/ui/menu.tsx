@@ -13,6 +13,7 @@ export type MenuAction =
   | { kind: "chat" }
   | { kind: "privacy" }
   | { kind: "account" }
+  | { kind: "signup" }
   | { kind: "mind" }
   | { kind: "help" }
   | { kind: "replay" }
@@ -85,6 +86,7 @@ export default function Menu({ open, onClose, onAction, mindPercent }: {
             <Item glyph="✺" title="Solaceo's mind" right={typeof mindPercent === "number" ? `${Math.round(mindPercent)}%` : undefined} onPress={() => go({ kind: "mind" })} />
             <Item glyph="🛡" title="Privacy & boundaries" onPress={() => go({ kind: "privacy" })} />
             <Item glyph="👤" title="Account" onPress={() => go({ kind: "account" })} />
+            <Item glyph="✚" title="Create account" onPress={() => go({ kind: "signup" })} />
 
             <Section>Self-guided tools</Section>
             {(Object.keys(TOOLS) as ToolName[]).map((name) => (

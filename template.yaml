@@ -23,6 +23,27 @@ Parameters:
     MaxLength: 128
     AllowedPattern: "^[A-Za-z0-9._:-]+$"
     Description: Bedrock foundation model ID enabled in the deployment region.
+  AllowPublicSignUp:
+    Type: String
+    AllowedValues: ["true", "false"]
+    Default: "false"
+    Description: When "true", anyone can create a Solaceo account through the app. Keep "false" until the release gate is cleared.
+  AppRedirectUri:
+    Type: String
+    Default: com.solaceo.app://auth
+    Description: OAuth redirect URI the Solaceo app listens on.
+  GoogleClientId:
+    Type: String
+    Default: ""
+    Description: Google OAuth web client ID for "Continue with Google". Leave empty to turn Google off.
+  GoogleClientSecret:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: Google OAuth web client secret.
+Conditions:
+  PublicSignUp: !Equals [!Ref AllowPublicSignUp, "true"]
+  HasGoogle: !Not [!Equals [!Ref GoogleClientId, ""]]
 Globals:
   Function:
     Runtime: python3.12
@@ -54,7 +75,7 @@ Resources:
       UsernameAttributes: [email]
       AutoVerifiedAttributes: [email]
       AdminCreateUserConfig:
-        AllowAdminCreateUserOnly: true
+        AllowAdminCreateUserOnly: !If [PublicSignUp, false, true]
       AccountRecoverySetting:
         RecoveryMechanisms:
           - Name: verified_email
@@ -73,7 +94,7 @@ Resources:
   CognitoUserPoolDomain:
     Type: AWS::Cognito::UserPoolDomain
     Properties:
-      Domain: solaceo-owner-475763379175
+      Domain: !Sub "solaceo-${AWS::AccountId}"
       UserPoolId: !Ref CognitoUserPool
   SolaceoAiOperatorGroup:
     Type: AWS::Cognito::UserPoolGroup
@@ -81,6 +102,20 @@ Resources:
       GroupName: solaceo-ai-operator
       Description: Legacy owner group retained for rollback; not used by the public chat route.
       UserPoolId: !Ref CognitoUserPool
+  GoogleIdentityProvider:
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Condition: HasGoogle
+    Properties:
+      UserPoolId: !Ref CognitoUserPool
+      ProviderName: Google
+      ProviderType: Google
+      ProviderDetails:
+        client_id: !Ref GoogleClientId
+        client_secret: !Ref GoogleClientSecret
+        authorize_scopes: openid email
+      AttributeMapping:
+        email: email
+        email_verified: email_verified
   CognitoUserPoolClient:
     Type: AWS::Cognito::UserPoolClient
     Properties:
@@ -91,9 +126,19 @@ Resources:
       AllowedOAuthFlowsUserPoolClient: true
       AllowedOAuthFlows: [code]
       AllowedOAuthScopes: [openid, email]
-      SupportedIdentityProviders: [COGNITO]
-      CallbackURLs: [https://solaceo.com.au/ai]
-      LogoutURLs: [https://solaceo.com.au/ai]
+      SupportedIdentityProviders: !If [HasGoogle, [COGNITO, !Ref GoogleIdentityProvider], [COGNITO]]
+      CallbackURLs:
+        - https://solaceo.com.au/ai
+        - https://solaceo.com.au/auth/callback
+        - https://solaceo-launch-preview.onrender.com/auth/callback
+        - http://localhost:8765/auth/callback
+        - !Ref AppRedirectUri
+      LogoutURLs:
+        - https://solaceo.com.au/ai
+        - https://solaceo.com.au/login
+        - https://solaceo-launch-preview.onrender.com/login
+        - http://localhost:8765/login
+        - !Ref AppRedirectUri
       PreventUserExistenceErrors: ENABLED
       ExplicitAuthFlows:
         - ALLOW_USER_SRP_AUTH
@@ -334,6 +379,9 @@ Outputs:
   CognitoIssuerUrl:
     Description: JWT issuer URL for API Gateway and the Solaceo clients.
     Value: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${CognitoUserPool}"
+  CognitoHostedDomain:
+    Description: Set EXPO_PUBLIC_SOLACEO_AUTH_DOMAIN in the app to this value.
+    Value: !Sub "${CognitoUserPoolDomain}.auth.${AWS::Region}.amazoncognito.com"
   ChatApiUrl:
     Description: Anonymous, throttled API endpoint using the configured Amazon Bedrock foundation model.
     Value: !Sub "https://${SolaceoApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/chat"

@@ -177,12 +177,6 @@ export function buildLiquidGlassHtml(
       border: 1px solid rgba(37, 35, 32, 0.08);
       box-shadow: 0 4px 18px rgba(37, 35, 32, 0.05);
     }
-    .login-pill-apple {
-      background: #1D1D1F;
-      color: #FFFFFF;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      box-shadow: 0 6px 20px rgba(29, 29, 31, 0.18);
-    }
     .login-pill:active { transform: scale(0.976); }
     .login-skip {
       margin-top: 2px;
@@ -308,12 +302,6 @@ export function buildLiquidGlassHtml(
         <span>Continue with Google</span>
       </button>
 
-      <button class="login-pill login-pill-apple" id="btnContinueApple" type="button">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="#FFFFFF">
-          <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
-        </svg>
-        <span>Continue with Apple</span>
-      </button>
 
       <button class="login-skip" id="btnSolaceoAccount" type="button">Use Solaceo account or research preview</button>
     </div>
@@ -360,7 +348,6 @@ export function buildLiquidGlassHtml(
       var postCanvas = document.getElementById('postCanvas');
       var loginButtons = document.getElementById('login-buttons');
       var btnContinueGoogle = document.getElementById('btnContinueGoogle');
-      var btnContinueApple = document.getElementById('btnContinueApple');
       var btnSolaceoAccount = document.getElementById('btnSolaceoAccount');
       var tabLoginView = document.getElementById('tabLoginView');
       var tabCompanion = document.getElementById('tabCompanion');
@@ -1125,7 +1112,6 @@ export function buildLiquidGlassHtml(
       }
 
       btnContinueGoogle.addEventListener('click', function (e) { triggerCompanionLaunch('google', e); });
-      btnContinueApple.addEventListener('click', function (e) { triggerCompanionLaunch('apple', e); });
       btnSolaceoAccount.addEventListener('click', function (e) { triggerCompanionLaunch('solaceo', e); });
 
       tabLoginView.addEventListener('click', function (e) {
