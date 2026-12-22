@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import os
+
+from .conversation_engine import TurnResult, run_turn
 from .crisis_resources import format_resources_for_handoff, lookup_resources
 from .input_validation import normalize_message
 from .persona_state import generate_with_persona
 from .persona_state import is_enabled as persona_enabled
-from .provider import generate
+from .provider import dispatch as generate
 from .safety import RESPONSES, Route
 from .safety_pipeline import DEFAULT_PIPELINE
 from .safety_state import SafetyState
@@ -54,10 +57,18 @@ def safety_handoff(
     return response, category
 
 
+def generate_turn(
+    message: str, history: list[dict[str, str]], preferences: str | None
+) -> TurnResult:
+    return run_turn(message, history, preferences, generate=generate)
+
+
 def generate_safe_reply(
     user_text: str, history: list[dict[str, str]] | None = None
 ) -> str:
     """Run provider and output guard after an entry point has completed preflight."""
+    if os.getenv("SOLACEO_CONVERSATION_POLICY") == "1":
+        return generate_turn(user_text, history or [], None).reply
     try:
         normalized_message = normalize_message(user_text)
         if persona_enabled():

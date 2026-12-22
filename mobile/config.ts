@@ -9,6 +9,7 @@ type SignedBundle = {
   history_version: number;
   safety_category: string | null;
   history_signature: string;
+  preferences?: string;
 };
 
 let runtimeMode: ConnectionMode =
@@ -195,8 +196,9 @@ export async function postChatTurn(
     throw new Error("The temporary cloud-session cache is full. Clear an old conversation or restart the app before starting another.");
   }
   const previous = cached?.bundle;
-  const payload: Record<string, unknown> = { message, session_id: sessionId };
+  const payload: Record<string, unknown> = { message, session_id: sessionId, supports_preferences: true, supports_memory: true };
   if (previous) {
+    payload.preferences = previous.preferences;
     payload.history = previous.history;
     payload.history_version = previous.history_version;
     payload.safety_category = previous.safety_category;
@@ -221,6 +223,7 @@ export async function postChatTurn(
   if (!response.ok) throw new Error(data.error || "Cloud Solaceo API unavailable.");
   if (
     data.session_id !== sessionId ||
+    (data.preferences !== undefined && (typeof data.preferences !== "string" || data.preferences.length > 2400 || !/^(?:v1:[01]{2}|v2:[01]{2}:\{.*\})$/.test(data.preferences))) ||
     !Array.isArray(data.history) ||
     !Number.isInteger(data.history_version) ||
     typeof data.history_signature !== "string" ||
@@ -230,6 +233,7 @@ export async function postChatTurn(
   }
   const bundle: SignedBundle = {
     session_id: data.session_id,
+    preferences: data.preferences,
     history: data.history,
     history_version: data.history_version,
     safety_category: typeof data.safety_category === "string" ? data.safety_category : null,

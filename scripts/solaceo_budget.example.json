@@ -1,0 +1,12 @@
+{
+  "max_calls": 100,
+  "max_tokens": 6500000,
+  "input_per_call": 60000,
+  "output_per_call": 250,
+  "max_usd": "10",
+  "rates": {
+    "bedrock": {"model":"EXAMPLE-ONLY", "input_per_million":"1", "output_per_million":"2"},
+    "groq": {"model":"EXAMPLE-ONLY", "input_per_million":"1", "output_per_million":"2"},
+    "gemini": {"model":"EXAMPLE-ONLY", "input_per_million":"1", "output_per_million":"2"}
+  }
+}

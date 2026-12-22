@@ -4,9 +4,10 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import os
 from typing import Any
 
-from .core import generate_safe_reply, safety_handoff
+from .core import generate_safe_reply, generate_turn, safety_handoff
 from .history_signing import (
     HistoryIntegrityError,
     sign_history,
@@ -90,6 +91,7 @@ def _handle_request(event: Any, context: Any) -> dict[str, Any]:
             history,
             history_version=history_version,
             safety_category=safety_category,
+            preferences=request.preferences,
         ):
             return _response(
                 503, {"error": "Conversation integrity protection is unavailable."}
@@ -106,6 +108,9 @@ def _handle_request(event: Any, context: Any) -> dict[str, Any]:
         consume=consume_quota,
         release=release_session_turn,
         generate=generate_safe_reply,
+        engine=generate_turn
+        if os.getenv("SOLACEO_CONVERSATION_POLICY") == "1"
+        else None,
         sign=sign_history,
         commit=commit_session_turn,
     )

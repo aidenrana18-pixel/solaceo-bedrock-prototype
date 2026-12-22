@@ -11,6 +11,7 @@ from importlib import import_module
 from typing import Any, Protocol, cast
 
 from .configuration import load_local_env
+from .conversation_engine import plan_turn, render_reply
 
 load_local_env()
 
@@ -38,6 +39,28 @@ def selected_provider() -> str:
 
 
 def generate(
+    user_text: str,
+    history: list[dict[str, str]] | None = None,
+    *,
+    reference_context: str | None = None,
+    style_note: str | None = None,
+) -> str:
+    """Compatibility entry for callers without a session coordinator."""
+    if os.getenv("SOLACEO_CONVERSATION_POLICY") == "1":
+        return render_reply(
+            dispatch,
+            user_text,
+            history,
+            plan_turn(user_text, history or [], None),
+            reference_context=reference_context,
+            style_note=style_note,
+        )
+    return dispatch(
+        user_text, history, reference_context=reference_context, style_note=style_note
+    )
+
+
+def dispatch(
     user_text: str,
     history: list[dict[str, str]] | None = None,
     *,

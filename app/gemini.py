@@ -11,6 +11,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from .configuration import load_local_env
+from .evaluation_limits import output_limit
 from .provider_messages import attach_untrusted_reference
 from .system_prompt import SYSTEM as SYSTEM  # re-exported for prompt parity checks
 from .system_prompt import SYSTEM_VERSION, system_instruction
@@ -87,12 +88,14 @@ def generate(
     if not api_key:
         raise RuntimeError("Gemini provider is not configured")
     contents = _validate_messages(user_text, history, reference_context)
+    system = system_instruction(style_note)
+    limit = output_limit("gemini", MODEL_ID, [system, contents], 260)
     payload = json.dumps(
         {
-            "systemInstruction": {"parts": [{"text": system_instruction(style_note)}]},
+            "systemInstruction": {"parts": [{"text": system}]},
             "contents": contents,
             "generationConfig": {
-                "maxOutputTokens": 260,
+                "maxOutputTokens": limit,
                 "temperature": 0.1,
                 "topP": 0.8,
             },

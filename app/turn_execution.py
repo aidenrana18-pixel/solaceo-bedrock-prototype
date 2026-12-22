@@ -7,6 +7,7 @@ import secrets
 from collections.abc import Callable
 from typing import Any
 
+from .conversation_engine import TurnResult, bounded_history
 from .request_validation import ChatRequest
 
 LOGGER = logging.getLogger(__name__)
@@ -36,9 +37,7 @@ def _bounded_history(
         {"role": "user", "content": message},
         {"role": "assistant", "content": answer},
     ]
-    while len(updated) > 16 or sum(len(item["content"]) for item in updated) > 8_000:
-        updated = updated[2:]
-    return updated
+    return bounded_history(updated)
 
 
 def _signed_response(
@@ -50,10 +49,13 @@ def _signed_response(
     safety_category: str | None,
     history: list[dict[str, str]],
     sign: Callable[..., str],
+    preferences: str | None,
 ) -> dict[str, Any]:
     updated_history = _bounded_history(history, message, answer)
     next_version = history_version + 1
+    extra = {"preferences": preferences} if preferences is not None else {}
     return {
+        **extra,
         "reply": answer,
         "session_id": session_id,
         "history": updated_history,
@@ -65,6 +67,7 @@ def _signed_response(
             updated_history,
             history_version=next_version,
             safety_category=safety_category,
+            **extra,
         ),
     }
 
@@ -80,6 +83,7 @@ def execute_turn(
     generate: Callable[..., str],
     sign: Callable[..., str],
     commit: Callable[..., bool],
+    engine: Callable[[str, list[dict[str, str]], str | None], TurnResult] | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Run safety, quota, inference and signed-history commit for one turn.
 
@@ -134,8 +138,16 @@ def execute_turn(
                     return 503, {"error": "The prototype is temporarily unavailable."}
                 return 429, {"error": "Request limit reached. Please try again later."}
 
+        preferences = request.preferences
         if handoff is not None:
             answer, next_safety_category = handoff, handoff_category
+        elif engine is not None:
+            result = engine(message, history, preferences)
+            answer = result.reply
+            preferences = result.preferences if request.supports_preferences else None
+            if preferences and not request.supports_memory:
+                preferences = "v1:" + preferences[3:5]
+            next_safety_category = None
         else:
             answer = generate(message, history=history)
             next_safety_category = None
@@ -149,6 +161,7 @@ def execute_turn(
             next_safety_category,
             history,
             sign,
+            preferences,
         )
 
         committed = commit(principal, session_id, history_version, reservation_token)

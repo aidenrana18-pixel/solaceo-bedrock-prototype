@@ -10,6 +10,8 @@ import re
 from functools import lru_cache
 from typing import Any
 
+from .session_context import valid_state
+
 MAX_HISTORY_MESSAGES = 16
 MAX_HISTORY_CHARS = 8_000
 _KEY_ENV = "SOLACEO_HISTORY_SIGNING_KEY"
@@ -83,12 +85,17 @@ _SAFETY_CATEGORIES = frozenset(
 )
 
 
+def valid_preferences(value: object) -> bool:
+    return valid_state(value)
+
+
 def _payload(
     principal: str,
     session_id: str,
     history: list[dict[str, str]],
     history_version: int,
     safety_category: str | None,
+    preferences: str | None = None,
 ) -> bytes:
     if not isinstance(principal, str) or not principal or len(principal) > 256:
         raise HistoryIntegrityError("Authenticated identity is required")
@@ -114,6 +121,11 @@ def _payload(
         "safety_category": safety_category,
         "history": validate_history(history),
     }
+    # Omission preserves the canonical bytes of existing signed sessions.
+    if preferences is not None:
+        if not valid_preferences(preferences):
+            raise HistoryIntegrityError("Invalid conversation preferences")
+        canonical["preferences"] = preferences
     return json.dumps(
         canonical, ensure_ascii=False, sort_keys=True, separators=(",", ":")
     ).encode("utf-8")
@@ -126,8 +138,11 @@ def sign_history(
     *,
     history_version: int = 0,
     safety_category: str | None = None,
+    preferences: str | None = None,
 ) -> str:
-    payload = _payload(principal, session_id, history, history_version, safety_category)
+    payload = _payload(
+        principal, session_id, history, history_version, safety_category, preferences
+    )
     return hmac.new(_key(), payload, hashlib.sha256).hexdigest()
 
 
@@ -139,6 +154,7 @@ def verify_history_signature(
     *,
     history_version: int = 0,
     safety_category: str | None = None,
+    preferences: str | None = None,
 ) -> bool:
     if not isinstance(signature, str) or not re.fullmatch(r"[0-9a-f]{64}", signature):
         return False
@@ -149,6 +165,7 @@ def verify_history_signature(
             history,
             history_version=history_version,
             safety_category=safety_category,
+            preferences=preferences,
         )
     except HistoryIntegrityError:
         return False

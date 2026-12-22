@@ -48,8 +48,9 @@
       if (stale) {
         throw new Error("This cloud conversation is out of date. Select New conversation before continuing.");
       }
-      const payload = { message, session_id: sessionId };
+      const payload = { message, session_id: sessionId, supports_preferences: true, supports_memory: true };
       if (bundle) {
+        payload.preferences = bundle.preferences;
         payload.history = bundle.history;
         payload.history_version = bundle.history_version;
         payload.safety_category = bundle.safety_category;
@@ -74,6 +75,7 @@
       if (!response.ok) throw new Error(data.error || "Cloud Solaceo API unavailable.");
       if (
         data.session_id !== sessionId ||
+        (data.preferences !== undefined && (typeof data.preferences !== "string" || data.preferences.length > 2400 || !/^(?:v1:[01]{2}|v2:[01]{2}:\{.*\})$/.test(data.preferences))) ||
         !Array.isArray(data.history) ||
         !Number.isInteger(data.history_version) ||
         typeof data.history_signature !== "string" ||
@@ -82,6 +84,7 @@
         throw new Error("Cloud API returned an invalid signed-session response. This turn was not continued.");
       }
       bundle = {
+        preferences: data.preferences,
         history: data.history,
         history_version: data.history_version,
         safety_category: typeof data.safety_category === "string" ? data.safety_category : null,

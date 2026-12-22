@@ -109,6 +109,8 @@ def load_model(
         getattr(encoder, "get_embedding_dimension", None)
         or encoder.get_sentence_embedding_dimension
     )()
+    if not isinstance(dim, int) or dim <= 0:
+        raise ValueError("Invalid safety encoder dimension")
     head = torch.nn.Linear(dim, len(labels))
     head.load_state_dict(
         torch.load(model_dir / "head.pt", map_location="cpu", weights_only=True)

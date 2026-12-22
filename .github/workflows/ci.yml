@@ -27,6 +27,8 @@ jobs:
       - run: coverage run --branch -m pytest -q
       - run: coverage report --include='app/*' --fail-under=90
       - run: python -m unittest discover -s tests -v
+      - name: Check synthetic Hazel routing without inference
+        run: python -m scripts.hazel_review evaluation_runs/ci-hazel --split development
       - run: python tests/run_adversarial.py
       - run: python tests/run_model_eval.py
       - run: python tests/run_quality_review.py

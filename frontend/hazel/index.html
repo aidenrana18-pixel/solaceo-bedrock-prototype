@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solaceo Squirrel</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: #fafafa; color: #111;
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    padding: 40px 20px 32px;
+  }
+  #scene { width: 440px; height: 440px; max-width: 86vw; max-height: 86vw; flex-shrink: 0; }
+  #scene canvas { display: block; width: 100% !important; height: 100% !important; }
+  h1 { font-weight: 400; font-size: 34px; letter-spacing: -.01em; margin: 18px 0 30px; text-align: center; }
+  .msgs { width: min(760px, 100%); display: flex; flex-direction: column; gap: 12px; margin: 6px 0 22px; }
+  .msgs:empty { display: none; }
+  .msg { max-width: 80%; padding: 11px 16px; border-radius: 20px; line-height: 1.5; font-size: 15.5px; white-space: pre-wrap; }
+  .msg.user { align-self: flex-end; background: #ececec; }
+  .msg.bot { align-self: flex-start; padding-left: 2px; }
+  .msg.bot.pending::after { content: "●"; font-size: 11px; margin-left: 4px; color: #999; animation: pulse .8s infinite; }
+  @keyframes pulse { 50% { opacity: .2; } }
+  form { width: min(1040px, 100%); display: flex; align-items: center; gap: 14px; background: #fff;
+    border: 1px solid #ddd; border-radius: 999px; padding: 10px 12px 10px 24px; box-shadow: 0 2px 10px rgba(0,0,0,.04); }
+  form .plus { font-size: 28px; font-weight: 300; color: #222; line-height: 1; }
+  input { min-width: 0; flex: 1; border: 0; outline: none; font: inherit; font-size: 18px; background: transparent; color: #111; padding: 10px 0; }
+  input::placeholder { color: #8a8a8a; }
+  button { width: 46px; height: 46px; border: 0; border-radius: 50%; background: #111; color: #fff; cursor: pointer;
+    display: grid; place-items: center; }
+  button svg { width: 20px; height: 20px; }
+  .chip { margin-top: 18px; border: 1px solid #d6d6d6; border-radius: 999px; padding: 12px 22px; font-size: 16px;
+    font-weight: 500; background: transparent; width: auto; height: auto; color: #111; }
+  .chip:hover { background: #f0f0f0; }
+  form button.plus { background: transparent; width: auto; height: auto; padding: 0; display: inline; font-family: inherit; }
+  dialog { width: min(380px, 90vw); border: 1px solid #ddd; border-radius: 22px; padding: 24px; color: #111; }
+  dialog::backdrop { background: #0002; }
+  dialog button, .retry { display: inline-block; width: auto; height: auto; padding: 9px 13px; margin: 4px 2px; background: #eee; color: #111; font: inherit; font-size: 14px; }
+  dialog p { font-size: 14px; line-height: 1.5; }
+  .msg { overflow-wrap: anywhere; }
+  .pending[role=button] { cursor: pointer; }
+  .reduced .pending::after { animation: none; }
+</style>
+</head>
+<body>
+  <div id="scene" aria-label="A squirrel beside a tree"></div>
+  <h1 id="greet">Where should we begin?</h1>
+  <div class="msgs" id="msgs"></div>
+  <form id="form" autocomplete="off">
+    <button type="button" class="plus" aria-haspopup="dialog" aria-label="Conversation options">+</button>
+    <input id="q" placeholder="Ask Solaceo" aria-label="Ask Solaceo">
+    <button type="submit" aria-label="Send">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+    </button>
+  </form>
+  <button class="chip" id="chip" type="button">What can you do?</button>
+
+<dialog id="options" aria-labelledby="optionsTitle">
+  <strong id="optionsTitle">Conversation options</strong>
+  <p>Choose a preference to add to your message. Review it before sending.</p>
+  <div id="choices"></div>
+  <p><label><input type="checkbox" id="motion"> Reduce motion and show replies instantly</label></p>
+  <p>Research preview · Use fictional examples only. Earlier messages and selected details may be sent to the AI during this chat. A new chat starts with fresh context. Active safety support can continue across chats.</p>
+  <button id="fresh">New chat</button>
+  <button id="closeOptions">Done</button>
+</dialog>
+<script src="vendor/three.min.js"></script>
+<script>
+// Kept in memory only: a reload or a new tab starts a fresh conversation.
+// The server keeps any active safety handoff for this browser regardless.
+const conversationId = Array.from(crypto.getRandomValues(new Uint8Array(24)),
+  b => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"[b & 63]).join("");
+function withPrevious(payload, prior) {
+  if (prior && prior.length <= 4000) {
+    const full = {...payload, previous:prior};
+    if (new TextEncoder().encode(JSON.stringify(full)).length <= 8000) return full;
+  }
+  return payload;
+}
+async function getReply(q, prior) {
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST", credentials: "same-origin", cache: "no-store",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(withPrevious({message: q, conversation_id: conversationId}, prior)), signal: AbortSignal.timeout(100000)
+    });
+    if (response.status === 413) return {error: "Please shorten your message and try again."};
+    if (response.status === 429) return {error: "Too many messages at once. Wait a moment before trying again."};
+    if (response.status === 403) return {error: "This preview cannot send messages right now. Check which launcher is running."};
+    if (response.status === 503) return {error: "The service is temporarily unavailable. Your message is available to edit."};
+    const result = await response.json();
+    if (response.ok && typeof result.reply === "string" && result.reply.trim()) return result;
+  } catch (error) {
+    if (error.name === "TimeoutError" || error.name === "AbortError") {
+      return {error: "The reply timed out. Your message may have been received. Check before resending."};
+    }
+    // Never forward a failed turn to a different service.
+  }
+  return {error: "I couldn't get a reply from the local service. Please try again."};
+}
+
+/* =========================================================
+   3D scene
+   ========================================================= */
+const host = document.getElementById("scene");
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+host.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+camera.position.set(0, 2.5, 9.8);
+camera.lookAt(0, 1.32, 0);
+
+// soft studio light
+scene.add(new THREE.HemisphereLight(0xfff6ea, 0xb9c7d6, 1.25));
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.1);
+sun.position.set(3, 6, 4);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -3; sun.shadow.camera.right = 3;
+sun.shadow.camera.top = 4; sun.shadow.camera.bottom = -2;
+sun.shadow.radius = 6; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
+scene.add(sun);
+const rim = new THREE.DirectionalLight(0xdfe9ff, 0.9);
+rim.position.set(-4, 3, -3);
+scene.add(rim);
+
+const world = new THREE.Group();
+scene.add(world);
+
+const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
+const fur = (color, sheen) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.9, sheen: 1, sheenRoughness: 0.5, sheenColor: new THREE.Color(sheen) });
+function ball(r, m, seg = 32) {
+  const g = new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.round(seg * 0.75)), m);
+  g.castShadow = true; g.receiveShadow = true; return g;
+}
+
+/* ---- floating grass island ---- */
+const island = new THREE.Group();
+world.add(island);
+const islandTop = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.7, 0.16, 64), mat(0x9ccc6a));
+islandTop.position.y = -0.08; islandTop.receiveShadow = true; island.add(islandTop);
+const lip = new THREE.Mesh(new THREE.TorusGeometry(1.72, 0.08, 16, 64), mat(0x9ccc6a));
+lip.rotation.x = Math.PI / 2; lip.position.y = -0.02; lip.receiveShadow = true; island.add(lip);
+const soil = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.15, 0.55, 64), mat(0xa77a55));
+soil.position.y = -0.43; island.add(soil);
+const soil2 = new THREE.Mesh(new THREE.SphereGeometry(1.15, 48, 24, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0x8f6646));
+soil2.scale.y = 0.45; soil2.position.y = -0.7; island.add(soil2);
+
+// little details: mushrooms, acorns, pebbles, grass tufts
+function mushroom(x, z, s) {
+  const g = new THREE.Group();
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.16, 16), mat(0xf6eee2));
+  stem.position.y = 0.08; stem.castShadow = true; g.add(stem);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xe2665a, { roughness: 0.5 }));
+  cap.position.y = 0.15; cap.castShadow = true; g.add(cap);
+  [[0.05, 0.25, 0.06], [-0.06, 0.24, 0.03], [0.0, 0.27, -0.06]].forEach(([a, b, c]) => {
+    const d = ball(0.022, mat(0xffffff), 10); d.position.set(a, b, c); g.add(d);
+  });
+  g.position.set(x, 0, z); g.scale.setScalar(s); island.add(g);
+}
+mushroom(-1.05, 0.55, 1); mushroom(-1.25, 0.25, 0.7); mushroom(1.15, -0.55, 0.8);
+
+function acorn(x, z, rot) {
+  const g = new THREE.Group();
+  const nut = ball(0.075, mat(0xc98a4b, { roughness: 0.45 }), 20); nut.scale.y = 1.2; nut.position.y = 0.08; g.add(nut);
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.082, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(0x7a5434));
+  cap.position.y = 0.11; cap.castShadow = true; g.add(cap);
+  const st = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.012, 0.05, 8), mat(0x6b4a2f)); st.position.y = 0.2; g.add(st);
+  g.position.set(x, 0, z); g.rotation.z = rot; island.add(g);
+}
+acorn(1.0, 0.75, 0.3); acorn(1.18, 0.62, -0.5);
+
+const grassMat = mat(0x7fb653);
+for (let i = 0; i < 26; i++) {
+  const a = Math.random() * Math.PI * 2, r = 0.5 + Math.random() * 1.1;
+  const blade = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.16 + Math.random() * 0.1, 5), grassMat);
+  blade.position.set(Math.cos(a) * r, 0.07, Math.sin(a) * r);
+  blade.rotation.set((Math.random() - .5) * .5, 0, (Math.random() - .5) * .5);
+  blade.castShadow = true; island.add(blade);
+}
+[[0.55, 0.9], [-0.6, 0.95], [1.4, 0.1]].forEach(([x, z]) => {
+  const p = ball(0.06 + Math.random() * 0.04, mat(0xc9c4bb, { roughness: 0.6 }), 16); p.scale.y = 0.6; p.position.set(x, 0.02, z); island.add(p);
+});
+
+/* ---- tree ---- */
+const TRUNK = new THREE.Vector3(-0.45, 0, -0.25);
+const bark = mat(0x8a5f43, { roughness: 0.95 });
+const tree = new THREE.Group(); tree.position.copy(TRUNK); world.add(tree);
+
+// gently curved, tapered trunk
+const trunkCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, -0.05, 0), new THREE.Vector3(0.04, 0.7, 0), new THREE.Vector3(-0.04, 1.5, 0), new THREE.Vector3(0.02, 2.25, 0)
+]);
+const trunkGeo = new THREE.TubeGeometry(trunkCurve, 40, 1, 24, false);
+{
+  const pos = trunkGeo.attributes.position, tmp = new THREE.Vector3();
+  const segs = 40, radial = 24;
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs, c = trunkCurve.getPointAt(t), r = 0.27 - 0.13 * t + (t < 0.08 ? (0.08 - t) * 1.6 : 0);
+    for (let j = 0; j <= radial; j++) {
+      const k = i * (radial + 1) + j;
+      tmp.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r).add(c);
+      pos.setXYZ(k, tmp.x, tmp.y, tmp.z);
+    }
+  }
+  trunkGeo.computeVertexNormals();
+}
+const trunk = new THREE.Mesh(trunkGeo, bark); trunk.castShadow = true; trunk.receiveShadow = true; tree.add(trunk);
+for (let i = 0; i < 4; i++) {
+  const root = ball(0.15, bark, 20); const a = i * Math.PI / 2 + 0.4;
+  root.scale.set(1.5, 0.5, 0.8); root.position.set(Math.cos(a) * 0.24, 0.03, Math.sin(a) * 0.24); root.rotation.y = -a; tree.add(root);
+}
+
+// the branch she sits on (world space)
+const BR_A = new THREE.Vector3(-0.35, 1.2, -0.12);
+const BR_B = new THREE.Vector3(0.62, 1.34, 0.78);
+const BR_R = 0.1;
+{
+  const len = BR_A.distanceTo(BR_B);
+  const br = new THREE.Mesh(new THREE.CapsuleGeometry(BR_R, len, 8, 20), bark);
+  br.position.copy(BR_A).add(BR_B).multiplyScalar(0.5);
+  br.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), BR_B.clone().sub(BR_A).normalize());
+  br.castShadow = true; br.receiveShadow = true; world.add(br);
+  const tip = BR_B.clone().add(BR_B.clone().sub(BR_A).normalize().multiplyScalar(0.12));
+  [[0, 0.06, 0, 0.16], [0.1, 0.12, -0.06, 0.12], [0.02, 0.16, 0.1, 0.11]].forEach(([x, y, z, r]) => {
+    const l = ball(r, mat(0x8cc45a), 20); l.position.copy(tip).add(new THREE.Vector3(x, y, z)); world.add(l);
+  });
+}
+{
+  const a = new THREE.Vector3(-0.5, 1.55, -0.25), b = new THREE.Vector3(-1.1, 1.95, 0.0);
+  const br = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, a.distanceTo(b), 8, 16), bark);
+  br.position.copy(a).add(b).multiplyScalar(0.5);
+  br.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  br.castShadow = true; world.add(br);
+}
+
+// canopy: soft clustered puffs
+const leafCols = [0x6fae4a, 0x7dbb52, 0x8cc65e, 0x63a144, 0x9ad16a];
+const canopy = new THREE.Group(); canopy.position.set(-0.45, 2.7, -0.25); world.add(canopy);
+const puffs = [
+  [0, 0.1, 0, 0.78], [0.62, -0.12, 0.12, 0.58], [-0.65, -0.08, 0.1, 0.6], [0.25, 0.48, -0.1, 0.55],
+  [-0.3, 0.5, 0.05, 0.55], [0.1, -0.25, 0.55, 0.52], [-0.45, -0.3, 0.45, 0.45], [0.55, -0.35, 0.45, 0.42],
+  [0.95, -0.35, -0.15, 0.42], [-0.98, -0.3, -0.1, 0.42], [0, -0.2, -0.55, 0.55], [0.05, 0.85, 0, 0.38]
+];
+const puffMeshes = [];
+puffs.forEach(([x, y, z, r], i) => {
+  const m = ball(r, mat(leafCols[i % leafCols.length], { roughness: 0.75 }), 40);
+  m.position.set(x, y, z); canopy.add(m); puffMeshes.push({ m, base: m.position.clone(), ph: Math.random() * 6 });
+});
+[[0.45, -0.55, 0.55], [-0.6, -0.5, 0.52], [0.15, -0.6, 0.85], [0.95, -0.5, 0.2], [-0.15, 0.3, 0.75]].forEach(([x, y, z]) => {
+  const b = ball(0.06, mat(0xe35b4f, { roughness: 0.35 }), 16); b.position.set(x, y, z); canopy.add(b);
+});
+
+// falling leaves
+const leaves = [];
+for (let i = 0; i < 3; i++) {
+  const lm = new THREE.MeshStandardMaterial({ color: leafCols[i + 1], roughness: 0.7, transparent: true, side: THREE.DoubleSide });
+  const l = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), lm); l.scale.set(1, 0.18, 0.6);
+  world.add(l); leaves.push({ l, t: 0, x: 0, z: 0 });
+}
+function resetLeaf(o) { o.t = 0; o.x = -0.45 + (Math.random() - .5) * 1.8; o.z = -0.25 + Math.random() * 0.8; }
+leaves.forEach(resetLeaf); leaves.forEach((o, i) => o.t = i * 2.4);
+
+/* ---- laptop ---- */
+const laptop = new THREE.Group();
+{
+  const shell = mat(0xd9dde2, { roughness: 0.35, metalness: 0.6 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.022, 0.24), shell); base.position.y = 0.011; base.castShadow = true; laptop.add(base);
+  const keys = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.12), mat(0x5f646b));
+  keys.rotation.x = -Math.PI / 2; keys.position.set(0, 0.0225, 0.02); laptop.add(keys);
+  const hinge = new THREE.Group(); hinge.position.set(0, 0.022, -0.12); laptop.add(hinge);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.016, 0.24), shell); lid.position.set(0, 0.008, 0.12); lid.castShadow = true; hinge.add(lid);
+  const scrCanvas = document.createElement("canvas"); scrCanvas.width = 256; scrCanvas.height = 180;
+  const scrTex = new THREE.CanvasTexture(scrCanvas); scrTex.colorSpace = THREE.SRGBColorSpace;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.2), new THREE.MeshBasicMaterial({ map: scrTex }));
+  screen.rotation.x = Math.PI / 2; screen.position.set(0, -0.0005, 0.12); hinge.add(screen);
+  laptop.userData = { hinge, scrCanvas, scrTex };
+}
+laptop.scale.setScalar(0.001); laptop.visible = false;
+world.add(laptop);
+const LINE_W = [170, 140, 185, 120, 160, 100];
+let lastLines = -1, lastCursor;
+function drawScreen(lines, cursorOn) {
+  if (lines === lastLines && cursorOn === lastCursor) return;
+  lastLines = lines;
+  lastCursor = cursorOn;
+  const { scrCanvas: c, scrTex } = laptop.userData, g = c.getContext("2d");
+  g.fillStyle = "#f6f2ea"; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = "#4E7A66"; g.beginPath(); g.arc(28, 26, 10, 0, 7); g.fill();
+  g.fillStyle = "#c9c2b6"; g.fillRect(46, 21, 70, 10);
+  for (let i = 0; i < lines; i++) { g.fillStyle = "#3b4a4d"; g.fillRect(20, 56 + i * 20, LINE_W[i % 6], 9); }
+  if (cursorOn && lines < 6) { g.fillStyle = "#4E7A66"; g.fillRect(20, 54 + lines * 20, 6, 13); }
+  scrTex.needsUpdate = true;
+}
+drawScreen(0, true);
+
+/* ---- the squirrel ---- */
+const SQ = new THREE.Group();        // position + facing
+const body = new THREE.Group();      // lean / hop / breathe
+SQ.add(body); world.add(SQ);
+SQ.scale.setScalar(0.47);
+
+const coat = fur(0xc77d45, 0xffd2a8);
+const coatDark = fur(0xa9643a, 0xffc79a);
+const cream = fur(0xfaecd8, 0xffffff);
+const pink = mat(0xf2a3a3, { roughness: 0.6 });
+
+const torso = ball(0.5, coat); torso.scale.set(0.9, 1.0, 0.85); torso.position.y = 0.55; body.add(torso);
+const belly = ball(0.36, cream); belly.scale.set(0.95, 1.15, 0.6); belly.position.set(0, 0.52, 0.27); body.add(belly);
+
+[-1, 1].forEach(s => {
+  const haunch = ball(0.26, coat); haunch.scale.set(0.8, 0.9, 1.05); haunch.position.set(0.3 * s, 0.25, 0.02); body.add(haunch);
+  const foot = ball(0.13, coatDark); foot.scale.set(0.8, 0.45, 1.5); foot.position.set(0.25 * s, 0.05, 0.2); body.add(foot);
+});
+
+const arms = [];
+[-1, 1].forEach(s => {
+  const pivot = new THREE.Group(); pivot.position.set(0.24 * s, 0.82, 0.22); body.add(pivot);
+  const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.22, 6, 14), coat); arm.castShadow = true;
+  arm.position.set(0, -0.14, 0.02); arm.rotation.x = 0.25; pivot.add(arm);
+  const paw = ball(0.085, coatDark, 16); paw.position.set(0, -0.3, 0.07); pivot.add(paw);
+  pivot.rotation.x = -0.55; pivot.rotation.z = 0.12 * s;
+  arms.push(pivot);
+});
+
+const head = new THREE.Group(); head.position.set(0, 1.2, 0.05); body.add(head);
+const skull = ball(0.5, coat); skull.scale.set(1.08, 0.95, 0.95); head.add(skull);
+const face = ball(0.33, cream); face.scale.set(1.15, 0.75, 0.7); face.position.set(0, -0.15, 0.26); head.add(face);
+const muzzle = ball(0.17, cream); muzzle.scale.set(1.2, 0.85, 0.9); muzzle.position.set(0, -0.12, 0.42); head.add(muzzle);
+const nose = ball(0.055, mat(0x4a2e28, { roughness: 0.3 }), 16); nose.scale.set(1.3, 0.9, 1); nose.position.set(0, -0.05, 0.57); head.add(nose);
+const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.01, 8, 16, Math.PI), mat(0x4a2e28));
+mouth.position.set(0, -0.15, 0.56); mouth.rotation.z = Math.PI; head.add(mouth);
+
+const eyes = [];
+[-1, 1].forEach(s => {
+  const e = new THREE.Group(); e.position.set(0.2 * s, 0.05, 0.4); head.add(e);
+  const eb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 18), new THREE.MeshPhysicalMaterial({ color: 0x1a1210, roughness: 0.15, clearcoat: 1 }));
+  eb.scale.set(0.9, 1.1, 0.6); e.add(eb);
+  const hi = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  hi.position.set(0.02, 0.045, 0.05); e.add(hi);
+  const hi2 = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  hi2.position.set(-0.03, -0.04, 0.055); e.add(hi2);
+  eyes.push(e);
+  const blush = new THREE.Mesh(new THREE.CircleGeometry(0.075, 24), new THREE.MeshBasicMaterial({ color: 0xff8f8f, transparent: true, opacity: 0.45 }));
+  blush.position.set(0.32 * s, -0.12, 0.38); blush.rotation.y = 0.55 * s; head.add(blush);
+});
+
+const ears = [];
+[-1, 1].forEach(s => {
+  const ear = new THREE.Group(); ear.position.set(0.27 * s, 0.38, -0.02); ear.rotation.z = -0.3 * s; head.add(ear);
+  const outer = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.32, 20), coat); outer.position.y = 0.14; outer.scale.z = 0.55; outer.castShadow = true; ear.add(outer);
+  const inner = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 16), pink); inner.position.set(0, 0.11, 0.045); inner.scale.z = 0.4; ear.add(inner);
+  const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.12, 8), coatDark); tuft.position.y = 0.33; ear.add(tuft);
+  ears.push(ear);
+});
+
+// big fluffy tail
+const tailCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, 0.25, -0.38), new THREE.Vector3(0, 0.45, -0.78), new THREE.Vector3(0, 0.95, -0.9),
+  new THREE.Vector3(0, 1.45, -0.75), new THREE.Vector3(0, 1.75, -0.45), new THREE.Vector3(0, 1.78, -0.18)
+]);
+const tail = []; const TN = 16;
+for (let i = 0; i < TN; i++) {
+  const t = i / (TN - 1);
+  const r = 0.2 + Math.sin(Math.min(t * 1.15, 1) * Math.PI) * 0.2 + (t > 0.85 ? -0.05 : 0);
+  const m = ball(r, t > 0.82 ? fur(0xe0a36a, 0xffe2c4) : coat, 24);
+  const p = tailCurve.getPointAt(t);
+  p.add(new THREE.Vector3((Math.random() - .5) * 0.06, (Math.random() - .5) * 0.05, (Math.random() - .5) * 0.05));
+  body.add(m); tail.push({ m, p, t });
+}
+
+/* ---- key places (world space) ---- */
+const branchPoint = t => BR_A.clone().lerp(BR_B, t).add(new THREE.Vector3(0, BR_R * 0.9, 0));
+const brDir = BR_B.clone().sub(BR_A).setY(0).normalize();
+const SEAT = branchPoint(0.38);
+const LAPTOP_AT = branchPoint(0.66);
+const SEAT_YAW = Math.atan2(brDir.x, brDir.z);
+laptop.position.copy(LAPTOP_AT);
+laptop.rotation.y = Math.atan2(-brDir.x, -brDir.z);
+
+const GROUND = new THREE.Vector3(0.7, 0, 0.5);
+const GROUND_YAW = -0.6;
+const CLIMB_ANGLE = Math.PI * 0.28;
+const CLIMB_BASE = new THREE.Vector3(TRUNK.x + Math.sin(CLIMB_ANGLE) * 0.5, 0, TRUNK.z + Math.cos(CLIMB_ANGLE) * 0.5);
+const CLIMB_YAW = CLIMB_ANGLE + Math.PI;
+
+SQ.position.copy(GROUND); SQ.rotation.y = GROUND_YAW;
+
+/* =========================================================
+   Animation helpers
+   ========================================================= */
+const motion = document.getElementById("motion");
+motion.checked = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function setMotion() { document.body.classList.toggle("reduced", motion.checked); }
+motion.addEventListener("change", setMotion);
+setMotion();
+const tweens = [];
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+function tween(ms, fn) {
+  if (motion.checked) { fn(1); requestFrame(); return Promise.resolve(); }
+  return new Promise(res => {
+    tweens.push({ start: performance.now(), ms, fn, res });
+    requestFrame();
+  });
+}
+function lerpAngle(a, b, t) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
+
+let state = "idle";          // idle | hop | climb | type
+let where = "ground";
+
+async function turnTo(yaw, ms = 350) { const a = SQ.rotation.y; await tween(ms, e => SQ.rotation.y = lerpAngle(a, yaw, ease(e))); }
+async function hopTo(p, yaw, ms = 520, h = 0.28) {
+  const a = SQ.position.clone(), ya = SQ.rotation.y; state = "hop";
+  await tween(ms, e => {
+    const k = ease(e);
+    SQ.position.lerpVectors(a, p, k); SQ.position.y += Math.sin(Math.PI * e) * h;
+    if (yaw !== undefined) SQ.rotation.y = lerpAngle(ya, yaw, k);
+  });
+}
+async function climb(fromY, toY, ms) {
+  state = "climb";
+  const a = SQ.position.clone();
+  await tween(ms, e => { SQ.position.set(a.x, fromY + (toY - fromY) * e, a.z); });
+}
+
+async function climbUp() {
+  await turnTo(Math.atan2(CLIMB_BASE.x - SQ.position.x, CLIMB_BASE.z - SQ.position.z));
+  await hopTo(CLIMB_BASE, CLIMB_YAW, 480, 0.2);
+  await climb(0, SEAT.y - 0.1, 1700);
+  await hopTo(SEAT, SEAT_YAW, 520, 0.22);
+  state = "idle";
+  laptop.visible = true;
+  await tween(380, e => laptop.scale.setScalar(0.001 + 1.2 * (1 - Math.pow(1 - e, 3)) * (1 + 0.15 * Math.sin(e * Math.PI))));
+  await tween(520, e => laptop.userData.hinge.rotation.x = -1.95 * ease(e));
+  where = "branch";
+}
+async function climbDown() {
+  state = "idle";
+  await tween(420, e => laptop.userData.hinge.rotation.x = -1.95 * (1 - ease(e)));
+  await tween(260, e => laptop.scale.setScalar(Math.max(0.001, 1.2 * (1 - e))));
+  laptop.visible = false;
+  await hopTo(new THREE.Vector3(CLIMB_BASE.x, SEAT.y - 0.1, CLIMB_BASE.z), CLIMB_YAW, 480, 0.15);
+  await climb(SEAT.y - 0.1, 0, 1300);
+  await hopTo(GROUND, GROUND_YAW, 560, 0.3);
+  state = "idle"; where = "ground";
+}
+
+/* =========================================================
+   Render loop
+   ========================================================= */
+let mouseX = 0, mouseY = 0, typedLines = 0, nextBlink = 2;
+window.addEventListener("pointermove", e => { mouseX = e.clientX / innerWidth - 0.5; mouseY = e.clientY / innerHeight - 0.5; });
+
+// A static reduced-motion scene needs a single frame on resize or state change.
+let framePending = false, sceneVisible = true, contextLost = false;
+if ("IntersectionObserver" in window) {
+  new IntersectionObserver(([entry]) => {
+    sceneVisible = entry.isIntersecting;
+    if (sceneVisible) requestFrame();
+  }).observe(host);
+}
+renderer.domElement.addEventListener("webglcontextlost", () => { contextLost = true; });
+function requestFrame() {
+  if (framePending || document.hidden || !sceneVisible || contextLost) return;
+  framePending = true;
+  requestAnimationFrame(frame);
+}
+motion.addEventListener("change", requestFrame);
+document.addEventListener("visibilitychange", requestFrame);
+renderer.domElement.addEventListener("webglcontextrestored", () => { contextLost = false; requestFrame(); });
+function resize() {
+  const w = host.clientWidth, h = host.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); requestFrame();
+}
+new ResizeObserver(resize).observe(host); resize();
+
+const clock = new THREE.Clock();
+let last = 0;
+function frame() {
+  framePending = false;
+  if (document.hidden || !sceneVisible || contextLost) return;
+  const t = clock.getElapsedTime(), now = performance.now(), dt = Math.min(0.05, t - last); last = t;
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const tw = tweens[i], e = motion.checked ? 1 : Math.min(1, (now - tw.start) / tw.ms);
+    tw.fn(e); if (e >= 1) { tweens.splice(i, 1); tw.res(); }
+  }
+
+  if (motion.checked) {
+    renderer.render(scene, camera);
+    return;
+  }
+  world.position.y = Math.sin(t * 0.9) * 0.05;
+  world.rotation.y += ((Math.sin(t * 0.25) * 0.22 + mouseX * 0.5) - world.rotation.y) * 0.04;
+  world.rotation.x += ((mouseY * 0.08) - world.rotation.x) * 0.04;
+
+  puffMeshes.forEach(({ m, base, ph }) => { m.position.y = base.y + Math.sin(t * 1.2 + ph) * 0.012; m.scale.setScalar(1 + Math.sin(t * 1.1 + ph) * 0.012); });
+
+  leaves.forEach(o => {
+    o.t += dt; const y = 2.0 - o.t * 0.32;
+    o.l.position.set(o.x + Math.sin(o.t * 2) * 0.2, y, o.z + Math.cos(o.t * 1.6) * 0.1);
+    o.l.rotation.set(Math.sin(o.t * 3) * 0.8, o.t, Math.cos(o.t * 2.5) * 0.6);
+    o.l.material.opacity = Math.min(1, o.t * 2, Math.max(0, y * 3));
+    if (y < 0.02) resetLeaf(o);
+  });
+
+  const breathe = 1 + Math.sin(t * 2.4) * 0.02;
+  body.position.set(0, 0, 0); body.rotation.set(0, 0, 0);
+  torso.scale.set(0.9 * breathe, 1.0 / breathe * 1.02, 0.85 * breathe);
+  head.rotation.set(0, 0, 0);
+  let tailAmp = 0.06, tailSpd = 1.6;
+
+  if (state === "idle") {
+    head.rotation.z = Math.sin(t * 0.7) * 0.08;
+    head.rotation.y = Math.sin(t * 0.45) * 0.25 + mouseX * 0.4;
+    head.rotation.x = mouseY * 0.25;
+    arms.forEach((a, i) => { a.rotation.x = -0.55 + Math.sin(t * 2 + i) * 0.04; });
+  } else if (state === "hop") {
+    body.rotation.x = 0.15;
+    tailAmp = 0.12; tailSpd = 6;
+  } else if (state === "climb") {
+    const c = t * 14;
+    body.rotation.x = 0.35;
+    body.position.y = Math.abs(Math.sin(c)) * 0.12;
+    body.position.z = 0.04;
+    arms[0].rotation.x = -1.6 + Math.sin(c) * 0.6; arms[1].rotation.x = -1.6 - Math.sin(c) * 0.6;
+    head.rotation.x = -0.25;
+    tailAmp = 0.14; tailSpd = 14;
+  } else if (state === "type") {
+    head.rotation.x = 0.28 + Math.sin(t * 5) * 0.03;
+    head.rotation.z = Math.sin(t * 1.3) * 0.05;
+    body.rotation.x = 0.08;
+    arms[0].rotation.x = -1.05 + Math.max(0, Math.sin(t * 22)) * 0.22;
+    arms[1].rotation.x = -1.05 + Math.max(0, Math.sin(t * 22 + Math.PI)) * 0.22;
+  }
+
+  tail.forEach(({ m, p, t: k }, i) => {
+    const w = Math.sin(t * tailSpd - i * 0.35) * tailAmp * (0.3 + k * 1.6);
+    m.position.set(p.x + w, p.y + Math.sin(t * tailSpd * 0.5 - i * 0.3) * 0.02 * k, p.z);
+  });
+
+  ears.forEach((e, i) => { const tw = Math.max(0, Math.sin(t * 0.8 + i * 2.3) - 0.96) * 12; e.rotation.x = -tw * 0.3; });
+
+  if (t > nextBlink) nextBlink = t + 2.5 + Math.random() * 3;
+  const bl = nextBlink - t < 0.13 ? 0.12 : 1;
+  eyes.forEach(e => e.scale.y += (bl - e.scale.y) * 0.5);
+
+  if (state === "type") drawScreen(typedLines, Math.floor(t * 3) % 2 === 0);
+
+  renderer.render(scene, camera);
+  requestFrame();
+}
+requestFrame();
+
+/* =========================================================
+   Chat
+   ========================================================= */
+const msgs = document.getElementById("msgs");
+const form = document.getElementById("form");
+const input = document.getElementById("q");
+const options = document.getElementById("options");
+const choices = document.getElementById("choices");
+document.querySelector(".plus").onclick = () => options.showModal();
+document.getElementById("closeOptions").onclick = () => options.close();
+for (const cue of ["Just listen", "No more questions", "You can ask questions", "Help me understand", "Be honest with me", "Be gentle", "Keep it short", "Go into detail", "Talk it through with me", "Help me solve this", "Normal style", "New topic"]) {
+  const button = document.createElement("button");
+  button.textContent = cue;
+  button.onclick = () => {
+    input.value = cue + ". " + input.value;
+    options.close();
+    input.focus();
+  };
+  choices.appendChild(button);
+}
+
+function addMsg(text, who) {
+  const el = document.createElement("div");
+  el.className = "msg " + who;
+  el.textContent = text;
+  msgs.appendChild(el);
+  el.scrollIntoView({block:"nearest", behavior: motion.checked ? "instant" : "smooth"});
+  return el;
+}
+
+// Movement and delivery are independent. Animation never blocks a response.
+let movement = Promise.resolve(), restTimer, inFlight = 0, current = null;
+function sit() {
+  clearTimeout(restTimer);
+  movement = movement.then(async () => {
+    if (where !== "branch" && !motion.checked) await climbUp();
+    if (current && where === "branch") state = "type";
+  });
+}
+function rest() {
+  if (inFlight || current) return;
+  clearTimeout(restTimer);
+  restTimer = setTimeout(() => {
+    movement = movement.then(async () => {
+      if (!inFlight && !current && where === "branch") await climbDown();
+    });
+  }, 30000);
+}
+function finish(discard = false) {
+  if (!current) return;
+  const {bubble, reply, timer} = current;
+  clearTimeout(timer);
+  current = null;
+  if (discard) bubble.remove();
+  else {
+    bubble.textContent = reply;
+    bubble.classList.remove("pending");
+    for (const key of ["role","tabindex","aria-label"]) bubble.removeAttribute(key);
+    bubble.onclick = bubble.onkeydown = null;
+  }
+  if (state === "type") state = "idle";
+  rest();
+}
+motion.addEventListener("change", () => { if (motion.checked) finish(); });
+function display(bubble, reply, instant) {
+  finish();
+  current = {bubble, reply};
+  if (motion.checked || instant) return finish();
+  if (where === "branch") state = "type";
+  bubble.setAttribute("role","button");
+  bubble.setAttribute("aria-label","Show complete reply");
+  bubble.tabIndex = 0;
+  bubble.onclick = () => finish();
+  bubble.onkeydown = event => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); finish(); }
+  };
+  const chars = typeof Intl.Segmenter === "function"
+    ? Array.from(new Intl.Segmenter(undefined, {granularity:"grapheme"}).segment(reply), part => part.segment)
+    : Array.from(reply);
+  const content = document.createTextNode("");
+  bubble.replaceChildren(content);
+  let shown = 0;
+  const started = performance.now(), duration = Math.min(3200, chars.length * 16);
+  function tick() {
+    const progress = Math.min(1, (performance.now() - started) / duration);
+    if (progress >= 1) return finish();
+    const end = Math.ceil(chars.length * progress);
+    if (end > shown) content.appendData(chars.slice(shown, end).join(""));
+    shown = end;
+    typedLines = Math.ceil(progress * 6);
+    current.timer = setTimeout(tick, 20);
+  }
+  tick();
+}
+
+let requests = Promise.resolve(), previous = "", urgent = false, latestAlert = 0;
+let sequence = 0, lastFailed = false;
+function showHandoff(turn, reply) {
+  if (turn.id < latestAlert) { turn.bubble.remove(); return; }
+  latestAlert = turn.id;
+  urgent = true;
+  turn.interrupted?.remove();
+  finish(true);
+  for (const bubble of msgs.querySelectorAll(".bot.pending")) {
+    if (Number(bubble.dataset.turn) < turn.id) bubble.remove();
+  }
+  turn.bubble.classList.remove("pending");
+  turn.bubble.setAttribute("role","alert");
+  turn.bubble.textContent = reply;
+  turn.bubble.scrollIntoView({block:"nearest"});
+}
+
+async function checkQueued(turn, prior) {
+  try {
+    const payload = withPrevious({message:turn.text}, prior);
+    const response = await fetch("/api/hazel-check", {
+      method:"POST", credentials:"same-origin", cache:"no-store",
+      headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload),
+      signal:AbortSignal.timeout(5000)
+    });
+    if (!response.ok) return;
+    const {reply} = await response.json();
+    if (reply && !turn.checked && turn.id >= latestAlert) showHandoff(turn, reply);
+  } catch { /* The ordered request still performs full preflight. */ }
+}
+
+function showError(turn, error) {
+  const bubble = turn.bubble;
+  bubble.classList.remove("pending");
+  bubble.textContent = error + " ";
+  const edit = document.createElement("button");
+  edit.className = "retry";
+  edit.textContent = "Edit and retry";
+  edit.onclick = () => {
+    if (input.value && !confirm("Replace your unsent draft with the earlier message?")) return;
+    input.value = turn.text;
+    input.focus();
+  };
+  bubble.appendChild(edit);
+}
+
+async function deliver(turn) {
+  try {
+    const {reply, error, safety_state} = await getReply(turn.text, lastFailed ? turn.prior : "");
+    turn.checked = !error;
+    lastFailed = Boolean(error);
+    if (turn.id === sequence && !lastFailed) previous = "";
+    if (safety_state === "active") return showHandoff(turn, reply);
+    if (turn.id < latestAlert) return turn.bubble.remove();
+    if (urgent && turn.id === latestAlert) return;
+    if (error) return showError(turn,error);
+    if (urgent) {
+      turn.bubble.classList.remove("pending");
+      turn.bubble.textContent = "Safety support is still shown above.";
+      return;
+    }
+    display(turn.bubble, reply, turn.id < sequence);
+  } finally {
+    inFlight--;
+    rest();
+  }
+}
+
+let clearing = false, lastSubmit = -Infinity;
+function ask(text) {
+  if (clearing) return;
+  text = text.trim(); if (!text) return;
+  document.getElementById("greet").style.display = "none";
+  document.getElementById("chip").style.display = "none";
+  const now = performance.now();
+  if (inFlight && previous === text && now - lastSubmit < 800) {
+    input.value = text;
+    return false;
+  }
+  lastSubmit = now;
+  const interrupted = current?.bubble;
+  finish();
+  addMsg(text, "user");
+  const turn = {id:++sequence, text, interrupted, prior:previous, bubble:addMsg("", "bot")};
+  turn.bubble.dataset.turn = turn.id;
+  turn.bubble.classList.add("pending");
+  if (inFlight || lastFailed) checkQueued(turn, previous);
+  previous = text;
+  inFlight++;
+  sit();
+  requests = requests.then(() => deliver(turn), () => deliver(turn));
+}
+document.getElementById("fresh").onclick = async () => {
+  if (clearing) return;
+  if (inFlight) {
+    alert("Wait for pending messages to finish before starting a new chat.");
+    return;
+  }
+  if (!confirm("Clear this page and start a new chat? Active safety support will continue.")) return;
+  clearing = true;
+  try {
+    if (sequence) {
+      const response = await fetch("/api/hazel-clear", {
+        method:"POST", credentials:"same-origin", cache:"no-store",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({conversation_id:conversationId}),
+        signal:AbortSignal.timeout(5000)
+      });
+      if (!response.ok || (await response.json()).cleared !== true) throw new Error();
+    }
+    input.value = "";
+    location.reload();
+  } catch {
+    clearing = false;
+    alert("I couldn't confirm that the local chat was cleared. Your page is still here. Try again when the preview is connected.");
+  }
+};
+form.addEventListener("submit", e => { e.preventDefault(); if (!clearing && ask(input.value) !== false) input.value = ""; });
+document.getElementById("chip").addEventListener("click", () => ask("What can you do?"));
+input.focus();
+</script>
+</body>
+</html>

@@ -11,6 +11,11 @@ Parameters:
     Type: String
     MinLength: 5
     Description: Email address to receive AWS budget alerts. Confirm the SNS subscription after deployment.
+  ConversationPolicy:
+    Type: String
+    Default: '0'
+    AllowedValues: ['0', '1']
+    Description: Enable the reviewed shared conversation engine and signed preferences.
   BedrockModelId:
     Type: String
     Default: amazon.nova-lite-v1:0
@@ -27,6 +32,7 @@ Globals:
     Environment:
       Variables:
         SOLACEO_PROVIDER: bedrock
+        SOLACEO_CONVERSATION_POLICY: !Ref ConversationPolicy
         BEDROCK_MODEL_ID: !Ref BedrockModelId
         RATE_LIMIT_TABLE: !Ref RateLimitTable
         RATE_LIMIT_PER_MINUTE: '10'

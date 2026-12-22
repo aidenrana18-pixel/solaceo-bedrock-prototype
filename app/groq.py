@@ -11,6 +11,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from .configuration import load_local_env
+from .evaluation_limits import output_limit
 from .provider_messages import attach_untrusted_reference
 from .system_prompt import SYSTEM, SYSTEM_VERSION, system_instruction
 
@@ -94,7 +95,7 @@ def generate(
         {
             "model": MODEL_ID,
             "messages": messages,
-            "max_tokens": 350,
+            "max_tokens": output_limit("groq", MODEL_ID, messages, 350),
             "temperature": 0.2,
             "top_p": 0.9,
             "stream": False,

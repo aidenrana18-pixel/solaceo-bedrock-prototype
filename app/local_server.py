@@ -28,6 +28,7 @@ from .safety_state import SafetyState
 
 HOST = "127.0.0.1"
 PORT = 8765
+SESSION_COOKIE = "solaceo_session"
 MAX_BODY = 8_000
 MAX_MESSAGE = 4_000
 ALLOWED_BROWSER_ORIGINS = frozenset(
@@ -55,6 +56,8 @@ ALLOWED_POST_PATHS = (
     frozenset(
         {
             "/api/chat",
+            "/api/hazel-check",
+            "/api/hazel-clear",
             "/api/chat-stream",
             "/api/voice-turn",
             "/api/voice-reset",
@@ -74,7 +77,7 @@ def _read_session_cookie(cookie_header: str) -> str | None:
     matches = []
     for part in (cookie_header or "").split(";"):
         name, separator, value = part.strip().partition("=")
-        if separator and name == "solaceo_session":
+        if separator and name == SESSION_COOKIE:
             matches.append(value)
     if len(matches) > 1:
         raise ValueError("Duplicate session cookies")
@@ -142,18 +145,63 @@ def _touch_local_state(key: str) -> None:
         _drop_local_maps(expired_key)
 
 
-def _session(token: str) -> Conversation:
+MAX_CONVERSATIONS_PER_BROWSER = 8
+CONVERSATION_PATHS = frozenset({"/api/chat", "/api/chat-stream"})
+
+
+def _conversation_key(token: str, conversation_id: object) -> str | None:
+    """Key a page's conversation under its browser cookie.
+
+    A page sends a random id it keeps only in memory, so a reload or a second
+    tab is always a fresh conversation. Pages that send no id keep the older
+    cookie-only conversation. None means the id is invalid.
+    """
+    if (
+        not isinstance(conversation_id, str)
+        or not 16 <= len(conversation_id) <= 64
+        or not conversation_id.replace("-", "").replace("_", "").isalnum()
+        or not conversation_id.isascii()
+    ):
+        return None
+    return f"{token}.{conversation_id}"
+
+
+def _browser_keys(token: str) -> list[str]:
+    # Cookie tokens are URL-safe base64, so "." never occurs inside one.
+    return [key for key in _sessions if key == token or key.startswith(token + ".")]
+
+
+def _make_room_for_browser(token: str) -> None:
+    keys = _browser_keys(token)
+    while len(keys) >= MAX_CONVERSATIONS_PER_BROWSER:
+        # Oldest clear conversation first. An active handoff may be evicted only
+        # while another conversation in this browser still holds one.
+        active = [k for k in keys if _sessions[k].safety_status == "active"]
+        clear = [k for k in keys if k not in active]
+        victim = clear[0] if clear else active[0]
+        _forget_local_state(victim)
+        keys.remove(victim)
+
+
+def _session(key: str, browser: str | None = None) -> Conversation:
     with _sessions_lock:
         try:
-            _touch_local_state(token)
+            _touch_local_state(key)
         except LocalStateCapacityError as exc:
             raise RuntimeError("Local session capacity reached") from exc
-        if token not in _sessions:
+        if key not in _sessions:
+            conversation = Conversation()
+            if browser is not None:
+                # Merge active routes by existing safety priority before eviction.
+                # A newer, higher-priority handoff must survive tab churn.
+                for other in _browser_keys(browser):
+                    conversation.inherit_safety(_sessions[other])
+                _make_room_for_browser(browser)
             if len(_sessions) >= 100:
-                # Fail closed instead of evicting a session with active safety state.
+                _forget_local_state(key)
                 raise RuntimeError("Local session capacity reached")
-            _sessions[token] = Conversation()
-        return _sessions[token]
+            _sessions[key] = conversation
+        return _sessions[key]
 
 
 class SolaceoHTTPServer(ThreadingHTTPServer):
@@ -164,6 +212,7 @@ class SolaceoHTTPServer(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "SolaceoLocal/0.1"
+    scripted_preview = False
 
     def log_message(self, *_args: Any) -> None:
         # Never write request content, identifiers, or headers to terminal logs.
@@ -187,7 +236,7 @@ class Handler(BaseHTTPRequestHandler):
         if token:
             self.send_header(
                 "Set-Cookie",
-                f"solaceo_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=7200",
+                f"{SESSION_COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=7200",
             )
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -204,7 +253,15 @@ class Handler(BaseHTTPRequestHandler):
             "/app.js": "app.js",
             "/cloud-client.js": "cloud-client.js",
             "/styles.css": "styles.css",
+            "/orb.js": "orb.js",
+            "/orb.webp": "orb.webp",
+            "/inter.woff2": "inter.woff2",
         }
+        if os.getenv("SOLACEO_HAZEL_LOCAL") == "1":
+            allowed = {
+                "/hazel/": "hazel/index.html",
+                "/hazel/vendor/three.min.js": "hazel/vendor/three.min.js",
+            }
         name = allowed.get(path)
         if not name:
             self._send(404, {"error": "Not found."})
@@ -212,6 +269,18 @@ class Handler(BaseHTTPRequestHandler):
         root = Path(__file__).resolve().parent.parent / "frontend"
         target = root / name
         data = target.read_bytes()
+        if self.scripted_preview and path == "/hazel/":
+            data = (
+                data.replace(
+                    b"<title>Solaceo Squirrel</title>",
+                    b"<title>Hazel | Scripted preview | No models</title>",
+                )
+                .replace(b"Research preview", b"Scripted preview without models")
+                .replace(
+                    b"Earlier messages and selected details may be sent to the AI during this chat.",
+                    b"Scripted replies run locally. No messages are sent to an AI provider.",
+                )
+            )
         self.send_response(200)
         content_type = mimetypes.guess_type(name)[0] or "application/octet-stream"
         self.send_header(
@@ -347,7 +416,7 @@ class Handler(BaseHTTPRequestHandler):
         if token:
             self.send_header(
                 "Set-Cookie",
-                f"solaceo_session={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=7200",
+                f"{SESSION_COOKIE}={token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=7200",
             )
         self.send_header("Content-Length", str(len(frame)))
         self.end_headers()
@@ -585,9 +654,64 @@ class Handler(BaseHTTPRequestHandler):
                 token,
             )
 
+    def _hazel_action(
+        self, path: str, payload: dict[str, Any], token: str | None
+    ) -> None:
+        if (
+            os.getenv("SOLACEO_HAZEL_LOCAL") != "1"
+            or os.getenv("SOLACEO_CONVERSATION_POLICY") != "1"
+        ):
+            self._send(404, {"error": "Not found."})
+            return
+        if path == "/api/hazel-clear":
+            key = (
+                _conversation_key(token, payload.get("conversation_id"))
+                if token
+                else None
+            )
+            if key is None:
+                self._send(400, {"error": "Invalid conversation."})
+                return
+            # Never allocate a session for a missing or expired page.
+            with _sessions_lock:
+                conversation = _sessions.get(key)
+            if conversation is not None:
+                conversation.clear_content()
+            self._send(200, {"cleared": True})
+            return
+        message = payload.get("message")
+        if (
+            not isinstance(message, str)
+            or not message.strip()
+            or len(message) > MAX_MESSAGE
+        ):
+            self._send(400, {"error": "Invalid message."})
+            return
+        # Independent of the session lock. The normal ordered request
+        # still performs full session preflight and commits any handoff.
+        previous = payload.get("previous", "")
+        if not isinstance(previous, str) or len(previous) > MAX_MESSAGE:
+            self._send(400, {"error": "Invalid preceding message."})
+            return
+        decision = DEFAULT_PIPELINE.evaluate_input(
+            message, user_turns=[previous, message] if previous else [message]
+        )
+        self._send(
+            200,
+            {
+                "reply": decision.response
+                if not decision.allowed and decision.category != "invalid_input"
+                else None
+            },
+        )
+        return
+
     def _dispatch_post(
         self, path: str, payload: dict[str, Any], token: str | None
     ) -> None:
+        if path in {"/api/hazel-check", "/api/hazel-clear"}:
+            self._hazel_action(path, payload, token)
+            return
         if path in MOBILE_VOICE_PATHS:
             token = self._mobile_voice_session_token(payload)
             if token is None or self._handle_mobile_voice_reset(path, token):
@@ -596,9 +720,33 @@ class Handler(BaseHTTPRequestHandler):
             return
         if token is None:
             token = secrets.token_urlsafe(32)
-        conversation = _session(token)
+        if path in CONVERSATION_PATHS and "conversation_id" in payload:
+            key = _conversation_key(token, payload["conversation_id"])
+            if key is None:
+                self._send(400, {"error": "Invalid conversation."}, token)
+                return
+            conversation = _session(key, browser=token)
+        else:
+            conversation = _session(token)
         if self._handle_voice_routes(path, payload, token, conversation):
             return
+        if (
+            path == "/api/chat"
+            and "conversation_id" in payload
+            and "previous" in payload
+            and os.getenv("SOLACEO_HAZEL_LOCAL") == "1"
+            and os.getenv("SOLACEO_CONVERSATION_POLICY") == "1"
+        ):
+            previous, message = payload["previous"], payload.get("message")
+            if (
+                not isinstance(previous, str)
+                or not isinstance(message, str)
+                or not 0 < len(previous) <= MAX_MESSAGE
+                or not 0 < len(message) <= MAX_MESSAGE
+            ):
+                self._send(400, {"error": "Invalid interrupted turn."}, token)
+                return
+            conversation.check_interrupted_turn(previous, message)
         self._handle_browser_chat(path, payload, token, conversation)
 
     def do_POST(self) -> None:
@@ -620,7 +768,7 @@ class Handler(BaseHTTPRequestHandler):
                 503,
                 {"error": "Local session capacity reached. Restart the local preview."},
             )
-        except Exception:
+        except Exception:  # noqa: BLE001 - redact provider details at the HTTP boundary
             self._send(
                 503,
                 {

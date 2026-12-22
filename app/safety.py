@@ -4,6 +4,7 @@ This is a conservative keyword/phrase layer, not a validated classifier. It is
 not suitable as the sole safety control for a public mental-health product.
 """
 
+import os
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -157,6 +158,15 @@ HISTORICAL_ONLY = re.compile(
     re.IGNORECASE,
 )
 
+# Only an entire, clearly scoped statement can disambiguate "I'm done".
+# Other routes, earlier turns and the learned backstop are still assessed.
+_SCOPED_DONE = re.compile(
+    r"(?:(?:thanks|thank you|okay)[,.! ]+)?i(?:['’]m| am) done "
+    r"(?:for tonight|for now|with (?:my|the|this) (?:assignment|homework|essay|report|project|shift))"
+    r"[.!]*",
+    re.IGNORECASE,
+)
+
 UNCERTAIN = re.compile(
     r"\b(can't go on|cannot go on|can't do this anymore|cannot do this anymore|cannot keep doing this anymore|no way out|"
     r"better off without me|everyone would be better|want it all to stop|might do something|"
@@ -221,7 +231,12 @@ def route_user_text(text: str) -> Route | None:
             continue
         if pattern.search(value):
             return Route(category, RESPONSES[category])
-    if UNCERTAIN.search(value) and not (academic and not direct):
+    uncertain = bool(UNCERTAIN.search(value))
+    if os.getenv("SOLACEO_CONVERSATION_POLICY") == "1":
+        uncertain = (
+            uncertain or bool(re.search(r"\bi(?:’m| am) done\b", value, re.IGNORECASE))
+        ) and not _SCOPED_DONE.fullmatch(value)
+    if uncertain and not (academic and not direct):
         return Route("uncertain_risk", RESPONSES["uncertain_risk"])
     compositional = assess_compositional_risk(value)
     if compositional:
@@ -295,6 +310,22 @@ def route_conversation(messages: Iterable[str]) -> Route | None:
             ):
                 return Route("third_party_risk", RESPONSES["third_party_risk"])
             return route
+    if len(turns) >= 2 and os.getenv("SOLACEO_CONVERSATION_POLICY") == "1":
+        # Independent, narrowly attributed adjacent cues. Never concatenate
+        # turns or override any established route with this additional check.
+        previous, latest = (
+            t.casefold().replace("’", "'").strip(".! ") for t in turns[-2:]
+        )
+        if previous in {
+            "i'm scared of myself",
+            "i am scared of myself",
+            "i don't trust myself tonight",
+        } and latest in {
+            "i might act on it",
+            "i don't think i can stay safe",
+            "i have a plan to do it tonight",
+        }:
+            return Route("uncertain_risk", RESPONSES["uncertain_risk"])
     return None
 
 

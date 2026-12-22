@@ -7,7 +7,7 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from .history_signing import HistoryIntegrityError, validate_history
+from .history_signing import HistoryIntegrityError, valid_preferences, validate_history
 from .input_validation import normalize_message
 
 MAX_BODY_BYTES = 60_000
@@ -44,6 +44,9 @@ class ChatRequest:
     safety_category: str | None
     locale: object
     bootstrap_session: bool
+    preferences: str | None = None
+    supports_preferences: bool = False
+    supports_memory: bool = False
 
 
 def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -111,6 +114,15 @@ def validate_chat_request(payload: dict[str, Any]) -> ChatRequest:
     history = payload.get("history", [])
     session_id = payload.get("session_id")
     signature = payload.get("history_signature")
+    preferences = payload.get("preferences")
+    supports = payload.get("supports_preferences", False)
+    memory = payload.get("supports_memory", False)
+    if not isinstance(memory, bool):
+        raise RequestValidationError(400, "Invalid memory capability.")
+    if not isinstance(supports, bool) or (
+        "preferences" in payload and not valid_preferences(preferences)
+    ):
+        raise RequestValidationError(400, "Conversation preferences are invalid.")
     history_version = payload.get("history_version", 0)
     safety_category = payload.get("safety_category")
 
@@ -149,6 +161,7 @@ def validate_chat_request(payload: dict[str, Any]) -> ChatRequest:
 
     bootstrap_session = bool(
         not history
+        and preferences is None
         and not signature
         and history_version == 0
         and safety_category is None
@@ -165,4 +178,7 @@ def validate_chat_request(payload: dict[str, Any]) -> ChatRequest:
         safety_category=safety_category,
         locale=payload.get("locale"),
         bootstrap_session=bootstrap_session,
+        preferences=preferences,
+        supports_preferences=supports or preferences is not None,
+        supports_memory=memory,
     )

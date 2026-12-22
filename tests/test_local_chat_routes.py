@@ -8,13 +8,14 @@ import unittest
 from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 from threading import Thread
+from typing import ClassVar
 from unittest.mock import patch
 
 from app import local_server
 
 
 class FakeConversation:
-    instances = []
+    instances: ClassVar[list[FakeConversation]] = []
 
     def __init__(self):
         self.safety_status = "clear"
@@ -120,7 +121,7 @@ class LocalChatRouteTests(unittest.TestCase):
         conn.close()
         self.assertEqual(response.status, 200)
         self.assertIn("Privacy &amp; boundaries", body)
-        self.assertIn("SELF-GUIDED TOOLS", body)
+        self.assertIn("self-guided tools", body.casefold())
         self.assertIn("voice-review-panel", body)
         self.assertIn("cloud-client.js", body)
 
@@ -350,7 +351,7 @@ class LocalChatRouteTests(unittest.TestCase):
         )
 
     def test_web_chat_and_voice_share_cookie_scoped_conversation(self):
-        status, headers, body = self.post("/api/chat", {"message": "First turn"})
+        status, headers, _body = self.post("/api/chat", {"message": "First turn"})
         self.assertEqual(status, 200)
         cookie = headers["Set-Cookie"].split(";", 1)[0]
         status2, _, body2 = self.post(

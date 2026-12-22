@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -129,7 +130,10 @@ class SafetyPipeline:
         result = self.assess_output(text)
         if result.allowed and result.text is not None:
             return result.text
-        return "I can offer general emotional support, but I can’t diagnose, prescribe, or replace professional care. Would it help to identify one safe next step?"
+        fallback = "I can offer general emotional support, but I can’t diagnose, prescribe, or replace professional care."
+        if os.getenv("SOLACEO_CONVERSATION_POLICY") == "1":
+            return fallback
+        return fallback + " Would it help to identify one safe next step?"
 
     @staticmethod
     def safe_chunks(text: str, *, max_chars: int = 180) -> list[str]:

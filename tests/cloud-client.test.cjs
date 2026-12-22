@@ -138,3 +138,51 @@ test("public cloud client gives a generic rejection for an unavailable API", asy
   client.configure("https://example.com/chat");
   await assert.rejects(client.send("Hello"), /public Solaceo API rejected this request/);
 });
+
+test("preferences travel with signed history and disappear on reset", async () => {
+  const sent = [];
+  const client = createCloudClient({
+    crypto: fakeCrypto(),
+    fetch: async (_, options) => {
+      const req = JSON.parse(options.body);
+      sent.push(req);
+      return response(200, {
+        session_id: req.session_id, reply: "OK", history: [],
+        history_version: sent.length, history_signature: "a".repeat(64),
+        preferences: sent.length === 3 ? "invalid" : "v1:11",
+      });
+    },
+  });
+  client.configure("https://example.com/chat");
+  await client.send("No questions.");
+  await client.send("Hello");
+  assert.equal(sent[0].supports_preferences, true);
+  assert.equal(sent[0].supports_memory, true);
+  assert.equal(sent[1].preferences, "v1:11");
+  client.reset();
+  await assert.rejects(client.send("Fresh"), /invalid signed-session/);
+  assert.equal(Object.hasOwn(sent[2], "preferences"), false);
+});
+
+
+test("session evidence is echoed only within its cloud session", async () => {
+  const requests = [];
+  const evidence = 'v2:10:{"anchor":"My class moved."}';
+  const client = createCloudClient({
+    crypto: fakeCrypto(),
+    fetch: async (_, options) => {
+      const req = JSON.parse(options.body);
+      requests.push(req);
+      return response(200, {session_id: req.session_id, reply: "OK", history: [],
+        history_version: requests.length, history_signature: "x", preferences: evidence});
+    },
+  });
+  client.configure("https://example.com/chat");
+  await client.send("My class moved.");
+  await client.send("Yesterday.");
+  assert.equal(requests[1].preferences, evidence);
+  client.disconnect();
+  client.configure("https://example.com/chat");
+  await client.send("Hello");
+  assert.equal(requests[2].preferences, undefined);
+});
