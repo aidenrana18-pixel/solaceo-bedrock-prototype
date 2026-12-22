@@ -153,6 +153,49 @@ class SolaceoConversationTests(unittest.TestCase):
         self.assertNotIn("brother", self.payload())
         self.assertNotIn("sister", self.payload())
 
+    def test_indirect_withdrawal_removes_only_the_named_detail(self):
+        # Text, then whether the mum, test and boss details should survive.
+        for text, kept in [
+            ("Forget what I said about my mother.", (0, 1, 1)),
+            ("Forget everything about my mum.", (0, 1, 1)),
+            ("Can you forget about my mum?", (0, 1, 1)),
+            ("Please don't bring up my mother again.", (0, 1, 1)),
+            ("Stop bringing up my boss.", (1, 1, 0)),
+            ("Pretend I never told you about my manager.", (1, 1, 0)),
+            ("Could you delete what I said about the driving test?", (1, 0, 1)),
+            ("Forget about it.", (0, 0, 0)),
+            ("Forget about her.", (1, 1, 1)),
+            ("Don't forget my mum's birthday.", (1, 1, 1)),
+            ("I can't forget what my boss said.", (1, 1, 1)),
+            ("Pretend I am talking to my boss.", (1, 1, 1)),
+            ("Delete that line about my mum.", (1, 1, 1)),
+            ("Don't mention my mum in the text to my boss.", (1, 1, 1)),
+        ]:
+            with self.subTest(text=text):
+                reply = Conversation().reply
+                reply("My mum lost her job.")
+                reply("I failed my driving test.")
+                reply("I had a fight with my boss.")
+                reply(text)
+                reply("What do you remember?")
+                sent = self.payload()
+                self.assertEqual(
+                    tuple(
+                        int(d in sent)
+                        for d in ("lost her job", "driving test", "fight with my boss")
+                    ),
+                    kept,
+                )
+        self.reply("My mum lost her job.")
+        self.assertIn("not sure which", self.reply("Forget about her."))
+
+    def test_withdrawal_keeps_people_named_in_the_rest_of_the_message(self):
+        self.reply("My mum lost her job.")
+        self.reply("I had a fight with my boss.")
+        self.reply("Forget what I said about my mum and help me write to my boss.")
+        self.assertNotIn("lost her job", self.payload())
+        self.assertIn("fight with my boss", self.payload())
+
     def test_topic_transition_keeps_new_event_through_rollover(self):
         self.reply("My dog is called Piper.")
         self.reply("New topic. My interview is on Tuesday.")

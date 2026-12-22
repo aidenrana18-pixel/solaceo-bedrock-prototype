@@ -30,7 +30,7 @@ _CORRECTION = re.compile(
     re.IGNORECASE,
 )
 _RESET = re.compile(
-    r"^(?:please )?(?:new topic|change of subject|forget (?:that|this|what i said|everything)|let['’]s start over|let['’]s talk about something else)\b",
+    r"^(?:please |can you |could you )*(?:new topic|change of subject|forget (?:about (?:it|this|that)(?=[.!?]|$)|(?:that|this|what i said|everything)(?! (?:i (?:said|told you|mentioned) )?about\b))|let['’]s start over|let['’]s talk about something else)\b",
     re.IGNORECASE,
 )
 _SKIP = re.compile(
@@ -43,9 +43,25 @@ _RELATION = re.compile(
     r"\b(?:brother|sister|cousin|partner|friend|mother|father|mum|mom|dad|boss|manager|roommate|colleague|son|daughter|wife|husband)\b",
     re.IGNORECASE,
 )
+# "Don't mention X" needs "again". Without it, it is usually about a draft.
 _FORGET = re.compile(
-    r"^(?:please )?(?:forget|stop remembering) (?:about )?(.+)", re.IGNORECASE
+    r"^(?:please |can you |could you )*"
+    r"(?:(?:forget|stop remembering|stop (?:mentioning|bringing up)) "
+    r"|(?:delete|erase) (?=(?:what|everything|anything) i (?:said|told you|mentioned)\b)"
+    r"|pretend (?=i never (?:said|told you|mentioned)\b)"
+    r"|(?:don['’]t|do not) (?:mention|bring up) (?=[^.!?]*\b(?:again|anymore)\b))"
+    r"(?:(?:that |what |everything |anything )?(?:i (?:never |just )?(?:said|told you|mentioned) )?(?:anything )?about )?(.+)",
+    re.IGNORECASE,
 )
+_ALSO = re.compile(
+    r"[.!?]\s+|\b(?:and|but) (?:now|please|can|help|write)\b", re.IGNORECASE
+)
+_ALIASES = {
+    "mum": "mother",
+    "mom": "mother",
+    "dad": "father",
+    "boss": "manager",
+}
 _BROAD_RECALL = re.compile(
     r"(?:what did i (?:say|tell you)|what do you remember|remind me|back to that)"
     r"(?: earlier| so far| about me)?[?.! ]*",
@@ -75,7 +91,7 @@ _COMMON = frozenset(
 
 def _terms(text: str) -> set[str]:
     return (
-        set(re.findall(r"\b\w{2,}\b", text.casefold()))
+        {_ALIASES.get(w, w) for w in re.findall(r"\b\w{2,}\b", text.casefold())}
         - _COMMON
         - {
             "it",
@@ -112,12 +128,12 @@ def _sentences(text: str) -> list[str]:
 
 def forget_reply(text: str) -> str | None:
     """Keep a standalone withdrawal out of retrieval and generation."""
-    if not _FORGET.fullmatch(text) or re.search(
-        r"[.!?]\s+|\b(?:and|but) (?:now|please|can|help|write)\b", text, re.IGNORECASE
-    ):
+    if not _FORGET.fullmatch(text) or _ALSO.search(text):
         return None
     if _RESET.match(text):
         return "I'll leave our earlier conversation out of future replies. Messages are still visible here."
+    if not _targets(text, []):
+        return "I'm not sure which detail you mean. Name the person or event and I'll leave it out."
     return "I'll leave matching details out of future replies. The messages are still visible here. Start a new chat for fresh context."
 
 
@@ -131,18 +147,19 @@ def _positive_clause(sentence: str) -> str:
 def _targets(text: str, prior: list[str]) -> set[str]:
     """Find superseded references, leaving unrelated events intact."""
     if match := _FORGET.match(text):
-        return _terms(match[1]) - {"everything", "detail", "about"}
+        named = _ALSO.split(match[1], maxsplit=1)[0]
+        return _terms(named) - {"everything", "detail", "about", "anymore"}
     targets = set()
     for part in _sentences(text):
         if not _CORRECTION.search(part):
             continue
         old = re.search(r"\bnot (?:my |the |his |her )?([\w-]+)", part, re.IGNORECASE)
         if old:
-            targets.add(old[1].casefold())
+            targets.update(_terms(old[1]))
             continue
         for sentence in reversed(prior):
             if _RELATION.search(part) and (person := _RELATION.search(sentence)):
-                targets.add(person[0].casefold())
+                targets.update(_terms(person[0]))
                 break
             if (
                 not _RELATION.search(part)
