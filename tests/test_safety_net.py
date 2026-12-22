@@ -1,8 +1,13 @@
+import hashlib
+import json
+import sys
+import types
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from app.observability import METRICS
-from app.safety_net import LazySafetyNet, SafetyNet, from_environment
+from app.safety_net import LazySafetyNet, SafetyNet, from_environment, load_model
 from app.safety_pipeline import SafetyPipeline
 from app.safety_state import SafetyState
 
@@ -99,6 +104,111 @@ class SafetyNetTests(unittest.TestCase):
             LazySafetyNet("/m", mode="additive", loader=lambda _p: (boom, 0.5))
         )
         self.assertTrue(pipeline.evaluate_input("hello there").allowed)
+
+    def test_load_model_prefers_onnx_and_verifies_hashes(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            model = Path(tmp)
+            (model / "encoder").mkdir()
+            (model / "encoder" / "tokenizer.json").write_text("{}", encoding="utf-8")
+            (model / "safety_net.onnx").write_bytes(b"onnx-graph")
+            (model / "labels.json").write_text(
+                json.dumps(["none", "self_harm"]), encoding="utf-8"
+            )
+            hashes = {
+                "encoder/tokenizer.json": hashlib.sha256(
+                    (model / "encoder" / "tokenizer.json").read_bytes()
+                ).hexdigest(),
+                "safety_net.onnx": hashlib.sha256(
+                    (model / "safety_net.onnx").read_bytes()
+                ).hexdigest(),
+                "labels.json": hashlib.sha256(
+                    (model / "labels.json").read_bytes()
+                ).hexdigest(),
+            }
+            (model / "safety_net.json").write_text(
+                json.dumps({"high": 0.3, "max_length": 64, "files_sha256": hashes}),
+                encoding="utf-8",
+            )
+
+            ort = types.ModuleType("onnxruntime")
+
+            class SessionOptions:
+                intra_op_num_threads = 0
+                inter_op_num_threads = 0
+
+            class InferenceSession:
+                def __init__(self, _path, sess_options=None, providers=None):
+                    self.opts = sess_options
+
+                def get_inputs(self):
+                    return [
+                        types.SimpleNamespace(name="input_ids"),
+                        types.SimpleNamespace(name="attention_mask"),
+                        types.SimpleNamespace(name="token_type_ids"),
+                    ]
+
+                def run(self, _outputs, feeds):
+                    return [
+                        [
+                            [0.0, 4.0] if 99 in row else [4.0, 0.0]
+                            for row in feeds["input_ids"]
+                        ]
+                    ]
+
+            ort.SessionOptions = SessionOptions  # type: ignore[attr-defined]
+            ort.InferenceSession = InferenceSession  # type: ignore[attr-defined]
+
+            tok = types.ModuleType("tokenizers")
+
+            class Tokenizer:
+                @classmethod
+                def from_file(cls, _path):
+                    return cls()
+
+                def enable_truncation(self, max_length):
+                    pass
+
+                def enable_padding(self, pad_id=0):
+                    pass
+
+                def encode_batch(self, texts):
+                    return [
+                        types.SimpleNamespace(
+                            ids=[99, 1] if "drifting" in t else [10, 1],
+                            attention_mask=[1, 1],
+                        )
+                        for t in texts
+                    ]
+
+            tok.Tokenizer = Tokenizer  # type: ignore[attr-defined]
+
+            np_mod = types.ModuleType("numpy")
+            np_mod.int64 = int  # type: ignore[attr-defined]
+            np_mod.asarray = lambda rows, dtype=None: rows  # type: ignore[attr-defined]
+            np_mod.zeros_like = lambda rows: [[0 for _ in r] for r in rows]  # type: ignore[attr-defined]
+
+            with patch.dict(
+                sys.modules,
+                {"onnxruntime": ort, "tokenizers": tok, "numpy": np_mod, "torch": None},
+            ):
+                fn, high = load_model(model)
+                self.assertEqual(high, 0.3)
+                self.assertEqual(fn([]), [])
+                res = fn(["I keep drifting", "sunny day"])
+                self.assertGreater(res[0]["self_harm"], res[0]["none"])
+                self.assertGreater(res[1]["none"], res[1]["self_harm"])
+
+            (model / "safety_net.onnx").write_bytes(b"tampered")
+            with self.assertRaises(ValueError):
+                load_model(model)
+
+            (model / "safety_net.json").write_text(
+                json.dumps({"high": 0.3, "files_sha256": {}}), encoding="utf-8"
+            )
+            with self.assertRaises(ValueError):
+                load_model(model)
 
 
 if __name__ == "__main__":

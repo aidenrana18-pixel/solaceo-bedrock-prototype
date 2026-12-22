@@ -24,13 +24,15 @@ import json
 import math
 import os
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
+from typing import Any
 
 Predict = Callable[[list[str]], list[dict[str, float]]]
 MODES = ("shadow", "additive")
+DEFAULT_MAX_LENGTH = 128
 
 
 @dataclass(frozen=True)
@@ -85,17 +87,64 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def load_model(
-    model_dir: Path,
-) -> tuple[Predict, float]:  # pragma: no cover - needs torch
-    """Load an exported model after checking every file against its recorded SHA-256."""
+def _softmax_rows(logits: Iterable[Iterable[float]]) -> list[list[float]]:
+    out: list[list[float]] = []
+    for row in logits:
+        vals = [float(x) for x in row]
+        top = max(vals)
+        exps = [math.exp(v - top) for v in vals]
+        total = sum(exps) or 1.0
+        out.append([e / total for e in exps])
+    return out
+
+
+def _load_onnx_predict(
+    model_dir: Path, labels: list[str], info: dict[str, Any]
+) -> Predict:
+    onnx_name = str(info.get("onnx_file", "safety_net.onnx"))
+    onnx_path = model_dir / onnx_name
+    tokenizer_path = model_dir / "encoder" / "tokenizer.json"
+    if not onnx_path.is_file() or not tokenizer_path.is_file():
+        raise ValueError("ONNX model or tokenizer file is missing")
+
+    import numpy as np
+    import onnxruntime as ort
+    from tokenizers import Tokenizer
+
+    tokenizer = Tokenizer.from_file(str(tokenizer_path))
+    max_len = int(info.get("max_length", DEFAULT_MAX_LENGTH))
+    tokenizer.enable_truncation(max_length=max_len)
+    tokenizer.enable_padding(pad_id=0)
+
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads = 1
+    opts.inter_op_num_threads = 1
+    session = ort.InferenceSession(
+        str(onnx_path), sess_options=opts, providers=["CPUExecutionProvider"]
+    )
+    input_names = {inp.name for inp in session.get_inputs()}
+
+    def predict(texts: list[str]) -> list[dict[str, float]]:
+        if not texts:
+            return []
+        encoded = tokenizer.encode_batch(texts)
+        ids = np.asarray([e.ids for e in encoded], dtype=np.int64)
+        mask = np.asarray([e.attention_mask for e in encoded], dtype=np.int64)
+        feeds: dict[str, Any] = {"input_ids": ids, "attention_mask": mask}
+        if "token_type_ids" in input_names:
+            feeds["token_type_ids"] = np.zeros_like(ids)
+        logits = session.run(None, feeds)[0]
+        return [dict(zip(labels, row, strict=True)) for row in _softmax_rows(logits)]
+
+    return predict
+
+
+def _load_torch_predict(  # pragma: no cover - needs torch
+    model_dir: Path, labels: list[str]
+) -> Predict:
     import torch
     from sentence_transformers import SentenceTransformer
 
-    info = json.loads((model_dir / "safety_net.json").read_text(encoding="utf-8"))
-    for name, expected in info["files_sha256"].items():
-        if _sha256(model_dir / name) != expected:
-            raise ValueError("safety net model file does not match its recorded hash")
     torch.set_num_threads(1)
     encoder = SentenceTransformer(
         str(model_dir / "encoder"),
@@ -104,13 +153,13 @@ def load_model(
         trust_remote_code=False,
     )
     encoder.eval()
-    labels = json.loads((model_dir / "labels.json").read_text(encoding="utf-8"))
-    dim = (
+    dim_fn = (
         getattr(encoder, "get_embedding_dimension", None)
         or encoder.get_sentence_embedding_dimension
-    )()
+    )
+    dim = dim_fn()
     if not isinstance(dim, int) or dim <= 0:
-        raise ValueError("Invalid safety encoder dimension")
+        raise ValueError("encoder did not report an integer embedding dimension")
     head = torch.nn.Linear(dim, len(labels))
     head.load_state_dict(
         torch.load(model_dir / "head.pt", map_location="cpu", weights_only=True)
@@ -130,7 +179,35 @@ def load_model(
             for row in probs
         ]
 
-    return predict, float(info["high"])
+    return predict
+
+
+def load_model(model_dir: Path) -> tuple[Predict, float]:
+    """Load an exported model (ONNX preferred, PyTorch fallback) after checking SHA-256."""
+    info: dict[str, Any] = json.loads(
+        (model_dir / "safety_net.json").read_text(encoding="utf-8")
+    )
+    files_sha256 = info.get("files_sha256")
+    if not isinstance(files_sha256, dict) or not files_sha256:
+        raise ValueError("safety net manifest lists no files to verify")
+    for name, expected in files_sha256.items():
+        path = model_dir / str(name)
+        if not path.is_file() or _sha256(path) != expected:
+            raise ValueError("safety net model file does not match its recorded hash")
+
+    labels: list[str] = json.loads(
+        (model_dir / "labels.json").read_text(encoding="utf-8")
+    )
+    onnx_name = str(info.get("onnx_file", "safety_net.onnx"))
+    has_onnx = (model_dir / onnx_name).is_file() and (
+        model_dir / "encoder" / "tokenizer.json"
+    ).is_file()
+    if has_onnx:
+        try:
+            return _load_onnx_predict(model_dir, labels, info), float(info["high"])
+        except ImportError:
+            pass
+    return _load_torch_predict(model_dir, labels), float(info["high"])
 
 
 class LazySafetyNet:

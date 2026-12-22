@@ -41,3 +41,17 @@ App.tsx provides text chat, connection settings and transcript-confirmed on-devi
 
 ## Native configuration and toolchain verification
 The iOS project is checked in and manually maintained rather than regenerated during CI. Expo Doctor's broad app-config-sync check is therefore intentionally disabled; a focused regression test compares the app.json privacy and speech-recognition permission strings with the native Info.plist. Other Expo Doctor checks, TypeScript typecheck, web export and the full npm dependency audit are run in CI. The latest full dependency audit reported zero vulnerabilities. A local unsigned iOS Simulator build also succeeded after installing the locked CocoaPods dependencies. No app was installed on a physical device, and microphone permission, on-device recognition and speech output still require device testing.
+
+## One Solaceo: Solaceo AI with Solaceo Autonomous as its mind
+`index.ts` registers `Root.tsx`. The app follows solaceo.com.au: the same warm paper and tide palette in light, sea-glass in dark (`ui/theme.tsx`), Fraunces and Figtree type, the Solaceo mark as logo and app icon, and the same features as solaceo.com.au/ai.
+
+- **Chat** (`App.tsx`) is the app. It signs in to live Solaceo AI with the owner account (Account > Solaceo AI): the app calls the website's `/ai/login`, keeps only the 8-hour session in the iOS Keychain, and sends turns to `/ai/chat` with the signed-history contract, the 18+ confirmation, the crisis region and, only if switched on, memory notes. Local preview and a custom cloud API are still available. Optional spoken replies use on-device speech.
+- **Menu** (`ui/menu.tsx`) is the website's sidebar: new chat, Chat & Voice, Solaceo's mind, Privacy & boundaries, Account, the five self-guided tools, Your space, a Get started card, speak replies, light/dark theme and Help now.
+- **Self-guided tools** (`ui/tools.tsx`): paced breathing, 5-4-3-2-1 grounding, thought reframe (save to journal or talk it through), worry time and sleep wind-down.
+- **Your space** (`ui/space.tsx`): mood check-in, journal and "what helps me" memory. Saved only on the phone (`ui/storage.ts`); free text is checked with the website's crisis filter (`/api/check-safety`) before it is kept.
+- **Help now** (`ui/help.tsx`): one-tap crisis lines for Australia and the US, and the crisis region picker. An 18+ research gate comes first, as on the website.
+- **Solaceo's mind** (`autonomous/MindScreen.tsx`), opened from the Mind button or the menu, shows the live 3D brain from the Solaceo Autonomous neural site in a locked-down WebView, linked both ways to a native list of every region with the overall score, verified runs and record state.
+
+Hosts: `EXPO_PUBLIC_SOLACEO_LIVE_BASE` (default `https://solaceo-launch-preview.onrender.com`) and `EXPO_PUBLIC_SOLACEO_NEURAL_BASE` (default `https://solaceo-neural.onrender.com`). The neural site only serves aggregate percentages, run ids and timestamps; the app sends nothing to it.
+
+`react-native-webview` is a native module, so build with `npx expo run:ios` (it installs the new pod) rather than reusing an old build or Expo Go.
