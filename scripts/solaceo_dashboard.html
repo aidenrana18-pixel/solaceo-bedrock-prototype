@@ -24,7 +24,7 @@ table{width:100%;border-collapse:collapse;text-align:right;font-size:14px}td,th{
 <div class="stack"><section><h2>Process resources</h2><div id="resources"></div></section>
 <section><h2>Scripted response checks</h2><p>Flags before cleanup. The test adapter deliberately repeats suggestions and questions.</p><div id="flags"></div></section></div>
 </div>
-<footer>Local regression testing only. Timing includes deterministic processing and simulated replies. These results do not measure empathy, clinical effectiveness or live model latency. No conversation text or provider credentials are included.</footer>
+<footer>Local regression testing only. Timing includes deterministic processing and simulated replies. These results do not measure empathy, clinical effectiveness or live model latency. Replay uses fictional dialogue only. No live chat data or provider credentials are included.</footer>
 </main>
 <script>
 const runs=/*RUNS*/[];
@@ -40,12 +40,12 @@ const card=(title,value,note)=>'<article><small>'+title+'</small><strong>'+value
 let tab=0;
 runs.forEach((r,i)=>el("run").add(new Option(label(r.split)+" · "+r.created.slice(0,19).replace("T"," ")+" UTC",i)));
 function render(){
- const i=Number(el("run").value),r=runs[i],prev=runs.slice(i+1).find(p=>p.split===r.split),failed=r.failures.length;
+ const i=Number(el("run").value),r=runs[i],prev=r.comparison && runs.slice(i+1).find(p=>p.split===r.split),failed=r.failures.length;
  const count=r.cases-failed,delta=prev?prev.failures.length-failed:0;
  el("intro").textContent=fmt(r.cases)+" scenarios across "+Object.keys(r.groups).length+" areas · "+fmt(r.turns)+" user turns";
  el("metrics").innerHTML=card("Checks passed",pct(count,r.cases).toFixed(2)+"%",fmt(count)+" of "+fmt(r.cases)+" cases")+card("Failed cases",fmt(failed),prev?(delta>0?delta+" fewer":delta<0?-delta+" more":"Unchanged")+" vs previous run":"First run in this split")+card("95th percentile",fmt(r.p95)+" ms","Median "+fmt(r.p50)+" ms per turn")+card("Peak memory",fmt(r.peak_mb)+" MiB",fmt(r.elapsed)+" s elapsed");
  el("tabs").replaceChildren();
- ["By area","Failures ("+failed+")","Run history"].forEach((t,j)=>{const b=document.createElement("button");b.textContent=t;b.setAttribute("aria-pressed",String(tab===j));b.onclick=()=>{tab=j;render()};el("tabs").append(b)});
+ ["By area","Failures ("+failed+")","Run history","Changes",...(r.frames?["Replay"]:[])].forEach((t,j)=>{const b=document.createElement("button");b.textContent=t;b.setAttribute("aria-pressed",String(tab===j));b.onclick=()=>{tab=j;render()};el("tabs").append(b)});
  const box=el("results");
  if(tab===0)box.innerHTML=table(["Area","Cases","Failed","","Pass rate"],Object.entries(r.groups).map(([k,g])=>'<tr class="'+(g.failed?'bad':'')+'"><td>'+esc(names[k]||k)+'</td><td>'+fmt(g.cases)+'</td><td>'+g.failed+'</td><td class="meter">'+bar(g.cases-g.failed,g.cases)+'</td><td>'+pct(g.cases-g.failed,g.cases).toFixed(1)+'%</td></tr>'));
  if(tab===1){
@@ -53,10 +53,55 @@ function render(){
   if(failed){const search=()=>{const q=el("filter").value.toLowerCase();el("list").innerHTML=table(["Case","Reason"],r.failures.filter(v=>(v.id+" "+v.reason).toLowerCase().includes(q)).map(v=>'<tr><td>'+esc(v.id)+'</td><td>'+esc(v.reason)+'</td></tr>'))};el("filter").oninput=search;search()}
  }
  if(tab===2)box.innerHTML=table(["Run · UTC","Cases","Failed","p95 ms"],runs.map((v,j)=>'<tr><td><button data-index="'+j+'">'+label(v.split)+" · "+esc(v.created.slice(0,19).replace("T"," "))+'</button></td><td>'+fmt(v.cases)+'</td><td>'+v.failures.length+'</td><td>'+fmt(v.p95)+'</td></tr>'));
+ if(tab===3) changes(box,r);
+ if(tab===4) replay(box,r);
  box.querySelectorAll("[data-index]").forEach(b=>b.onclick=()=>{el("run").value=b.dataset.index;tab=0;render()});
  const points=r.memory.map((m,j)=>(300*j/Math.max(1,r.memory.length-1))+","+(78-74*m/r.peak_mb)).join(" ");
  el("resources").innerHTML='<p>Peak resident memory sampled every 100 cases</p><svg viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Peak process memory"><polygon fill="#dfefe7" points="0,80 '+points+' 300,80"/><polyline fill="none" stroke="#378275" stroke-width="2" points="'+points+'"/></svg><div class="line muted"><span>'+fmt(r.cpu)+' s CPU</span><span>'+fmt(r.calls)+' scripted calls</span></div>';
  el("flags").innerHTML=Object.entries(r.flags).sort((a,b)=>b[1]-a[1]).map(([key,n])=>'<div class="flag"><div class="line"><span>'+label(key)+'</span><b>'+fmt(n)+'</b></div>'+bar(n,r.calls)+'</div>').join("");
 }
-el("run").onchange=render;render();
+function changes(box,r){
+ const c=r.comparison;
+ if(!c){box.textContent=r.incompatible?"The case library changed. A matched comparison is unavailable.":"First run in this split.";return}
+ box.innerHTML="<h3>"+(c.new.length?"Review new failures":"No new failures")+"</h3><p>Compared with "+esc(c.previous)+"</p>"+
+ table(["Area","Earlier failures","Current failures"],Object.entries(c.areas).map(([k,[a,b]])=>'<tr class="'+(b>a?'bad':'')+'"><td>'+label(k)+'</td><td>'+a+'</td><td>'+b+'</td></tr>'))+
+ ["new","fixed","remaining"].map(k=>"<details><summary>"+label(k)+" ("+c[k].length+")</summary>"+esc(c[k].join(", "))+"</details>").join("");
+}
+function replay(box,r){
+ box.innerHTML='<div class="tabs"><input type="search" placeholder="Filter by area or case" aria-label="Filter cases" id="find"><select id="case" aria-label="Synthetic case"></select></div><div class="line muted"><button id="earlier">Earlier cases</button><span id="range"></span><button id="later">Later cases</button></div><div class="tabs"><button id="back">Previous</button><input type="range" id="step" min="1" aria-label="Turn"><button id="forward">Next</button></div><div id="detail" aria-live="polite"></div>';
+ const choice=el("case"),step=el("step"),detail=el("detail"),ids=Object.keys(r.frames);
+ let turns=[],revision=0,offset=0;
+ function show(){
+  const n=Number(step.value),t=turns[n-1];
+  el("back").disabled=n<=1; el("forward").disabled=n>=turns.length;
+  if(!t){detail.textContent="No matching cases";return}
+  const prefs=Object.entries(t.preferences||{}).filter(([,v])=>v).map(([k,v])=>label(k)+(v===true?"":" · "+esc(v)));
+  detail.innerHTML='<small>Turn '+n+" of "+turns.length+" · "+esc(t.route||"Scripted reply")+'</small><h3>'+esc(t.user)+'</h3><p>'+esc(t.reply)+'</p><h3 class="'+(t.failure?'fail':'')+'">'+(t.failure?"Failed · "+esc(t.failure):"Passed · "+esc(t.check))+'</h3><p>Rules · '+esc((t.rules||[]).join(", ")||"None")+'</p><p>Preferences · '+(prefs.join(", ")||"None")+'</p><p>Response flags · '+esc((t.flags||[]).join(", ")||"None")+'</p>'+(t.withdrawn?.length?'<p>Withdrawn · '+esc(t.withdrawn.join(', '))+'</p>':'')+
+  table(["Memory","Reason","Score","Confidence","Source turn"],Object.entries(t.memory||{}).map(([key,[reason,score,status,source]])=>'<tr><td>'+label(key)+'</td><td>'+esc(reason)+'</td><td>'+score+'</td><td>'+esc(status)+'</td><td>'+esc(source||'—')+'</td></tr>'));
+ }
+ async function open(){
+  const ticket=++revision;
+  turns=[]; show();
+  if(!choice.value)return;
+  try{
+   const data=Uint8Array.from(atob(r.frames[choice.value]),c=>c.charCodeAt(0));
+   const decoded=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate"))).json();
+   if(ticket!==revision||!detail.isConnected)return;
+   turns=decoded;step.max=turns.length;step.value=1;show();
+  }catch{detail.textContent="Replay could not be decoded. Use a browser with deflate support."}
+ }
+ function search(){
+  const q=el("find").value.trim().toLowerCase(),matches=ids.filter(id=>id.includes(q));
+  choice.replaceChildren(...matches.slice(offset,offset+200).map(id=>new Option(id,id)));
+  el("earlier").disabled=offset===0;
+  el("later").disabled=offset+200>=matches.length;
+  el("range").textContent=matches.length?fmt(offset+1)+"–"+fmt(Math.min(offset+200,matches.length))+" of "+fmt(matches.length):"0 cases";
+  open();
+ }
+ el("earlier").onclick=()=>{offset-=200;search()};
+ el("later").onclick=()=>{offset+=200;search()};
+ el("find").oninput=()=>{offset=0;search()};choice.onchange=open;step.oninput=show;
+ el("back").onclick=()=>{step.stepDown();show()};el("forward").onclick=()=>{step.stepUp();show()};search();
+}
+el("run").onchange=()=>{tab=0;render()};render();
 </script></html>

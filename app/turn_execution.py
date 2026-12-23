@@ -9,6 +9,7 @@ from typing import Any
 
 from .conversation_engine import TurnResult, bounded_history
 from .request_validation import ChatRequest
+from .turn_privacy import private_marker, stored_reply
 
 LOGGER = logging.getLogger(__name__)
 
@@ -51,7 +52,7 @@ def _signed_response(
     sign: Callable[..., str],
     preferences: str | None,
 ) -> dict[str, Any]:
-    updated_history = _bounded_history(history, message, answer)
+    updated_history = _bounded_history(history, message, stored_reply(message, answer))
     next_version = history_version + 1
     extra = {"preferences": preferences} if preferences is not None else {}
     return {
@@ -72,6 +73,23 @@ def _signed_response(
     }
 
 
+class _QuotaUnavailable(Exception):
+    pass
+
+
+class _QuotaDenied(Exception):
+    pass
+
+
+def _charge(consume: Callable[..., bool], principal: str) -> None:
+    try:
+        allowed = consume(principal)
+    except Exception:
+        raise _QuotaUnavailable from None
+    if not allowed:
+        raise _QuotaDenied
+
+
 def execute_turn(
     principal: str,
     request: ChatRequest,
@@ -83,7 +101,8 @@ def execute_turn(
     generate: Callable[..., str],
     sign: Callable[..., str],
     commit: Callable[..., bool],
-    engine: Callable[[str, list[dict[str, str]], str | None], TurnResult] | None = None,
+    engine: Callable[..., TurnResult] | None = None,
+    defer_quota: bool = False,
 ) -> tuple[int, dict[str, Any]]:
     """Run safety, quota, inference and signed-history commit for one turn.
 
@@ -119,31 +138,29 @@ def execute_turn(
             }
         reservation_active = True
 
-        # Deterministic safety handoffs do not consume the ordinary paid-inference quota.
-        if handoff is None:
-            try:
-                allowed = consume(principal)
-            except Exception:
-                reservation_active = False
-                _release_reservation(
-                    release, principal, session_id, history_version, reservation_token
-                )
-                return 503, {"error": "Request protection is temporarily unavailable."}
-            if not allowed:
-                reservation_active = False
-                released = _release_reservation(
-                    release, principal, session_id, history_version, reservation_token
-                )
-                if not released:
-                    return 503, {"error": "The prototype is temporarily unavailable."}
-                return 429, {"error": "Request limit reached. Please try again later."}
-
+        # Legacy callers reserve quota up front. The shared engine calls the same
+        # protection immediately before any retrieval or generation.
+        if handoff is None and not (engine and defer_quota):
+            _charge(consume, principal)
         preferences = request.preferences
         if handoff is not None:
+            message = private_marker(message, history) or message
             answer, next_safety_category = handoff, handoff_category
         elif engine is not None:
-            result = engine(message, history, preferences)
+            result = (
+                engine(
+                    message,
+                    history,
+                    preferences,
+                    before_inference=lambda: _charge(consume, principal),
+                )
+                if defer_quota
+                else engine(message, history, preferences)
+            )
             answer = result.reply
+            if result.retained is not None:
+                history = result.retained
+            message = result.current or message
             preferences = result.preferences if request.supports_preferences else None
             if preferences and not request.supports_memory:
                 preferences = "v1:" + preferences[3:5]
@@ -172,6 +189,17 @@ def execute_turn(
             }
         reservation_active = False
         return 200, response_payload
+    except _QuotaUnavailable:
+        _release_reservation(
+            release, principal, session_id, history_version, reservation_token
+        )
+        return 503, {"error": "Request protection is temporarily unavailable."}
+    except _QuotaDenied:
+        if not _release_reservation(
+            release, principal, session_id, history_version, reservation_token
+        ):
+            return 503, {"error": "The prototype is temporarily unavailable."}
+        return 429, {"error": "Request limit reached. Please try again later."}
     except Exception:
         if reservation_active:
             reservation_active = False

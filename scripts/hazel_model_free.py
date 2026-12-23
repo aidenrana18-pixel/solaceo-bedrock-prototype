@@ -55,7 +55,11 @@ def main():
             if len(message) > local_server.MAX_MESSAGE:
                 self._send(413, {"error": "Message too long."})
                 return
-            reply = conversation.reply(message)
+            reply = (
+                conversation.reply(message, private=True)
+                if payload.get("private_turn") is True
+                else conversation.reply(message)
+            )
             self._send(
                 200, {"reply": reply, "safety_state": conversation.safety_status}, token
             )

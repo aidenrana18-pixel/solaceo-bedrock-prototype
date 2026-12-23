@@ -64,8 +64,13 @@ def status_kind(text: str) -> str | None:
 
 
 def pacing(text: str) -> str:
+    if re.search(
+        r"\b(?:not ready to (?:talk|say)|you(?:'ll| will) (?:probably )?think i'm (?:stupid|silly|weird)|don't laugh|hard to say)\b",
+        text,
+    ):
+        return "fragment"
     if _PAUSE.fullmatch(text):
-        return "pause"
+        return "disengage" if re.match(r"never ?mind|nvm", text) else "pause"
     if re.fullmatch(
         r"(?:whatever|it's whatever|i guess(?: you're right)?|yeah nah|nah yeah|i don't know|maybe|dunno|yep|yeah|ok(?:ay)?|fair enough|right|mm+|hmm+|fine|[🤷😔😞😢🙃😶😕💔👍]+)[.!?… ]*",
         text,

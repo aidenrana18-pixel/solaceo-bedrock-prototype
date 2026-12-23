@@ -47,8 +47,8 @@
 <body>
   <div id="scene" aria-label="A squirrel beside a tree"></div>
   <h1 id="greet">Where should we begin?</h1>
-  <div class="msgs" id="msgs"></div>
-  <form id="form" autocomplete="off">
+  <div class="msgs" id="msgs" role="region" aria-label="Conversation"></div>
+  <form id="form" aria-label="Message Hazel" autocomplete="off">
     <button type="button" class="plus" aria-haspopup="dialog" aria-label="Conversation options">+</button>
     <input id="q" placeholder="Ask Solaceo" aria-label="Ask Solaceo">
     <button type="submit" aria-label="Send">
@@ -79,19 +79,20 @@ function withPrevious(payload, prior) {
   }
   return payload;
 }
-async function getReply(q, prior) {
+async function getReply(q, prior, privateTurn) {
   try {
     const response = await fetch("/api/chat", {
       method: "POST", credentials: "same-origin", cache: "no-store",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify(withPrevious({message: q, conversation_id: conversationId}, prior)), signal: AbortSignal.timeout(100000)
+      body: JSON.stringify(withPrevious({message: q, conversation_id: conversationId, ...(privateTurn ? {private_turn:true} : {})}, prior)), signal: AbortSignal.timeout(100000)
     });
     if (response.status === 413) return {error: "Please shorten your message and try again."};
     if (response.status === 429) return {error: "Too many messages at once. Wait a moment before trying again."};
     if (response.status === 403) return {error: "This preview cannot send messages right now. Check which launcher is running."};
-    if (response.status === 503) return {error: "The service is temporarily unavailable. Your message is available to edit."};
+    if (response.status === 409) return {error:"This chat is out of date. Check the previous message before starting a new chat."};
+    if (response.status >= 500) return {error: "The service is temporarily unavailable. Your message is available to edit."};
     const result = await response.json();
-    if (response.ok && typeof result.reply === "string" && result.reply.trim()) return result;
+    if (response.ok && typeof result.reply === "string" && result.reply.trim() && result.reply.length <= 4000) return result;
   } catch (error) {
     if (error.name === "TimeoutError" || error.name === "AbortError") {
       return {error: "The reply timed out. Your message may have been received. Check before resending."};
@@ -562,6 +563,8 @@ requestFrame();
 /* =========================================================
    Chat
    ========================================================= */
+// A restored page must not silently resume an old conversation.
+window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
 const msgs = document.getElementById("msgs");
 const form = document.getElementById("form");
 const input = document.getElementById("q");
@@ -584,6 +587,12 @@ function addMsg(text, who) {
   const el = document.createElement("div");
   el.className = "msg " + who;
   el.textContent = text;
+  if (who === "bot") {
+    el.setAttribute("aria-live", "polite");
+    el.setAttribute("aria-atomic", "true");
+    el.setAttribute("aria-busy", "true");
+  }
+  el.style.overflowWrap = "anywhere";
   msgs.appendChild(el);
   el.scrollIntoView({block:"nearest", behavior: motion.checked ? "instant" : "smooth"});
   return el;
@@ -612,21 +621,25 @@ function finish(discard = false) {
   const {bubble, reply, timer} = current;
   clearTimeout(timer);
   current = null;
+  const focused = document.activeElement === bubble;
   if (discard) bubble.remove();
   else {
     bubble.textContent = reply;
     bubble.classList.remove("pending");
     for (const key of ["role","tabindex","aria-label"]) bubble.removeAttribute(key);
     bubble.onclick = bubble.onkeydown = null;
+    bubble.setAttribute("aria-busy", "false");
   }
+  if (focused) input.focus({preventScroll:true});
   if (state === "type") state = "idle";
   rest();
 }
 motion.addEventListener("change", () => { if (motion.checked) finish(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) finish(); });
 function display(bubble, reply, instant) {
   finish();
   current = {bubble, reply};
-  if (motion.checked || instant) return finish();
+  if (motion.checked || instant || document.hidden) return finish();
   if (where === "branch") state = "type";
   bubble.setAttribute("role","button");
   bubble.setAttribute("aria-label","Show complete reply");
@@ -656,6 +669,20 @@ function display(bubble, reply, instant) {
 
 let requests = Promise.resolve(), previous = "", urgent = false, latestAlert = 0;
 let sequence = 0, lastFailed = false;
+let nextPrivate = false, editingPrivate = false, lastPending = "";
+// Mirror only privacy cues and adjacent safety markers. No private text in "previous".
+function privacyCue(text) {
+  const s = text.toLowerCase().replaceAll("’","'").replace(/\s+/g," ").trim();
+  const next = /^(?:please )?(?:(?:don't|do not|never) (?:remember|save|store|keep) (?:what i(?:'m| am) about to say|my next message|the next (?:message|thing i say))|(?:keep |make )?(?:my |the )?next (?:message|turn) (?:private|off the record)|off the record|don't save this)[.!? ]*$/.test(s);
+  const inline = /^(?:please )?(?:(?:don't|do not) (?:save|remember|store|keep) this|off the record|private (?:message|turn)|keep this (?:private|off the record)|between us)[,:.! —-]/.test(s);
+  const hidden = !next && (nextPrivate || inline || editingPrivate);
+  editingPrivate = false;
+  nextPrivate = next;
+  if (!hidden) return {hidden,prior:text};
+  if (/i(?:'m| am) scared of myself|i don't trust myself tonight/.test(s)) return {hidden,prior:"[Private turn with pending safety check]"};
+  if (/my (?:friend|brother|sister|roommate|partner|son|daughter|colleague|coworker)|someone i know|a friend of mine/.test(s)) return {hidden,prior:"[Private turn with reported speaker]"};
+  return {hidden,prior:"[Private turn]"};
+}
 function showHandoff(turn, reply) {
   if (turn.id < latestAlert) { turn.bubble.remove(); return; }
   latestAlert = turn.id;
@@ -666,8 +693,10 @@ function showHandoff(turn, reply) {
     if (Number(bubble.dataset.turn) < turn.id) bubble.remove();
   }
   turn.bubble.classList.remove("pending");
+  turn.bubble.setAttribute("aria-live","assertive");
   turn.bubble.setAttribute("role","alert");
   turn.bubble.textContent = reply;
+  turn.bubble.setAttribute("aria-busy","false");
   turn.bubble.scrollIntoView({block:"nearest"});
 }
 
@@ -681,7 +710,7 @@ async function checkQueued(turn, prior) {
     });
     if (!response.ok) return;
     const {reply} = await response.json();
-    if (reply && !turn.checked && turn.id >= latestAlert) showHandoff(turn, reply);
+    if (typeof reply === "string" && reply.trim() && !turn.checked && turn.id >= latestAlert) showHandoff(turn, reply);
   } catch { /* The ordered request still performs full preflight. */ }
 }
 
@@ -694,15 +723,17 @@ function showError(turn, error) {
   edit.textContent = "Edit and retry";
   edit.onclick = () => {
     if (input.value && !confirm("Replace your unsent draft with the earlier message?")) return;
+    editingPrivate = turn.hidden;
     input.value = turn.text;
     input.focus();
   };
   bubble.appendChild(edit);
+  bubble.setAttribute("aria-busy","false");
 }
 
 async function deliver(turn) {
   try {
-    const {reply, error, safety_state} = await getReply(turn.text, lastFailed ? turn.prior : "");
+    const {reply, error, safety_state} = await getReply(turn.text, lastFailed ? turn.prior : "", turn.hidden);
     turn.checked = !error;
     lastFailed = Boolean(error);
     if (turn.id === sequence && !lastFailed) previous = "";
@@ -713,35 +744,37 @@ async function deliver(turn) {
     if (urgent) {
       turn.bubble.classList.remove("pending");
       turn.bubble.textContent = "Safety support is still shown above.";
+      turn.bubble.setAttribute("aria-busy","false");
       return;
     }
     display(turn.bubble, reply, turn.id < sequence);
   } finally {
     inFlight--;
+    if (turn.id === sequence) lastPending = "";
     rest();
   }
 }
 
-let clearing = false, lastSubmit = -Infinity;
+let clearing = false;
 function ask(text) {
   if (clearing) return;
   text = text.trim(); if (!text) return;
   document.getElementById("greet").style.display = "none";
   document.getElementById("chip").style.display = "none";
-  const now = performance.now();
-  if (inFlight && previous === text && now - lastSubmit < 800) {
+  if (inFlight && lastPending === text) {
     input.value = text;
     return false;
   }
-  lastSubmit = now;
   const interrupted = current?.bubble;
   finish();
   addMsg(text, "user");
-  const turn = {id:++sequence, text, interrupted, prior:previous, bubble:addMsg("", "bot")};
+  const privacy = privacyCue(text);
+  const turn = {id:++sequence, text, hidden:privacy.hidden, interrupted, prior:previous, bubble:addMsg("", "bot")};
   turn.bubble.dataset.turn = turn.id;
   turn.bubble.classList.add("pending");
   if (inFlight || lastFailed) checkQueued(turn, previous);
-  previous = text;
+  previous = privacy.prior;
+  lastPending = text;
   inFlight++;
   sit();
   requests = requests.then(() => deliver(turn), () => deliver(turn));

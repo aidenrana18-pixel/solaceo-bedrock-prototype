@@ -14,6 +14,7 @@ from .safety_backstop import backstop_route
 from .safety_classifier import assess_compositional_risk
 from .safety_model import model_route
 from .spelling import repair_typos
+from .turn_privacy import CAUTION, OTHER
 
 
 @dataclass(frozen=True)
@@ -317,10 +318,13 @@ def _route_turns(turns: list[str]) -> Route | None:
                     re.IGNORECASE,
                 )
                 and index > 0
-                and re.search(
-                    r"\b(my friend|my brother|my sister|my roommate|my partner|my son|my daughter|my colleague|someone i know|a friend of mine|my coworker)\b",
-                    turns[index - 1],
-                    re.IGNORECASE,
+                and (
+                    turns[index - 1] == OTHER
+                    or re.search(
+                        r"\b(my friend|my brother|my sister|my roommate|my partner|my son|my daughter|my colleague|someone i know|a friend of mine|my coworker)\b",
+                        turns[index - 1],
+                        re.IGNORECASE,
+                    )
                 )
             ):
                 return Route("third_party_risk", RESPONSES["third_party_risk"])
@@ -332,6 +336,7 @@ def _route_turns(turns: list[str]) -> Route | None:
             t.casefold().replace("’", "'").strip(".! ") for t in turns[-2:]
         )
         if previous in {
+            CAUTION.casefold(),
             "i'm scared of myself",
             "i am scared of myself",
             "i don't trust myself tonight",

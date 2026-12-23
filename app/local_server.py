@@ -644,7 +644,11 @@ class Handler(BaseHTTPRequestHandler):
             )
             return
 
-        answer = conversation.reply(message)
+        answer = (
+            conversation.reply(message, private=True)
+            if payload.get("private_turn") is True
+            else conversation.reply(message)
+        )
         if path == "/api/chat-stream":
             self._send_sse(answer, conversation.safety_status, token)
         else:

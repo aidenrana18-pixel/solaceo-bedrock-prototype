@@ -6,6 +6,9 @@ from contextvars import ContextVar
 from dataclasses import replace
 
 from .conversation_policy import _ADVICE, _DRAFT, _HELP, Guidance
+from .dialogue import guard, infeasible, trace
+from .interaction import repair_output, review
+from .reply_review import inspect_reply, priority_repair
 
 # Opt-in observation for the evaluation harness. No conversation content retained.
 observations: ContextVar[Counter[str] | None] = ContextVar("observations", default=None)
@@ -115,7 +118,11 @@ def flags(
         issues.add("jargon")
     if _DISCLAIMER.search(answer) and any(_DISCLAIMER.search(p) for p in prior):
         issues.add("repeated_disclaimer")
-    return issues | _request_flags(text, answer, history, policy, prior, q)
+    return (
+        issues
+        | review(text, answer, history, policy)
+        | _request_flags(text, answer, history, policy, prior, q)
+    )
 
 
 def _request_flags(
@@ -184,7 +191,11 @@ def _request_flags(
         for v in prior
     ):
         issues.add("repeated_offer")
-    return issues | _action_flags(answer, prior, evidence, policy, history, text)
+    return (
+        issues
+        | inspect_reply(text, answer, prior, evidence, policy)
+        | _action_flags(answer, prior, evidence, policy, history, text)
+    )
 
 
 def _action_flags(
@@ -282,6 +293,8 @@ def adapt(
 def _style_note(policy: Guidance, style: str, s: str) -> str:
     note = ""
     style = style.lower()
+    if "less formal" in style:
+        note += " Prefer relaxed everyday language."
     if "honest" in style:
         note += " Be candid and kind. Distinguish facts from uncertainty."
     if "gentle" in style:
@@ -311,16 +324,32 @@ def refine(
     text: str, answer: str, history: list[dict[str, str]], policy: Guidance
 ) -> str:
     issues = flags(text, answer, history, policy)
-    if (counts := observations.get()) is not None:
-        counts.update(issues)
+    blocked = guard(answer, policy.draft, policy.young) or infeasible(answer, policy)
+    if blocked:
+        issues.add(blocked[0])
+    _observe(issues)
+    if blocked:
+        return blocked[1]
+    repaired = repair_output(issues, answer)
+    if repaired and issues & {
+        "outside_action",
+        "draft_drift",
+        "invented_experience",
+        "mind_reading",
+        "minimising",
+        "disguised_advice",
+    }:
+        return repaired
+    answer = repaired or answer
     if policy.draft:
-        return answer
+        return priority_repair(issues, answer)
     if issues & {"pressure", "unrealistic_promise"}:
         return (
             "You can share as much or as little as you like."
             if "pressure" in issues
             else "I can't promise how this will turn out."
         )
+    answer = priority_repair(issues, answer)
     if policy.pace == "brief":
         first = re.match(r"^([^.!?]{3,220}[.!])(?:\s|$)", answer)
         if first and not _GENERIC.match(first[1]) and not _DISCLAIMER.search(answer):
@@ -391,3 +420,10 @@ def _remove_repeated_advice(
         elif "already_tried" in issues and not retained:
             return "I'll leave that suggestion aside."
     return answer
+
+
+def _observe(issues: set[str]) -> None:
+    if (log := trace.get()) is not None:
+        log["flags"] = sorted(issues)
+    if (counts := observations.get()) is not None:
+        counts.update(issues)

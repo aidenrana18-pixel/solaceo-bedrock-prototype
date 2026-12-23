@@ -1,6 +1,7 @@
 """Synthetic local regression lab. No provider, classifier, network or private chat input."""
 
 import argparse
+import hashlib
 import json
 import os
 import resource
@@ -11,6 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import patch
 
+from scripts.build_identity import finish, revision
 from scripts.hazel_model_free import deny_network
 from scripts.solaceo_cases import library
 
@@ -18,6 +20,7 @@ from scripts.solaceo_cases import library
 class RecordingAdapter:
     def __init__(self):
         self.fault = ""
+        self.scripted = ""
         self.note = ""
         self.payload = ""
         self.calls = 0
@@ -37,7 +40,10 @@ class RecordingAdapter:
                 "envelope": "SOLACEO_TURN_DATA",
                 "malformed": None,
             }[self.fault]
-        return "You made time for it. Maybe you could call them. What happened next?"
+        return (
+            self.scripted
+            or "You made time for it. Maybe you could call them. What happened next?"
+        )
 
 
 def check(case, chat, adapter, times):
@@ -113,10 +119,15 @@ def check(case, chat, adapter, times):
     return "" if ok else case.check + " mismatch"
 
 
-def run(split):
+def run(split, archive=None):
     from app.conversation import Conversation
     from app.response_quality import observations
 
+    initial = revision()
+    cases = library
+    if archive is not None:
+        from scripts.matrix_checks import check as inspect_case
+        from scripts.solaceo_matrix import library as cases
     adapter = RecordingAdapter()
     tally = Counter()
     token = observations.set(tally)
@@ -126,6 +137,7 @@ def run(split):
     failures = []
     times = []
     seen = set()
+    catalog = hashlib.sha256()
     peaks = []
     with (
         patch.dict(
@@ -144,10 +156,11 @@ def run(split):
         ),
     ):
         try:
-            for case in library(split):
+            for case in cases(split):
                 if case.turns in seen:
                     raise ValueError("Duplicate case")
                 seen.add(case.turns)
+                catalog.update(repr(case).encode())
                 if case.group not in groups:
                     print(case.group, flush=True)
                 group = groups.setdefault(
@@ -155,7 +168,11 @@ def run(split):
                 )
                 group["cases"] += 1
                 group["turns"] += len(case.turns)
-                problem = check(case, Conversation(), adapter, times)
+                problem = (
+                    check(case, Conversation(), adapter, times)
+                    if archive is None
+                    else inspect_case(case, Conversation(), adapter, times, archive)
+                )
                 if problem:
                     group["failed"] += 1
                     failures.append(
@@ -173,6 +190,8 @@ def run(split):
             observations.reset(token)
     times.sort()
     return {
+        "build": finish(initial),
+        "catalog": catalog.hexdigest(),
         "split": split,
         "version": 1,
         "created": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -199,12 +218,20 @@ if __name__ == "__main__":
     parser.add_argument(
         "--output", type=Path, default=Path("evaluation_runs/solaceo-lab")
     )
+    parser.add_argument("--matrix", action="store_true")
     args = parser.parse_args()
+    archive = {} if args.matrix else None
+    if args.matrix and args.output == Path("evaluation_runs/solaceo-lab"):
+        args.output = Path("evaluation_runs/solaceo-matrix")
     sys.addaudithook(deny_network)
     with patch("app.configuration.load_local_env", lambda: None):
-        result = run(args.split)
+        result = run(args.split, archive)
     args.output.mkdir(parents=True, exist_ok=True)
     name = args.output / f"{args.split}-{time.time_ns()}.json"
+    if archive is not None:
+        result["suite"] = "matrix-1"
+        result["replay"] = name.with_suffix(".replay").name
+        name.with_suffix(".replay").write_text(json.dumps(archive))
     with name.open("x") as out:
         json.dump(result, out, indent=2)
     from scripts.solaceo_dashboard import build

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 
 from .conversation_engine import TurnResult, run_turn
 from .crisis_resources import format_resources_for_handoff, lookup_resources
@@ -58,9 +59,21 @@ def safety_handoff(
 
 
 def generate_turn(
-    message: str, history: list[dict[str, str]], preferences: str | None
+    message: str,
+    history: list[dict[str, str]],
+    preferences: str | None,
+    *,
+    sequence: int | None = None,
+    before_inference: Callable[[], None] | None = None,
 ) -> TurnResult:
-    return run_turn(message, history, preferences, generate=generate)
+    return run_turn(
+        message,
+        history,
+        preferences,
+        generate=generate,
+        sequence=sequence,
+        before_inference=before_inference,
+    )
 
 
 def generate_safe_reply(

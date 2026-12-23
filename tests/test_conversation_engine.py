@@ -80,6 +80,78 @@ class SharedTurnTests(unittest.TestCase):
         self.assertEqual(calls, self.aws.call_args_list)
         return local
 
+    def test_offline_commands_do_not_spend_quota(self):
+        self.bundle["supports_memory"] = True
+        self.consume_quota.return_value = False
+        for message in (
+            "Stop.",
+            "Forget everything.",
+            "Summarise our chat.",
+            "Keep my next message private.",
+        ):
+            self.cloud(message)
+        self.consume_quota.assert_not_called()
+        self.aws.assert_not_called()
+        self.cloud("Tell me about tomorrow.", 429)
+        self.consume_quota.assert_called_once()
+        self.release_session_turn.assert_called_once()
+        self.aws.assert_not_called()
+
+    def test_private_failed_commit(self):
+        self.bundle["supports_memory"] = True
+        self.commit_session_turn.return_value = False
+        response = self.cloud("Off the record: My friend Marigold called.", 409)
+        self.assertNotIn("Marigold", str(response))
+        self.assertNotIn("Marigold", str(self.commit_session_turn.call_args))
+
+    def test_signed_context_after_indirect_withdrawal(self):
+        self.bundle["supports_memory"] = True
+        self.compare("My mum is called Ava. My meeting is Friday.")
+        self.compare("Ava took piano lessons.")
+        self.compare("She gave a recital.")
+        self.compare("My email is fictional@example.invalid.")
+        self.assertNotIn("example.invalid", json.dumps(self.bundle))
+        self.compare("Please don't bring up my mother again.")
+        self.aws.assert_not_called()
+        self.compare("What do you remember?")
+        data = json.dumps(self.bundle) + str(self.aws.call_args)
+        self.assertIn("Friday", data)
+        for old in (
+            "Ava",
+            "piano",
+            "recital",
+            "my mum",
+            "my mother",
+            "example.invalid",
+        ):
+            self.assertNotIn(old, data)
+
+    def test_source_turn_includes_private_turns_and_excludes_failed_turns(self):
+        from app.session_context import Memory
+
+        self.bundle["supports_memory"] = True
+        for i in range(13):
+            self.compare(f"Detail {i}.")
+        self.compare("Don't remember my next message.")
+        self.compare("This is private.")
+        with patch("app.conversation.generate", side_effect=TimeoutError):
+            with self.assertRaises(TimeoutError):
+                self.chat.reply("My meeting failed.")
+        self.compare("My lesson is Thursday.")
+        self.assertEqual(Memory.read(self.chat._preferences).sources["anchor"], 16)
+        self.assertEqual(Memory.read(self.bundle["preferences"]).sources["anchor"], 16)
+
+    def test_private_turn_is_hidden_in_signed_history(self):
+        self.bundle["supports_memory"] = True
+        self.compare("My lesson is Friday.")
+        self.compare("Don't remember my next message.")
+        self.compare("My friend Rina lives in Alice Springs.")
+        self.assertNotIn("Rina", json.dumps(self.bundle))
+        self.compare("What do you remember?")
+        context = str(self.aws.call_args) + json.dumps(self.bundle)
+        self.assertNotIn("Alice Springs", context)
+        self.assertIn("Friday", context)
+
     def test_all_synthetic_cases(self):
         for row in cases():
             with self.subTest(case=row["case_id"]):
@@ -250,7 +322,7 @@ class SharedTurnTests(unittest.TestCase):
         self.compare("My team cancelled the outing.")
         self.assertTrue(self.bundle["preferences"].startswith("v2:"))
         self.cloud(
-            "Hi", 503, preferences=self.bundle["preferences"].replace("team", "club")
+            "Hi", 400, preferences=self.bundle["preferences"].replace("team", "club")
         )
         for i in range(12):
             self.compare(f"Detail {i}.")

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 from importlib import import_module
-from typing import Any, Protocol, cast
+from typing import Protocol, cast
 
 from .configuration import load_local_env
 from .conversation_engine import plan_turn, render_reply
@@ -20,7 +20,7 @@ class ModelProvider(Protocol):
     def generate(
         self,
         user_text: str,
-        history: Any = None,
+        history: list[dict[str, str]] | None = None,
         *,
         reference_context: str | None = None,
         style_note: str | None = None,
@@ -79,9 +79,36 @@ def dispatch(
         ModelProvider,
         import_module(f".{provider_name}", package=__package__),
     )
+    return invoke(
+        adapter,
+        user_text,
+        history,
+        reference_context=reference_context,
+        style_note=style_note,
+    )
+
+
+def invoke(
+    adapter: ModelProvider,
+    user_text: str,
+    history: list[dict[str, str]] | None = None,
+    *,
+    reference_context: str | None = None,
+    style_note: str | None = None,
+) -> str:
+    """Single call contract shared by explicitly selected and scripted adapters."""
     extra: dict[str, str] = {}
     if reference_context:
         extra["reference_context"] = reference_context
     if style_note:
         extra["style_note"] = style_note
-    return adapter.generate(user_text, history=history, **extra)
+    transcript = [m.copy() for m in history] if history is not None else None
+    result = adapter.generate(user_text, history=transcript, **extra)
+    if (
+        not isinstance(result, str)
+        or not result.strip()
+        or len(result) > 4000
+        or "SOLACEO_TURN_DATA" in result
+    ):
+        raise ValueError("Invalid provider response")
+    return result

@@ -20,6 +20,9 @@ class Guidance:
     repair: bool = False
     practical: bool = False
     pace: str = ""
+    no_probe: bool = False
+    young: bool = False
+    limits: frozenset[str] = frozenset()
 
 
 _NO_QUESTIONS = re.compile(
@@ -36,11 +39,11 @@ _LISTEN = re.compile(
 )
 _DRAFT = re.compile(
     r"\b(?:what (?:should|can|could) i (?:text|write|say)|(?:help me |please |can you |could you )?"
-    r"(?:draft|write|compose) (?:me )?(?:a |an |the |my )?(?:(?:short|brief|quick|gentle|polite|friendly|casual|professional|firm) ){0,2}(?:message|text|reply|email|note)|help me (?:reply|respond|word)|(?:write|draft) something|(?:text|message) (?:them|her|him) (?:asking|to ask))\b"
+    r"(?:draft|write|compose) (?:me )?(?:a |an |the |my )?(?:(?:short|brief|quick|gentle|polite|friendly|casual|professional|firm) ){0,2}(?:message|text|reply|email|note|apology|boundary|letter)|help me (?:reply|respond|word|write to)|(?:write|draft) something|(?:text|message) (?:them|her|him) (?:asking|to ask))\b"
 )
 _HELP = re.compile(
     r"\b(?:what (?:else )?(?:should|can|could) i (?:do|try)|how (?:can|do|should) i|"
-    r"(?:i(?:'m| am) ready for|i could use|i want) (?:your |some )?(?:advice|suggestions|ideas)|help me solve this|(?:help me |please )(?:write|draft|plan|decide|choose|figure|prepare)|"
+    r"(?:i(?:'m| am) ready for|i could use|i want) (?:your |some )?(?:advice|suggestions|ideas)|help me solve this|compare my options|help me weigh|(?:help me |please )(?:write|draft|plan|decide|choose|figure|prepare)|"
     r"(?:i want|give me|i'd like|i could use) (?:some )?(?:advice|ideas|suggestions|a plan)|"
     r"(?:give me|suggest|what is|what's) (?:one|a) (?:small |first |practical )?(?:step|next step)|any (?:ideas|advice|suggestions)(?=\s*\?))\b"
 )
@@ -91,7 +94,7 @@ def _note(s: str, listening: bool, quiet: bool) -> str:
 
 
 _REVISION = re.compile(
-    r"(?:(?:please )?make (?:it|that) )?(?:shorter|longer|warmer|softer|friendlier|more casual|more polite|less formal|try again)(?: please)?[.! ]*"
+    r"(?:(?:please )?make (?:it|that) )?(?:shorter|longer|warmer|softer|friendlier|more casual|more polite|more professional|firmer|kinder|more direct|less formal|try again)(?: please)?[.! ]*"
 )
 
 
@@ -157,8 +160,6 @@ def guidance(
     note = _note(draft_request if draft else direct, listening, quiet)
     pace = pacing(direct) if not draft else ""
     note += " " + continuity(direct, previous_direct)
-    if pace == "pause" and re.match(r"never ?mind|nvm", direct):
-        pace = "disengage"
     if pace in {"fragment", "acknowledge"}:
         note += " Keep this to one short acknowledgment. No probing, guessed feelings or unsolicited steps."
     if pace == "invite":

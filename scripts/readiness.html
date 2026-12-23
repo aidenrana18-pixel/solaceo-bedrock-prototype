@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Solaceo AI · Release review</title>
+<style>
+*{{box-sizing:border-box}}body{{margin:0;background:#f4f6f1;color:#193b34;font:15px/1.52 system-ui,sans-serif}}main,nav{{width:min(1180px,94%);margin:auto}}header{{background:#163d38;color:#f0f6ed}}nav,.line{{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;align-items:center}}nav{{padding:21px 0}}nav b{{letter-spacing:.02em}}small{{font-size:12px;text-transform:uppercase;letter-spacing:.09em;font-weight:600}}h1{{font-size:clamp(30px,4vw,46px);letter-spacing:-.04em;font-weight:570;margin:32px 0 5px}}h2{{font-size:20px;font-weight:610;letter-spacing:-.025em;margin:0 0 14px}}p,article span{{color:#526b65}}p{{margin:6px 0 14px}}.cards,.cols{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}}article,section{{background:white;border:1px solid #d6e0d9;border-radius:16px;padding:22px;min-width:0}}article:first-child{{background:#dff2d1}}article strong{{display:block;font-size:32px;font-weight:580;letter-spacing:-.035em}}article span{{font-size:13px}}.cols{{grid-template-columns:1.3fr 1fr}}.hold{{color:#784517;background:#ffebcb;padding:8px 14px;border-radius:20px;font-weight:550}}progress{{width:100%;height:11px;accent-color:#267267;margin:6px 0 18px}}.scroll{{overflow:auto}}table{{width:100%;text-align:left;border-collapse:collapse;font-size:14px}}td,th{{padding:10px 8px;border-bottom:1px solid #edf0eb;white-space:nowrap}}th{{font-size:12px;color:#436860}}li{{margin:12px 0}}ul{{padding-left:19px}}a{{color:#116254;font-weight:600}}footer{{margin:22px 0 32px}}@media(max-width:780px){{.cards{{grid-template-columns:repeat(2,minmax(0,1fr))}}.cols{{grid-template-columns:1fr}}section,article{{padding:15px}}article strong{{font-size:25px}}}}
+</style>
+<header><nav><b>Solaceo AI &nbsp; / &nbsp; Developer tools</b><small>Offline · Synthetic data</small></nav></header>
+<main>
+<h1>Release review</h1>
+<div class="line"><span>{status} · {stamp}</span><span class="hold">Human review pending</span></div>
+<div class="cards">{panels}</div>
+<div class="cols">
+<section><h2>Behaviour checks</h2><p>Share of scripted branches meeting each area’s assertions. The same opening can lead to several different tests.</p>{bars}</section>
+<section><h2>Open review items</h2><ul>
+<li>Have people review naturalness, helpfulness and emotional tone in real responses.</li>
+<li>Obtain independent safety and age-appropriate response review.</li>
+<li>Verify provider behaviour and latency under separate authorisation.</li>
+<li>Check real screen readers, low-powered devices and graphics timing.</li>
+</ul><p>This report cannot approve a release or activate the engine.</p></section>
+</div>
+<section><h2>Regression history</h2><p>Latest file for each split. A dash indicates a missing result or no comparable baseline.</p>{history}<p><a href="../solaceo-matrix/dashboard.html">Replay synthetic conversations</a> &nbsp; · &nbsp; <a href="../solaceo-lab/dashboard.html">Open original lab</a></p></section>
+<div class="cols">
+<section><h2>Fault detection</h2><p>Each check must pass normally and fail when a particular rule is temporarily disabled.</p>{checks}</section>
+<section><h2>Failed scenarios</h2><p>The first failure per rule includes the opening turns needed to reproduce it. The final input stays fixed.</p>{issues}</section>
+</div>
+<section><h2>Endurance profile</h2><p>Each row covers 1,000 scripted turns. Memory shows the process peak so far, including the test harness. Times exclude live generation.</p>{resources}</section>
+<section><h2>Independent safety review pending</h2><p>These synthetic cases differ from the proposed interpretation. The labels are provisional and separate from regression scores.</p>{attribution}</section>\n<footer>Local snapshot · Rebuild after running the suites. No live chat transcripts or credentials are included.</footer>
+</main></html>

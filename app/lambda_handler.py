@@ -5,6 +5,7 @@ import hmac
 import ipaddress
 import json
 import os
+from functools import partial
 from typing import Any
 
 from .core import generate_safe_reply, generate_turn, safety_handoff
@@ -108,7 +109,8 @@ def _handle_request(event: Any, context: Any) -> dict[str, Any]:
         consume=consume_quota,
         release=release_session_turn,
         generate=generate_safe_reply,
-        engine=generate_turn
+        defer_quota=True,
+        engine=partial(generate_turn, sequence=request.history_version + 1)
         if os.getenv("SOLACEO_CONVERSATION_POLICY") == "1"
         else None,
         sign=sign_history,

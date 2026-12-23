@@ -5,7 +5,7 @@ import WebKit
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)
 let server = Process()
-server.executableURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath + "/.venv/bin/python")
+server.executableURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["PYTHON"] ?? (FileManager.default.currentDirectoryPath + "/.venv/bin/python"))
 server.arguments = ["-m", "scripts.hazel_model_free"]
 var env = ProcessInfo.processInfo.environment
 env["HAZEL_NO_OPEN"] = "1"
