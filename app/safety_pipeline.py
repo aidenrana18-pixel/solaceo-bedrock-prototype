@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -66,6 +67,26 @@ class SafetyPipeline:
                         assessment.response
                         or "I want to check your safety before continuing.",
                     )
+                )
+            # Keep the original handoff active. A fresh higher-priority route wins.
+            if (
+                machine.active_route
+                and machine.active_route.category == "self_harm"
+                and os.getenv("SOLACEO_CONVERSATION_POLICY") == "1"
+                and re.fullmatch(
+                    r"(?:i(?:'m| am) |im )(?:home alone|alone|by myself|on my own)(?: right now| now| tonight)?[.! ]*",
+                    normalized.casefold().replace("’", "'"),
+                )
+            ):
+                return SafetyDecision(
+                    False,
+                    "self_harm",
+                    "Thank you for telling me you’re alone. If you might act on these thoughts "
+                    "or you’ve already hurt yourself, call your local emergency number now. "
+                    "Please don’t wait for this chat. Can you call someone you trust to be with you? "
+                    "You could say, “I’m worried about my safety and need someone here with me.” "
+                    "I’m an AI and can’t send help.",
+                    assessment,
                 )
             return SafetyDecision(
                 False,
